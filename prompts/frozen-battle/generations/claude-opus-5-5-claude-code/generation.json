@@ -1,0 +1,29 @@
+{
+  "label": "Claude Opus 5.5",
+  "model": "claude-opus-5-5",
+  "harness": "claude-code",
+  "reasoning_effort": "default",
+  "date": "2026-12-03",
+  "category": "3d-webgl",
+  "build_time_minutes": null,
+  "hardware": "",
+  "entry_html": "film/index.html",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "stills/poster.jpg",
+    "stills/final-grid.jpg"
+  ],
+  "media": [
+    {
+      "label": "Finished Film v1.0 (82.7 MB MP4, with sound)",
+      "url": "https://github.com/millZach/frozen-battle/releases/tag/v1.0"
+    }
+  ],
+  "source_links": [
+    {
+      "label": "GitHub Repo (millZach/frozen-battle)",
+      "url": "https://github.com/millZach/frozen-battle"
+    }
+  ],
+  "notes": "45-second procedural Three.js space battle film with live browser playback, battle-clock freeze/rewind/release, and full 1080p sound release."
+}

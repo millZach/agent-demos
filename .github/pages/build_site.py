@@ -149,16 +149,16 @@ def github_tree_url(repo: str, branch: str, rel_posix: str) -> str:
     return f"https://github.com/{repo}/tree/{branch}/{rel_posix.lstrip('/')}"
 
 
-def safe_rel_path(base_dir: Path, ref: str) -> Path | None:
+def safe_rel_path(base_dir: Path, ref: str, *, boundary_dir: Path | None = None) -> Path | None:
     if not ref or re.match(r"^[a-z][a-z0-9+.-]*:|^//|^/|^#", ref, re.I):
         return None
     clean_ref = ref.split("#", 1)[0].split("?", 1)[0].strip()
     if not clean_ref:
         return None
     try:
-        resolved_base = base_dir.resolve()
-        candidate = (resolved_base / clean_ref).resolve()
-        candidate.relative_to(resolved_base)
+        resolved_boundary = (boundary_dir or base_dir).resolve()
+        candidate = (base_dir.resolve() / clean_ref).resolve()
+        candidate.relative_to(resolved_boundary)
     except (ValueError, OSError):
         return None
     return candidate
@@ -300,7 +300,7 @@ def collect_page_assets(
             continue
         for match in QUOTED_PATH_RE.finditer(text):
             ref = match.group(1)
-            candidate = safe_rel_path(current.parent, ref)
+            candidate = safe_rel_path(current.parent, ref, boundary_dir=gen_dir)
             if candidate is None or not candidate.is_file():
                 continue
             # Ensure asset stays within gen_dir

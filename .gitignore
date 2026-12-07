@@ -1,5 +1,6 @@
-# Local GitHub Pages build output
+# Local GitHub Pages build output & local unpublished drafts
 _site/
+drafts/
 
 # Python
 __pycache__/

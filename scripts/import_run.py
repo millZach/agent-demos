@@ -143,6 +143,7 @@ def import_run(
 
     prompt_dir = root / "prompts" / prompt_slug
     if not prompt_dir.exists():
+        private_prompt = root.parent / "agent-demos-private" / "prompts" / prompt_slug / "prompt.md"
         new_prompt.create_prompt(
             root,
             prompt_slug,
@@ -151,7 +152,7 @@ def import_run(
             category=category,
             update_readme=False,
         )
-        for cand in (src_dir / "prompt.md", src_dir / "brief.md"):
+        for cand in (private_prompt, src_dir / "prompt.md", src_dir / "brief.md"):
             if cand.is_file():
                 raw = cand.read_text(encoding="utf-8", errors="replace")
                 idx = raw.find("## The brief")

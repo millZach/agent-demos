@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 from urllib.parse import unquote
@@ -133,7 +134,28 @@ def check_text_safety(directory: Path, root: Path, errors: list[str]) -> None:
                     errors.append(f"{rel}:{lineno}: {label} detected")
 
 
-def validate_generation(gen_dir: Path, root: Path, errors: list[str]) -> None:
+def git_tracked_files(root: Path) -> set[str]:
+    """Return tracked POSIX paths in a git repo (used to tolerate sparse-checkout exclusions)."""
+    try:
+        proc = subprocess.run(
+            ["git", "ls-files", "-z"],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=True,
+        )
+        return set(proc.stdout.split("\0")) - {""}
+    except (OSError, subprocess.SubprocessError):
+        return set()
+
+
+def validate_generation(
+    gen_dir: Path,
+    root: Path,
+    errors: list[str],
+    tracked: set[str] | None = None,
+) -> None:
     rel_dir = gen_dir.relative_to(root).as_posix()
     if not GEN_NAME_RE.match(gen_dir.name):
         errors.append(
@@ -240,7 +262,13 @@ def validate_generation(gen_dir: Path, root: Path, errors: list[str]) -> None:
                     )
                 if m_path:
                     target = safe_relative_file(gen_dir, str(m_path))
-                    if target is None or not target.is_file():
+                    rel_posix = (
+                        target.relative_to(root.resolve()).as_posix()
+                        if target is not None
+                        else ""
+                    )
+                    in_tracked = bool(tracked and rel_posix in tracked)
+                    if target is None or (not target.is_file() and not in_tracked):
                         errors.append(
                             f"{rel_dir}/generation.json: media[{idx}].path not found: {m_path!r}"
                         )
@@ -328,6 +356,7 @@ def validate_repo(root: Path) -> tuple[list[str], dict[str, int]]:
     else:
         check_markdown_links(root_readme, root, errors)
 
+    tracked = git_tracked_files(root)
     prompts_dir = root / "prompts"
     if not prompts_dir.is_dir():
         errors.append("prompts/: missing prompts directory")
@@ -364,7 +393,7 @@ def validate_repo(root: Path) -> tuple[list[str], dict[str, int]]:
                 gen_dirs = list_generation_dirs(pdir)
                 stats["generations"] += len(gen_dirs)
                 for gdir in gen_dirs:
-                    validate_generation(gdir, root, errors)
+                    validate_generation(gdir, root, errors, tracked)
 
         check_text_safety(prompts_dir, root, errors)
 

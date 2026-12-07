@@ -1,0 +1,26 @@
+{
+  "label": "Claude Fable 5.2 (xhigh)",
+  "model": "claude-fable-5-2",
+  "harness": "claude-code",
+  "reasoning_effort": "xhigh",
+  "date": "2026-11-18",
+  "category": "video-blender",
+  "build_time_minutes": null,
+  "hardware": "",
+  "entry_html": "",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "stills/hero.jpg",
+    "stills/closeup-1.jpg",
+    "stills/closeup-2.jpg",
+    "stills/closeup-3.jpg"
+  ],
+  "media": [
+    {
+      "label": "Turntable MP4",
+      "path": "turntable.mp4"
+    }
+  ],
+  "source_links": [],
+  "notes": "Procedural Blender cafe racer motorcycle with hero/closeup stills and 360\u00b0 turntable video."
+}

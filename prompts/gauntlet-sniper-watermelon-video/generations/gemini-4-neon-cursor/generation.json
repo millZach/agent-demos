@@ -1,0 +1,24 @@
+{
+  "label": "Gemini 4 Neon (xhigh)",
+  "model": "gemini-4-neon",
+  "harness": "cursor",
+  "reasoning_effort": "xhigh",
+  "date": "2026-11-20",
+  "category": "video-blender",
+  "build_time_minutes": null,
+  "hardware": "",
+  "entry_html": "",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "stills/target-impact.jpg",
+    "stills/contact-sheet.jpg"
+  ],
+  "media": [
+    {
+      "label": "Final MP4",
+      "path": "final.mp4"
+    }
+  ],
+  "source_links": [],
+  "notes": "Procedural 20-second Blender slow-motion impact film with contact sheet and final MP4."
+}

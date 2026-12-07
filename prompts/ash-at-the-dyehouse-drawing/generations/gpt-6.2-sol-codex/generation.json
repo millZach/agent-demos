@@ -1,0 +1,16 @@
+{
+  "label": "GPT-6.2 Sol (xhigh)",
+  "model": "gpt-6.2-sol",
+  "harness": "codex",
+  "reasoning_effort": "xhigh",
+  "date": "2026-11-17",
+  "category": "interactive-web",
+  "build_time_minutes": null,
+  "hardware": "",
+  "entry_html": "drawing.html",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [],
+  "media": [],
+  "source_links": [],
+  "notes": "Self-contained 3840x2160 procedural JavaScript canvas drawing."
+}

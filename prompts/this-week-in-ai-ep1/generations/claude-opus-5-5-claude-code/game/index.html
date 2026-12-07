@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>This Week in AI · Ep 1</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #05060c; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; }
+  #wrap { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+  canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
+  #pad { position: absolute; left: 0; right: 0; bottom: 0; height: 34%; display: none; pointer-events: none; }
+  .b { position: absolute; pointer-events: auto; border-radius: 50%; background: rgba(255,255,255,0.10); border: 2px solid rgba(255,255,255,0.35);
+       color: rgba(255,255,255,0.8); font: bold 15px monospace; display: flex; align-items: center; justify-content: center; }
+  .b.on { background: rgba(255,200,80,0.35); }
+  #hint { position: absolute; top: 6px; left: 0; right: 0; text-align: center; color: #8890c0; font: 12px monospace; opacity: 0.8; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="c" width="360" height="450"></canvas></div>
+<div id="pad">
+  <div class="b" data-k="L" style="left:4%;bottom:22%;width:17vmin;height:17vmin">◀</div>
+  <div class="b" data-k="R" style="left:24%;bottom:22%;width:17vmin;height:17vmin">▶</div>
+  <div class="b" data-k="U" style="left:14%;bottom:52%;width:15vmin;height:15vmin">▲</div>
+  <div class="b" data-k="J" style="right:26%;bottom:16%;width:18vmin;height:18vmin">JUMP</div>
+  <div class="b" data-k="F" style="right:4%;bottom:34%;width:18vmin;height:18vmin">FIRE</div>
+</div>
+<div id="hint">←/→ or A/D move · ↑/W aim up · Z/Space jump · X/J fire</div>
+<script src="js/core.js"></script>
+<script src="js/level.js"></script>
+<script src="js/sprites_hero.js"></script>
+<script src="js/sprites_boss.js"></script>
+<script src="js/sprites_misc.js"></script>
+<script src="js/bg.js"></script>
+<script src="js/hud.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/render.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/track.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

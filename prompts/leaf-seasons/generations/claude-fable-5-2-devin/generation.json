@@ -1,0 +1,24 @@
+{
+  "label": "Claude Fable 5.2 (xhigh, Devin)",
+  "model": "claude-fable-5-2",
+  "harness": "devin",
+  "reasoning_effort": "xhigh",
+  "date": "2026-11-21",
+  "category": "video-blender",
+  "build_time_minutes": null,
+  "hardware": "",
+  "entry_html": "",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "stills/contact-sheet.jpg",
+    "stills/target.jpg"
+  ],
+  "media": [
+    {
+      "label": "Final MP4",
+      "path": "final.mp4"
+    }
+  ],
+  "source_links": [],
+  "notes": "Seamless procedural Blender loop of a floating leaf cycling from spring green through autumn and winter back to green."
+}

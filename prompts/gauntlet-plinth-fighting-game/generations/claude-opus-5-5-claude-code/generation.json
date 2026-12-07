@@ -1,0 +1,16 @@
+{
+  "label": "Claude Opus 5.5",
+  "model": "claude-opus-5-5",
+  "harness": "claude-code",
+  "reasoning_effort": "default",
+  "date": "2026-11-18",
+  "category": "3d-webgl",
+  "build_time_minutes": null,
+  "hardware": "",
+  "entry_html": "index.html",
+  "thumbnail": "",
+  "stills": [],
+  "media": [],
+  "source_links": [],
+  "notes": "Single-file playable 2.5D Three.js fighting game built entirely from scratch in code."
+}

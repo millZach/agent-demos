@@ -1,0 +1,24 @@
+{
+  "label": "Claude Opus 5.5 (high)",
+  "model": "claude-opus-5-5",
+  "harness": "claude-code",
+  "reasoning_effort": "high",
+  "date": "2026-11-15",
+  "category": "video-blender",
+  "build_time_minutes": null,
+  "hardware": "",
+  "entry_html": "",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "stills/contact-sheet.jpg",
+    "stills/target.jpg"
+  ],
+  "media": [
+    {
+      "label": "Final MP4",
+      "path": "final.mp4"
+    }
+  ],
+  "source_links": [],
+  "notes": "Procedural 3D Blender short where a classic desktop wallpaper shatters and erupts into the physical room."
+}

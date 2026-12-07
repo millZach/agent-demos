@@ -238,7 +238,9 @@ def render_markdown_basic(md: str) -> str:
 
 
 def check_static_playability(page_path: Path, gen_dir: Path) -> str | None:
-    """Return a short reason if an HTML page cannot run statically, else None."""
+    """Return a short reason if an HTML/SVG page cannot run statically, else None."""
+    if page_path.suffix.lower() == ".svg":
+        return None
     text = page_path.read_text(encoding="utf-8", errors="replace")
     for src in re.findall(r"""<script\b[^>]*\bsrc=["']([^"']+)["']""", text, re.I):
         if src.startswith("/") and not src.startswith("//"):
@@ -343,6 +345,10 @@ def discover_html_pages(gen_dir: Path, entry_html: str) -> tuple[list[Path], lis
         resolved = p.resolve()
         if resolved not in [c.resolve() for c in candidates]:
             candidates.append(resolved)
+
+    if not candidates:
+        for p in sorted(gen_dir.glob("*.svg")):
+            candidates.append(p.resolve())
 
     playable: list[Path] = []
     blocked: list[tuple[Path, str]] = []

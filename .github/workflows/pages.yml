@@ -20,6 +20,18 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !*.mp4
+            !*.mov
+            !*.webm
+            !*.mkv
+            !*.avi
+            !*.blend
+            !*.blend1
 
       - name: Set up Python
         uses: actions/setup-python@v7

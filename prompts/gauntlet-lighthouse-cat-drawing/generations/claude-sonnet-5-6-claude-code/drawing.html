@@ -1,0 +1,1936 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Night watch</title>
+<style>html,body{margin:0;background:#111}canvas{display:block;width:100vw;height:auto;max-height:100vh;object-fit:contain}</style></head>
+<body><canvas id="art" width="3840" height="2160"></canvas>
+<script id="draw">
+// ---- 00-core.js ----
+"use strict";
+// ======================================================================
+// CORE: seeded randomness, noise, paper tooth, and the dry-media painter.
+// Every mark in this picture is made by stroke() / smudge() / erase() below.
+// ======================================================================
+const W = 3840, H = 2160, N = W * H;
+const cv = document.getElementById("art");
+const ctx = cv.getContext("2d");
+
+// ---------- seeded random (no Math.random anywhere) ----------
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+const BASE_SEED = 90210;
+let rnd = mulberry32(BASE_SEED);
+function seedStage(name) { rnd = mulberry32((hashStr(name) ^ BASE_SEED) >>> 0); }
+const rr = (a, b) => a + (b - a) * rnd();
+const ri = (a, b) => Math.floor(a + (b - a + 1) * rnd());
+const pick = (arr) => arr[Math.floor(rnd() * arr.length)];
+function gauss() { const u = 1 - rnd(), v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(6.283185307 * v); }
+const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
+const lerp = (a, b, t) => a + (b - a) * t;
+function smoothstep(a, b, x) { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
+const TAU = Math.PI * 2;
+
+// ---------- value noise ----------
+const NSEED = hashStr("noise") | 0;
+function h2(ix, iy) {
+  let h = (Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + NSEED) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
+function vnoise(x, y) {
+  const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
+  const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+  const a = h2(ix, iy), b = h2(ix + 1, iy), c = h2(ix, iy + 1), d = h2(ix + 1, iy + 1);
+  return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+}
+function fbm(x, y, o) {
+  o = o || 4; let s = 0, a = 0.5, f = 1, n = 0;
+  for (let i = 0; i < o; i++) { s += a * vnoise(x * f + i * 17.3, y * f - i * 9.1); n += a; a *= 0.5; f *= 2.03; }
+  return s / n;
+}
+// 1-d smooth noise in [-1,1], different "lane" k gives independent curves
+function n1(x, k) { return vnoise(x, k * 13.37 + 0.5) * 2 - 1; }
+
+// ---------- colour helpers (rgb arrays, 0..255) ----------
+function mixc(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
+function addc(a, d) { return [a[0] + d[0], a[1] + d[1], a[2] + d[2]]; }
+function scalec(a, s) { return [a[0] * s, a[1] * s, a[2] * s]; }
+function hex(h) { return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]; }
+function jit(c, a) { // per-stroke hue/value wobble of a pigment, like picking a slightly different stick
+  const v = gauss() * a, r = gauss() * a * 0.6, g = gauss() * a * 0.6, b = gauss() * a * 0.6;
+  return [clamp(c[0] + v + r, 0, 255), clamp(c[1] + v + g, 0, 255), clamp(c[2] + v + b, 0, 255)];
+}
+// ramp through a list of [t, [r,g,b]]
+function ramp(stops, t) {
+  if (t <= stops[0][0]) return stops[0][1];
+  for (let i = 1; i < stops.length; i++) {
+    if (t <= stops[i][0]) { const u = (t - stops[i - 1][0]) / (stops[i][0] - stops[i - 1][0]); return mixc(stops[i - 1][1], stops[i][1], u); }
+  }
+  return stops[stops.length - 1][1];
+}
+
+// ---------- the sheet: pigment buffers, tooth, fill ----------
+const R = new Float32Array(N), G = new Float32Array(N), B = new Float32Array(N);
+const F = new Float32Array(N);   // how much pigment already packed into the tooth (0..1)
+const T = new Float32Array(N);   // paper tooth height 0 (valley) .. 1 (peak)
+const M = new Float32Array(N);   // broad mottle of the paper tone
+const COV = new Float32Array(N); // per-stroke coverage scratch
+const TOUCH = new Int32Array(6000000);
+const PAPER = [40, 51, 70];      // dark blue-grey pastel paper
+
+function noiseLayer(cell, seedK) {
+  const gw = Math.ceil(W / cell) + 3, gh = Math.ceil(H / cell) + 3;
+  const g = new Float32Array(gw * gh), r = mulberry32(hashStr("paper" + seedK));
+  for (let i = 0; i < g.length; i++) g[i] = r() * 2 - 1;
+  const out = new Float32Array(N);
+  const inv = 1 / cell;
+  for (let y = 0; y < H; y++) {
+    const gy = y * inv, iy = gy | 0, fy = gy - iy, sy = fy * fy * (3 - 2 * fy);
+    const r0 = iy * gw, r1 = (iy + 1) * gw, o = y * W;
+    for (let x = 0; x < W; x++) {
+      const gx = x * inv, ix = gx | 0, fx = gx - ix, sx = fx * fx * (3 - 2 * fx);
+      const a = g[r0 + ix], b = g[r0 + ix + 1], c = g[r1 + ix], d = g[r1 + ix + 1];
+      out[o + x] = a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+    }
+  }
+  return out;
+}
+function makePaper() {
+  seedStage("paper");
+  const l1 = noiseLayer(1.5, 1), l2 = noiseLayer(3.2, 2), l3 = noiseLayer(7, 3), l4 = noiseLayer(22, 4);
+  let sum = 0, sum2 = 0;
+  for (let i = 0; i < N; i++) {
+    const v = l1[i] * 0.45 + l2[i] * 0.95 + l3[i] * 0.6 + l4[i] * 0.22;
+    T[i] = v; if ((i & 63) === 0) { sum += v; sum2 += v * v; }
+  }
+  const cnt = Math.ceil(N / 64), mean = sum / cnt, sd = Math.sqrt(sum2 / cnt - mean * mean);
+  for (let i = 0; i < N; i++) {
+    const z = (T[i] - mean) / sd;           // ~N(0,1)
+    T[i] = clamp(0.5 + 0.5 * Math.tanh(z * 0.95), 0, 1);
+  }
+  // broad mottle + a few long fibres
+  const m1 = noiseLayer(190, 5), m2 = noiseLayer(55, 6);
+  for (let i = 0; i < N; i++) M[i] = clamp(0.5 + m1[i] * 0.4 + m2[i] * 0.25, 0, 1);
+  for (let i = 0; i < N; i++) {
+    const m = 0.93 + 0.14 * M[i];
+    R[i] = PAPER[0] * m; G[i] = PAPER[1] * m; B[i] = PAPER[2] * m;
+    F[i] = 0;
+  }
+  // loose fibres: short curved hairs a few pixels wide pressed into the paper
+  for (let k = 0; k < 500; k++) {
+    let x = rr(0, W), y = rr(0, H), a = rr(0, TAU);
+    const len = rr(14, 60);
+    for (let s = 0; s < len; s++) {
+      a += gauss() * 0.12; x += Math.cos(a); y += Math.sin(a);
+      const ix = x | 0, iy = y | 0; if (ix < 1 || iy < 1 || ix >= W - 1 || iy >= H - 1) break;
+      const i = iy * W + ix, d = (k & 1 ? 1 : -1) * 2.2;
+      R[i] += d; G[i] += d; B[i] += d * 1.1;
+    }
+  }
+}
+
+// ---------- stroke tools ----------
+const TOOLS = {
+  // thr/slope/tooth decide which pixels of the paper's tooth the pigment catches; haze = dusty stain between grains
+  pastel:   { tooth: 1.0,  slope: 1.7, thr: 0.46, grain: 0.50, soft: 0.50, fillK: 0.34, fillGain: 0.13, sp: 0.28, haze: 0.14, cmax: 0.93 },
+  pastelHi: { tooth: 0.80, slope: 1.9, thr: 0.38, grain: 0.35, soft: 0.35, fillK: 0.36, fillGain: 0.16, sp: 0.28, haze: 0.18, cmax: 0.95 },
+  pencil:   { tooth: 1.45, slope: 2.8, thr: 0.54, grain: 0.10, soft: 0.40, fillK: 0.30, fillGain: 0.08, sp: 0.30, haze: 0.04, cmax: 0.95 },
+  charcoal: { tooth: 1.4,  slope: 1.8, thr: 0.52, grain: 0.55, soft: 0.65, fillK: 0.32, fillGain: 0.10, sp: 0.26, haze: 0.18, cmax: 0.96 },
+  chalk:    { tooth: 1.1,  slope: 2.2, thr: 0.46, grain: 0.40, soft: 0.40, fillK: 0.36, fillGain: 0.16, sp: 0.22, haze: 0.12, cmax: 0.97 },
+};
+const STK = new Float32Array(1024);
+(function () { const r = mulberry32(777); const a = new Float32Array(64); for (let i = 0; i < 64; i++) a[i] = r(); for (let i = 0; i < 1024; i++) { const x = i / 16, ix = Math.floor(x), f = x - ix, s = f * f * (3 - 2 * f); STK[i] = a[ix & 63] + (a[(ix + 1) & 63] - a[ix & 63]) * s; } })();
+
+// path helpers -----------------------------------------------------------
+function catmull(p, per) {
+  per = per || 10; if (p.length < 3) return p.slice();
+  const out = [];
+  for (let i = 0; i < p.length - 1; i++) {
+    const p0 = p[Math.max(0, i - 1)], p1 = p[i], p2 = p[i + 1], p3 = p[Math.min(p.length - 1, i + 2)];
+    for (let k = 0; k < per; k++) {
+      const t = k / per, t2 = t * t, t3 = t2 * t;
+      out.push([
+        0.5 * ((2 * p1[0]) + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3),
+        0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3)]);
+    }
+  }
+  out.push(p[p.length - 1].slice(0, 2));
+  return out;
+}
+function pathLen(p) { let s = 0; for (let i = 1; i < p.length; i++) s += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); return s; }
+// hand tremor: slow perpendicular drift + a little fast shake
+function wobble(p, amp, wl, lane) {
+  lane = lane || Math.floor(rnd() * 1000); const out = []; let s = 0;
+  for (let i = 0; i < p.length; i++) {
+    if (i > 0) s += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]);
+    const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)];
+    let dx = b[0] - a[0], dy = b[1] - a[1]; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
+    const o = n1(s / wl, lane) * amp + n1(s / (wl * 0.23), lane + 7) * amp * 0.22;
+    out.push([p[i][0] - dy * o, p[i][1] + dx * o]);
+  }
+  return out;
+}
+function straight(x0, y0, x1, y1) {
+  const L = Math.hypot(x1 - x0, y1 - y0), n = Math.max(2, Math.ceil(L / 14)), o = [];
+  for (let i = 0; i <= n; i++) o.push([lerp(x0, x1, i / n), lerp(y0, y1, i / n)]);
+  return o;
+}
+function envelope(t, inn, out, bulge) {
+  let e = 1;
+  if (inn > 0) e *= smoothstep(0, inn, t);
+  if (out > 0) e *= smoothstep(1, 1 - out, t);
+  return e * (1 + (bulge || 0) * Math.sin(Math.PI * t));
+}
+
+// the stroke --------------------------------------------------------------
+// o: tool, col, w (diameter px), p (pressure 0..1), a (opacity), in/out (pressure fade), bulge,
+//    mode ('n' | 'mul' | 'scr'), clip {m,v}, avoid {m,v}, grain, fillGain
+let strokeCount = 0;
+function stroke(path, o) {
+  const tool = TOOLS[o.tool || "pencil"];
+  const col = o.col, cr = col[0], cg = col[1], cb = col[2];
+  const w = o.w, baseP = o.p === undefined ? 0.7 : o.p, alpha = o.a === undefined ? 1 : o.a;
+  const inn = o.in === undefined ? 0.12 : o.in, outf = o.out === undefined ? 0.25 : o.out, bulge = o.bulge || 0;
+  const mode = o.mode || "n", haze = tool.haze, cmax = tool.cmax, tip = o.tip === undefined ? 0.4 : o.tip;
+  const tooth = tool.tooth * (o.tooth || 1), slope = tool.slope, thr = tool.thr + (o.thr || 0);
+  const grain = o.grain === undefined ? tool.grain : o.grain, soft = tool.soft * (o.soft || 1), fillK = tool.fillK, fillGain = (o.fillGain === undefined ? tool.fillGain : o.fillGain);
+  const clipM = o.clip ? o.clip.m : null, clipV = o.clip ? o.clip.v : 0;
+  const avM = o.avoid ? o.avoid.m : null, avV = o.avoid ? o.avoid.v : 0;
+  const len = pathLen(path); if (len < 0.5 && path.length < 2) return;
+  const rad0 = Math.max(0.55, w * 0.5);
+  const step = Math.max(0.7, rad0 * tool.sp);
+  const n = Math.max(2, Math.ceil(len / step) + 1);
+  // resample polyline at constant step
+  const xs = new Float32Array(n), ys = new Float32Array(n);
+  { let seg = 1, acc = 0, segLen = Math.hypot(path[1][0] - path[0][0], path[1][1] - path[0][1]);
+    for (let i = 0; i < n; i++) {
+      const target = Math.min(len, i * (len / (n - 1)));
+      while (seg < path.length - 1 && acc + segLen < target) { acc += segLen; seg++; segLen = Math.hypot(path[seg][0] - path[seg - 1][0], path[seg][1] - path[seg - 1][1]); }
+      const u = segLen > 0 ? clamp((target - acc) / segLen, 0, 1) : 0;
+      xs[i] = path[seg - 1][0] + (path[seg][0] - path[seg - 1][0]) * u; ys[i] = path[seg - 1][1] + (path[seg][1] - path[seg - 1][1]) * u;
+    } }
+  const lane = Math.floor(rnd() * 900), soff = rnd() * 40, sf1 = 1.7 + rnd() * 1.2, sf2 = 5 + rnd() * 3;
+  let nt = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / (n - 1);
+    const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1);
+    let tx = xs[b] - xs[a], ty = ys[b] - ys[a]; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
+    const env = envelope(t, inn, outf, bulge);
+    const slow = 1 + 0.22 * n1(i * step / 90, lane);
+    const pe = baseP * env * slow; if (pe < 0.04) continue;
+    const rad = rad0 * (tip + (1 - tip) * Math.min(1, env)) * (1 + 0.08 * n1(i * step / 40, lane + 3));
+    const cx = xs[i], cy = ys[i], rad2 = rad * rad, invr = 1 / rad;
+    const x0 = Math.max(0, Math.floor(cx - rad)), x1 = Math.min(W - 1, Math.ceil(cx + rad));
+    const y0 = Math.max(0, Math.floor(cy - rad)), y1 = Math.min(H - 1, Math.ceil(cy + rad));
+    const invSoft = 1 / Math.max(0.05, soft);
+    for (let y = y0; y <= y1; y++) {
+      const dy = y - cy, row = y * W;
+      for (let x = x0; x <= x1; x++) {
+        const dx = x - cx, d2 = dx * dx + dy * dy; if (d2 > rad2) continue;
+        const idx = row + x;
+        if (clipM !== null && clipM[idx] !== clipV) continue;
+        if (avM !== null && avM[idx] === avV) continue;
+        const q = d2 / rad2;
+        let f = (1 - q) * invSoft; if (f > 1) f = 1;
+        const u = (dx * -ty + dy * tx) * invr;
+        const si = ((u * sf1 + soff) * 16) & 1023, sj = ((u * sf2 + soff * 1.7) * 16) & 1023;
+        const st = STK[si < 0 ? si + 1024 : si] * 0.6 + STK[sj < 0 ? sj + 1024 : sj] * 0.4;
+        const eff = pe * f * (1 - grain * st);
+        let c = ((eff + (T[idx] - 0.5) * tooth + F[idx] * fillK - thr) * slope + 0.5);
+        const hz = eff * haze; if (c < hz) c = hz;
+        if (c > 0) { const cc = c > cmax ? cmax : c; if (cc > COV[idx]) { if (COV[idx] === 0) { if (nt < 5999000) TOUCH[nt++] = idx; } COV[idx] = cc; } }
+      }
+    }
+  }
+  for (let i = 0; i < nt; i++) {
+    const idx = TOUCH[i], a = COV[idx] * alpha * (0.82 + 0.3 * T[idx]); COV[idx] = 0;
+    if (mode === "n") { R[idx] += (cr - R[idx]) * a; G[idx] += (cg - G[idx]) * a; B[idx] += (cb - B[idx]) * a; }
+    else if (mode === "mul") { const k = 1 - a; R[idx] *= k + a * cr / 255; G[idx] *= k + a * cg / 255; B[idx] *= k + a * cb / 255; }
+    else { R[idx] += (255 - R[idx]) * (cr / 255) * a; G[idx] += (255 - G[idx]) * (cg / 255) * a; B[idx] += (255 - B[idx]) * (cb / 255) * a; }
+    const fl = F[idx] + (1 - F[idx]) * a * fillGain; F[idx] = fl > 1 ? 1 : fl;
+  }
+  strokeCount++;
+}
+
+// finger smudge: drags the pigment it finds along the path, packs it into the tooth
+function smudge(path, o) {
+  const r0 = o.r, strength = o.s === undefined ? 0.5 : o.s, clipM = o.clip ? o.clip.m : null, clipV = o.clip ? o.clip.v : 0;
+  const avM = o.avoid ? o.avoid.m : null, avV = o.avoid ? o.avoid.v : 0, packK = o.pack === undefined ? 0.25 : o.pack;
+  const len = pathLen(path), step = Math.max(1, r0 * 0.22), n = Math.max(2, Math.ceil(len / step));
+  let carry = null;
+  let seg = 1, acc = 0, segLen = Math.hypot(path[1][0] - path[0][0], path[1][1] - path[0][1]);
+  for (let i = 0; i <= n; i++) {
+    const target = Math.min(len, i * len / n);
+    while (seg < path.length - 1 && acc + segLen < target) { acc += segLen; seg++; segLen = Math.hypot(path[seg][0] - path[seg - 1][0], path[seg][1] - path[seg - 1][1]); }
+    const u = segLen > 0 ? clamp((target - acc) / segLen, 0, 1) : 0;
+    const cx = path[seg - 1][0] + (path[seg][0] - path[seg - 1][0]) * u, cy = path[seg - 1][1] + (path[seg][1] - path[seg - 1][1]) * u;
+    const t = i / n, env = envelope(t, 0.1, 0.3, 0.1), rad = Math.max(2, r0 * (0.55 + 0.45 * env)), rad2 = rad * rad;
+    const x0 = Math.max(0, Math.floor(cx - rad)), x1 = Math.min(W - 1, Math.ceil(cx + rad)), y0 = Math.max(0, Math.floor(cy - rad)), y1 = Math.min(H - 1, Math.ceil(cy + rad));
+    let sr = 0, sg = 0, sb = 0, sw = 0;
+    const cr = carry ? carry[0] : 0, cg = carry ? carry[1] : 0, cb = carry ? carry[2] : 0;
+    for (let y = y0; y <= y1; y++) {
+      const dy = y - cy, row = y * W;
+      for (let x = x0; x <= x1; x++) {
+        const dx = x - cx, d2 = dx * dx + dy * dy; if (d2 > rad2) continue;
+        const idx = row + x;
+        if (clipM !== null && clipM[idx] !== clipV) continue;
+        if (avM !== null && avM[idx] === avV) continue;
+        const f = 1 - d2 / rad2, wgt = f * f;
+        sr += R[idx] * wgt; sg += G[idx] * wgt; sb += B[idx] * wgt; sw += wgt;
+        if (carry) {
+          const k = wgt * strength * env * (o.valley ? 1.15 - 0.75 * T[idx] : 0.5 + 0.5 * T[idx]);   // a rubbing finger drives pigment off the peaks into the valleys
+          R[idx] += (cr - R[idx]) * k; G[idx] += (cg - G[idx]) * k; B[idx] += (cb - B[idx]) * k;
+          const fl = F[idx] + (1 - F[idx]) * wgt * packK * env; F[idx] = fl > 1 ? 1 : fl;
+        }
+      }
+    }
+    if (sw > 0) { const ar = sr / sw, ag = sg / sw, ab = sb / sw; carry = carry ? [carry[0] * 0.55 + ar * 0.45, carry[1] * 0.55 + ag * 0.45, carry[2] * 0.55 + ab * 0.45] : [ar, ag, ab]; }
+  }
+}
+// kneaded eraser: lifts pigment back toward bare paper
+function erase(path, o) {
+  const r0 = o.r, strength = o.s === undefined ? 0.6 : o.s;
+  const len = pathLen(path), step = Math.max(1, r0 * 0.25), n = Math.max(2, Math.ceil(len / step));
+  let seg = 1, acc = 0, segLen = Math.hypot(path[1][0] - path[0][0], path[1][1] - path[0][1]);
+  for (let i = 0; i <= n; i++) {
+    const target = Math.min(len, i * len / n);
+    while (seg < path.length - 1 && acc + segLen < target) { acc += segLen; seg++; segLen = Math.hypot(path[seg][0] - path[seg - 1][0], path[seg][1] - path[seg - 1][1]); }
+    const u = segLen > 0 ? clamp((target - acc) / segLen, 0, 1) : 0;
+    const cx = path[seg - 1][0] + (path[seg][0] - path[seg - 1][0]) * u, cy = path[seg - 1][1] + (path[seg][1] - path[seg - 1][1]) * u;
+    const env = envelope(i / n, 0.1, 0.25, 0), rad = Math.max(1.5, r0 * (0.6 + 0.4 * env)), rad2 = rad * rad;
+    const x0 = Math.max(0, Math.floor(cx - rad)), x1 = Math.min(W - 1, Math.ceil(cx + rad)), y0 = Math.max(0, Math.floor(cy - rad)), y1 = Math.min(H - 1, Math.ceil(cy + rad));
+    for (let y = y0; y <= y1; y++) {
+      const dy = y - cy, row = y * W;
+      for (let x = x0; x <= x1; x++) {
+        const dx = x - cx, d2 = dx * dx + dy * dy; if (d2 > rad2) continue;
+        const idx = row + x, f = 1 - d2 / rad2;
+        const k = clamp(f * strength * env * (0.35 + T[idx] * 1.1), 0, 1), m = 0.93 + 0.14 * M[idx];
+        R[idx] += (PAPER[0] * m - R[idx]) * k; G[idx] += (PAPER[1] * m - G[idx]) * k; B[idx] += (PAPER[2] * m - B[idx]) * k;
+        F[idx] *= 1 - k * 0.8;
+      }
+    }
+  }
+}
+// crumbs of loose pigment beside a heavy mark
+function dust(cx, cy, r, col, count, a) {
+  for (let i = 0; i < count; i++) {
+    const ang = rnd() * TAU, d = Math.abs(gauss()) * r * 0.55, x = Math.round(cx + Math.cos(ang) * d), y = Math.round(cy + Math.sin(ang) * d);
+    if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1) continue;
+    const s = rnd() < 0.3 ? 2 : 1;
+    for (let yy = 0; yy < s; yy++) for (let xx = 0; xx < s; xx++) {
+      const idx = (y + yy) * W + x + xx, k = a * (0.4 + 0.6 * T[idx]) * rr(0.4, 1);
+      R[idx] += (col[0] - R[idx]) * k; G[idx] += (col[1] - G[idx]) * k; B[idx] += (col[2] - B[idx]) * k;
+    }
+  }
+}
+
+// ---------- label masks (so the hand can stay inside, or deliberately slip outside, a shape) ----------
+const LAB = new Uint8Array(N);
+function fillPoly(lab, id, poly) {
+  let minY = 1e9, maxY = -1e9;
+  for (const p of poly) { if (p[1] < minY) minY = p[1]; if (p[1] > maxY) maxY = p[1]; }
+  minY = Math.max(0, Math.floor(minY)); maxY = Math.min(H - 1, Math.ceil(maxY));
+  const n = poly.length, xs = [];
+  for (let y = minY; y <= maxY; y++) {
+    xs.length = 0; const yc = y + 0.5;
+    for (let i = 0; i < n; i++) {
+      const a = poly[i], b = poly[(i + 1) % n];
+      if ((a[1] <= yc && b[1] > yc) || (b[1] <= yc && a[1] > yc)) xs.push(a[0] + (yc - a[1]) / (b[1] - a[1]) * (b[0] - a[0]));
+    }
+    xs.sort((p, q) => p - q);
+    for (let k = 0; k + 1 < xs.length; k += 2) {
+      const xa = Math.max(0, Math.round(xs[k])), xb = Math.min(W - 1, Math.round(xs[k + 1]));
+      for (let x = xa; x < xb; x++) lab[y * W + x] = id;
+    }
+  }
+}
+// a closed hand-wobbled blob polygon
+function blob(cx, cy, rx, ry, rough, n, rot) {
+  n = n || 48; rot = rot || 0; const o = [], lane = Math.floor(rnd() * 500), cs = Math.cos(rot), sn = Math.sin(rot);
+  for (let i = 0; i < n; i++) {
+    const a = i / n * TAU, k = 1 + rough * (vnoise(Math.cos(a) * 2 + lane, Math.sin(a) * 2 + lane * 0.3) * 2 - 1);
+    const px = Math.cos(a) * rx * k, py = Math.sin(a) * ry * k;
+    o.push([cx + px * cs - py * sn, cy + px * sn + py * cs]);
+  }
+  return o;
+}
+// polygon in -> densified, hand-wobbled polygon out
+function wobblePoly(poly, amp, wl) {
+  const out = [], lane = Math.floor(rnd() * 800); let s = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), k = Math.max(1, Math.ceil(L / 12));
+    for (let j = 0; j < k; j++) {
+      const t = j / k, x = lerp(a[0], b[0], t), y = lerp(a[1], b[1], t);
+      const nx = -(b[1] - a[1]) / (L || 1), ny = (b[0] - a[0]) / (L || 1);
+      const o = n1((s + t * L) / wl, lane) * amp;
+      out.push([x + nx * o, y + ny * o]);
+    }
+    s += L;
+  }
+  return out;
+}
+
+// ---------- finish: tooth shading + write the pixels ----------
+function present(finalPass) {
+  if (finalPass) finalPass();
+  const img = ctx.createImageData(W, H), d = img.data;
+  for (let i = 0, j = 0; i < N; i++, j += 4) {
+    d[j] = R[i] < 0 ? 0 : R[i] > 255 ? 255 : R[i] + 0.5; d[j + 1] = G[i] < 0 ? 0 : G[i] > 255 ? 255 : G[i] + 0.5; d[j + 2] = B[i] < 0 ? 0 : B[i] > 255 ? 255 : B[i] + 0.5; d[j + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+// ---------- stages ----------
+const STAGES = [];
+function stage(name, fn) { STAGES.push([name, fn]); }
+
+// ---- 10-scene.js ----
+"use strict";
+// ======================================================================
+// SCENE GEOMETRY + shared painting helpers
+// ======================================================================
+const VP = [2150, 820];                         // eye level = sea horizon
+const HOR = 820;
+const WIN = { x0: 430, y0: 170, x1: 3410, y1: 1565 };            // outer edge of the old frame
+const GLASS = { x0: 525, y0: 262, x1: 3315, y1: 1482 };          // the visible glass
+const TRANS = { y0: 548, y1: 592 };                              // transom bar
+const MULL = { x0: 1868, x1: 1972 };                             // centre mullion
+const TMUN = [1190, 2672];                                       // transom muntins
+const LAMP = { x: 2962, base: 1882, flameY: 1415 };              // oil lamp on the sill
+const SILL_Y = 1565;                                             // far edge of the sill top
+const RAIN_ANG = Math.PI - 0.34;                                 // rain runs right-to-left, falling
+
+// label ids for masks
+const L_GLASS = 1, L_FRAME = 2, L_LREV = 3, L_RREV = 4, L_SOFFIT = 5, L_SILL = 6, L_CAT = 10, L_LAMP = 11, L_MUG = 12, L_BLANKET = 13;
+
+// follow a flow field: returns a polyline through (x,y), len/2 back and len/2 forward
+function walk(x, y, len, dirFn, step, inside) {
+  step = step || 8;
+  const fwd = [[x, y]], back = [];
+  for (let dirn = 0; dirn < 2; dirn++) {
+    let px = x, py = y, l = 0, a = dirFn(px, py) + (dirn ? Math.PI : 0);
+    while (l < len * 0.5) {
+      const na = dirFn(px, py) + (dirn ? Math.PI : 0);
+      let d = na - a;
+      while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU;
+      a += d * 0.45;
+      px += Math.cos(a) * step; py += Math.sin(a) * step; l += step;
+      if (inside && !inside(px, py)) break;
+      (dirn ? back : fwd).push([px, py]);
+    }
+  }
+  back.reverse();
+  return back.concat(fwd);
+}
+
+// scatter strokes that follow a field. o: box, n, inside(x,y), dir(x,y), col(x,y)|null, len[a,b], w[a,b], p[a,b],
+// tool, a, jit, wob[amp,wl], clip, avoid, in/out/bulge, mode, step, tail (fraction of strokes that overshoot the edge)
+function paintField(o) {
+  const b = o.box, n = o.n;
+  for (let i = 0; i < n; i++) {
+    const x = rr(b[0], b[2]), y = rr(b[1], b[3]);
+    if (o.inside && !o.inside(x, y)) continue;
+    const c = o.col(x, y); if (!c) continue;
+    const L = rr(o.len[0], o.len[1]) * (o.lenScale ? o.lenScale(x, y) : 1);
+    const st = o.step || Math.max(4, Math.min(14, L / 10));
+    let path = walk(x, y, L, o.dir, st, (o.inside && !(rnd() < (o.tail || 0))) ? o.inside : null);
+    if (path.length < 2) continue;
+    if (o.wob) path = wobble(path, o.wob[0], o.wob[1]);
+    stroke(path, {
+      tool: o.tool, col: jit(c, o.jit === undefined ? 5 : o.jit), w: rr(o.w[0], o.w[1]), p: rr(o.p[0], o.p[1]), a: o.a,
+      in: o.in, out: o.out, bulge: o.bulge, mode: o.mode, clip: o.clip, avoid: o.avoid, grain: o.grain, tooth: o.tooth, fillGain: o.fillGain,
+    });
+  }
+}
+
+// hand line between points with tremor, pressure swell, optional ghost restatement
+function hline(x0, y0, x1, y1, o) {
+  const L = Math.hypot(x1 - x0, y1 - y0);
+  const over = (o.over || 0) * L * rr(0.3, 1.0), ux = (x1 - x0) / (L || 1), uy = (y1 - y0) / (L || 1);
+  const a = [x0 - ux * over * rr(0, 0.6), y0 - uy * over * rr(0, 0.6)], b = [x1 + ux * over, y1 + uy * over];
+  const pts = wobble(straight(a[0], a[1], b[0], b[1]), (o.wob === undefined ? 1.6 : o.wob), o.wl || 120);
+  stroke(pts, o);
+}
+function hcurve(ctrl, o) {
+  let pts = catmull(ctrl, 10);
+  pts = wobble(pts, o.wob === undefined ? 1.4 : o.wob, o.wl || 100);
+  stroke(pts, o);
+}
+// ink-like contour: several overlapping restatements, each a little different
+function contour(ctrl, o) {
+  const k = o.passes || 2;
+  for (let i = 0; i < k; i++) {
+    const shifted = ctrl.map(p => [p[0] + gauss() * (o.drift || 1.5), p[1] + gauss() * (o.drift || 1.5)]);
+    const a = rnd() * 0.15, b = 1 - rnd() * 0.15;
+    const full = catmull(shifted, 10), s = Math.floor(full.length * a), e = Math.max(s + 3, Math.floor(full.length * b));
+    stroke(wobble(full.slice(s, e), o.wob === undefined ? 1.8 : o.wob, o.wl || 90), Object.assign({}, o, { w: o.w * rr(0.8, 1.2), p: (o.p || 0.7) * rr(0.85, 1.1) }));
+  }
+}
+
+// ---------- light model shared across the picture ----------
+const LAMP_P = [LAMP.x, LAMP.flameY];
+function lampLight(x, y, reach) {                     // 0..1: warm light falling at (x,y)
+  const dx = (x - LAMP_P[0]), dy = (y - LAMP_P[1]) * 1.15;
+  const d = Math.hypot(dx, dy), r = reach || 780;
+  return 1 / (1 + (d / r) * (d / r) * 1.6);
+}
+
+// ---------- colour families (the pastels and pencils in the box) ----------
+const PAL = {
+  indigo: [26, 26, 62], night: [14, 18, 38], violet: [78, 44, 110], plum: [104, 46, 108], magenta: [168, 58, 140], rose: [220, 110, 150],
+  teal: [30, 120, 124], deepTeal: [12, 62, 70], seaBlack: [7, 26, 30], seaGreen: [20, 88, 82], cyan: [100, 210, 220], ice: [196, 240, 244],
+  foam: [226, 246, 242], white: [250, 248, 240], cream: [255, 236, 190], gold: [255, 196, 90], amber: [244, 150, 48], orange: [232, 112, 38],
+  sienna: [160, 66, 36], umber: [84, 40, 30], brown: [58, 30, 28], sage: [132, 168, 150], paleSage: [176, 204, 184], rust: [150, 68, 44],
+  stone: [120, 112, 124], warmStone: [176, 138, 118], slate: [58, 66, 94],
+};
+
+// ---- 20-outside.js ----
+"use strict";
+// ======================================================================
+// OUTSIDE: everything seen through the glass
+// ======================================================================
+const inGlass = (x, y) => x > GLASS.x0 - 8 && x < GLASS.x1 + 8 && y > GLASS.y0 - 8 && y < GLASS.y1 + 8;
+const inSky = (x, y) => x > GLASS.x0 - 8 && x < GLASS.x1 + 8 && y > GLASS.y0 - 8 && y < HOR + 6;
+const OUT = new Uint8Array(N);   // where the outside world may be drawn (glass + a margin the frame will hide)
+fillPoly(OUT, 1, [[GLASS.x0 - 70, GLASS.y0 - 70], [GLASS.x1 + 70, GLASS.y0 - 70], [GLASS.x1 + 70, GLASS.y1 + 70], [GLASS.x0 - 70, GLASS.y1 + 70]]);
+const OUTCLIP = { m: OUT, v: 1 };
+const inSea = (x, y) => x > GLASS.x0 - 8 && x < GLASS.x1 + 8 && y > HOR - 2 && y < GLASS.y1 + 8;
+
+// ---------- fixed geometry made once, with its own random stream ----------
+const BOLT = (function () {
+  const r = mulberry32(4242), g = () => { const u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(TAU * v); };
+  function zig(x, y, tx, ty, kink, minL, maxL) {   // a real bolt: acute kinks that alternate side, long straight runs between
+    const pts = [[x, y]]; let px = x, py = y, guard = 0, sgn = r() < 0.5 ? -1 : 1;
+    while (Math.hypot(tx - px, ty - py) > maxL && guard++ < 60) {
+      if (r() < 0.8) sgn = -sgn;
+      const ang = Math.atan2(ty - py, tx - px) + sgn * (0.28 + r() * 0.5) * (kink / 0.42), l = minL + r() * (maxL - minL);
+      px += Math.cos(ang) * l; py += Math.sin(ang) * l; pts.push([px, py]);
+    }
+    pts.push([tx, ty]); return pts;
+  }
+  const main = zig(1075, 190, 905, 826, 0.4, 95, 190);
+  const branches = [];
+  for (const [i, dx, dy, L] of [[2, 1, 0.9, 260], [5, -1, 1.2, 200], [4, 1, 1.0, 150], [1, -1, 0.9, 120]]) {
+    const p = main[Math.min(i, main.length - 2)];
+    branches.push(zig(p[0], p[1], p[0] + dx * L * 0.6, p[1] + dy * L, 0.45, 50, 100));
+  }
+  // sample points for glow
+  const samples = [];
+  for (const path of [main].concat(branches)) for (let i = 0; i < path.length - 1; i++) {
+    const a = path[i], b = path[i + 1], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 22);
+    for (let k = 0; k < n; k++) samples.push([lerp(a[0], b[0], k / n), lerp(a[1], b[1], k / n)]);
+  }
+  return { main, branches, samples };
+})();
+function boltGlow(x, y, sig) {
+  sig = sig || 190; let m = 0;
+  const s2 = sig * sig;
+  for (const p of BOLT.samples) { const d2 = (x - p[0]) * (x - p[0]) + (y - p[1]) * (y - p[1]) * 0.8; const v = Math.exp(-d2 / s2); if (v > m) m = v; }
+  return m;
+}
+// the lighthouse beam: a wedge from the lantern above-right toward a far point on the horizon
+const BEAM = { A: [3470, -90], V: [640, 828], wA: 400, wV: 12 };
+(function () { const dx = BEAM.V[0] - BEAM.A[0], dy = BEAM.V[1] - BEAM.A[1], L = Math.hypot(dx, dy); BEAM.ux = dx / L; BEAM.uy = dy / L; BEAM.L = L; BEAM.ang = Math.atan2(dy, dx); })();
+function beamAt(x, y) { // {i: intensity 0..1, s, d(signed, in half-widths)}
+  const px = x - BEAM.A[0], py = y - BEAM.A[1];
+  const s = (px * BEAM.ux + py * BEAM.uy) / BEAM.L, d = px * -BEAM.uy + py * BEAM.ux;
+  if (s < -0.05 || s > 1.02) return { i: 0, s: s, d: 9 };
+  const w = lerp(BEAM.wA, BEAM.wV, Math.pow(clamp(s, 0, 1), 0.85)), dn = d / w;
+  const cross = 1 - smoothstep(0.78, 1.0, Math.abs(dn));
+  const core = Math.exp(-dn * dn * 2.4);
+  const along = 0.35 + 0.65 * Math.pow(1 - clamp(s, 0, 1), 0.55);
+  return { i: cross * (0.35 + 0.65 * core) * along, s: s, d: dn };
+}
+
+// ---------- the sky as it should look (a target the pastels are matched to, never drawn directly) ----------
+function cloudD(x, y) {
+  const wx = x + 240 * fbm(x / 1100 + 3, y / 380, 3), wy = y + 90 * fbm(x / 700 + 9, y / 260, 2);
+  const big = smoothstep(0.40, 0.64, fbm(wx / 880, wy / 210 + 4, 4));
+  return big * (0.72 + 0.28 * fbm(wx / 240, wy / 64 + 11, 3));
+}
+function cloudDir(x, y) {   // along the cloud's edge where it is steep, along the wind elsewhere
+  const e = 14, gx = cloudD(x + e, y) - cloudD(x - e, y), gy = cloudD(x, y + e) - cloudD(x, y - e);
+  const wind = -0.12 + (y - 540) * 0.00012;
+  let ta = Math.atan2(gx, -gy);               // tangent of the iso-line
+  let d = ta - wind; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU;
+  if (Math.abs(d) > Math.PI / 2) ta += Math.PI;
+  const k = clamp(Math.hypot(gx, gy) * 5, 0, 0.8);
+  let dd = ta - wind; while (dd > Math.PI) dd -= TAU; while (dd < -Math.PI) dd += TAU;
+  return wind + dd * k;
+}
+const FLASH_C = [1010, 470];
+function skyField(x, y) {
+  const t = clamp((y - GLASS.y0) / (HOR - GLASS.y0), 0, 1);
+  const d = cloudD(x, y);
+  // lighting from the flash: the side of each cloud that faces it catches light
+  const lx = FLASH_C[0] - x, ly = FLASH_C[1] - y, ll = Math.hypot(lx, ly) || 1;
+  const edge = clamp((d - cloudD(x + lx / ll * 46, y + ly / ll * 46)) * 3.2, 0, 1);
+  const bg = boltGlow(x, y, 210), bg2 = boltGlow(x, y, 560);
+  const bm = beamAt(x, y).i;
+  const hz = Math.pow(t, 3.0);
+  const dark = ramp([[0, [10, 10, 36]], [0.5, [26, 18, 62]], [1, [38, 58, 88]]], t);
+  const mid = ramp([[0, [56, 34, 100]], [0.5, [98, 46, 122]], [1, [96, 120, 146]]], t);
+  let c = mixc(dark, mid, Math.pow(1 - d, 1.4) * 0.8);   // clouds are the dark masses; the gaps between glow
+  c = mixc(c, [70, 76, 142], (1 - d) * 0.3 * (0.3 + t));
+  c = mixc(c, [150, 62, 130], clamp((1 - d) * 0.3 * (0.2 + bg2 * 0.8 + hz * 0.7), 0, 0.5));
+  c = mixc(c, [170, 150, 232], clamp(edge * (0.2 + bg2 * 1.2), 0, 0.9));
+  c = mixc(c, [118, 150, 250], clamp(bg2 * 0.22 * (0.2 + (1 - d)) + edge * bg * 0.7 + bg * 0.5, 0, 0.8));   // a saturated halo, so the white core of the bolt can sit on it
+  c = mixc(c, [196, 232, 255], clamp(boltGlow(x, y, 70) * 0.55 + edge * bg * 0.25, 0, 0.7));
+  c = mixc(c, [92, 158, 160], hz * (0.5 + 0.3 * (1 - d)));
+  c = mixc(c, [252, 224, 160], clamp(bm * 0.3, 0, 0.34));
+  return c;
+}
+
+stage("sky", function () {
+  const dirSky = cloudDir;
+  const common = { box: [GLASS.x0 - 20, GLASS.y0 - 20, GLASS.x1 + 20, HOR + 8], inside: inSky, dir: dirSky, col: (x, y) => skyField(x, y), tail: 0.5, clip: OUTCLIP };
+  // 1. big soft swathes: the side of a soft pastel stick, parallel streaks inside each
+  paintField(Object.assign({}, common, { n: 300, len: [500, 1000], w: [150, 260], p: [0.55, 0.8], tool: "pastel", wob: [10, 260], jit: 4, a: 0.9, in: 0.2, out: 0.3 }));
+  paintField(Object.assign({}, common, { n: 700, len: [260, 620], w: [70, 140], p: [0.5, 0.85], tool: "pastel", wob: [6, 160], jit: 6, a: 0.9, in: 0.15, out: 0.3 }));
+  // 2. cloud masses: smaller strokes follow the cloud flow
+  paintField(Object.assign({}, common, { n: 3600, len: [120, 360], w: [24, 66], p: [0.5, 0.9], tool: "pastel", wob: [4, 90], jit: 9, a: 0.9, in: 0.2, out: 0.35 }));
+  // 3. layered pencil hatching: cloud edges and texture, two hues over each other
+  paintField(Object.assign({}, common, { dir: (x, y) => -0.12 + (y - 540) * 0.00012 + (fbm(x / 500, y / 200, 2) - 0.5) * 0.5, n: 4600, len: [50, 220], w: [3, 6], p: [0.45, 0.85], tool: "pencil", wob: [2, 50], jit: 12, a: 0.75, col: (x, y) => { const c = skyField(x, y); return mixc(c, rnd() < 0.5 ? [24, 18, 64] : [196, 120, 196], 0.5); } }));
+  // 4. lit cloud edges near the flash, chalk
+  paintField(Object.assign({}, common, { n: 1700, len: [40, 180], w: [3, 9], p: [0.4, 0.8], tool: "chalk", wob: [2, 60], jit: 10, a: 0.7,
+    col: (x, y) => { const g = boltGlow(x, y, 420); return rnd() < g * 0.95 ? mixc(skyField(x, y), [236, 250, 255], 0.5) : null; } }));
+  // 5. rubbed with a finger along the cloud flow
+  for (let i = 0; i < 50; i++) {
+    const x = rr(GLASS.x0, GLASS.x1), y = rr(GLASS.y0, HOR - 40);
+    smudge(wobble(walk(x, y, rr(200, 480), dirSky, 12), 10, 160), { r: rr(26, 50), s: rr(0.25, 0.45), pack: 0.05, clip: OUTCLIP });
+  }
+});
+
+stage("beam", function () {
+  // the sweep of the great beam: pale strokes laid over the clouds (they show through), a brighter core, crisp edges last
+  const A = BEAM.A, ux = BEAM.ux, uy = BEAM.uy, nx = -uy, ny = ux;
+  const at = (s, dn) => { const w = lerp(BEAM.wA, BEAM.wV, Math.pow(s, 0.85)); return [A[0] + ux * BEAM.L * s + nx * dn * w, A[1] + uy * BEAM.L * s + ny * dn * w]; };
+  for (let pass = 0; pass < 3; pass++) {
+    const n = [160, 260, 300][pass], wd = [[70, 150], [30, 70], [8, 22]][pass], span = [1.0, 0.8, 0.45][pass];
+    for (let i = 0; i < n; i++) {
+      const s0 = rr(0.02, 0.9), dn = rr(-span, span) * (1 - s0 * 0.2), len = rr(0.1, 0.38);
+      const e0 = Math.min(1, s0 + len);
+      const p0 = at(s0, dn), p1 = at(e0, dn * rr(0.8, 1)), mid = at((s0 + e0) / 2, dn * rr(0.85, 1.05));
+      const b = beamAt(mid[0], mid[1]); if (b.i < 0.08 || !inSky(mid[0], mid[1])) continue;
+      const col = mixc([250, 214, 140], [255, 242, 214], clamp(b.i * b.i * 1.2 + pass * 0.15, 0, 1));
+      let path = wobble(catmull([p0, mid, p1], 10), 6, 200).filter(p => inSky(p[0], p[1]));
+      if (path.length < 3) continue;
+      stroke(path, { tool: pass === 2 ? "chalk" : "pastelHi", mode: pass === 2 ? "n" : "scr", col: jit(col, 5), w: rr(wd[0], wd[1]), p: 0.35 + b.i * 0.5, a: pass === 2 ? 0.12 : 0.045 + 0.05 * b.i, in: 0.25, out: 0.4, clip: OUTCLIP, tooth: 0.3, grain: 0.25 });
+    }
+  }
+  // crisp, broken edges of the shaft: a hand ruling it, not a ruler
+  for (const side of [-1, 1]) {
+    let s = 0.04;
+    while (s < 0.95) {
+      const l = rr(0.05, 0.14), e = Math.min(0.97, s + l), a = at(s, side * 0.98), b = at(e, side * 0.98);
+      if (rnd() < 0.75 && inSky(a[0], a[1]) && inSky(b[0], b[1])) stroke(wobble(straight(a[0], a[1], b[0], b[1]), 3, 140), { tool: "chalk", col: jit([255, 240, 205], 6), w: rr(3, 6), p: rr(0.3, 0.55), a: 0.5, in: 0.3, out: 0.4, clip: OUTCLIP });
+      s = e + rr(0.0, 0.05);
+    }
+  }
+  // where it dies on the water far away: a little starburst
+  const v = BEAM.V;
+  for (let k = 0; k < 7; k++) { const a = rr(-0.3, 0.3) + (k % 2 ? 0 : Math.PI), l = rr(40, 140); stroke(straight(v[0], v[1] + 3, v[0] + Math.cos(a) * l, v[1] + 3 + Math.sin(a) * l * 0.15), { tool: "chalk", col: [255, 244, 214], w: rr(3, 6), p: 0.8, in: 0.1, out: 0.5, clip: OUTCLIP }); }
+});
+
+// ---------- the sea ----------
+function seaWaveY(phi) { return 790 + 4300 / phi; }
+const ROCKS = [
+  { cx: 800, base: 1500, top: 1040, hw: 420, spray: [820, 1090, 1.0] },   // A: the big one, left
+  { cx: 2460, base: 1230, top: 1000, hw: 250, spray: [2440, 1040, 0.6] },// B: farther, right
+  { cx: 1330, base: 1130, top: 982, hw: 78, spray: [1320, 972, 0.32] },   // C: a far reef behind the cat's ears
+];
+stage("sea", function () {
+  const seaCol = (x, y, k) => {
+    const t = clamp((y - HOR) / (GLASS.y1 - HOR), 0, 1);
+    const flash = boltGlow(x, y, 330) * 0.8 * (1 - t * 0.5), bm = beamAt(x, y + (HOR - y) * 0.0).i * 0.12;
+    let c = ramp([[0, [74, 128, 134]], [0.04, [40, 96, 104]], [0.14, [12, 54, 60]], [0.5, [6, 34, 38]], [1, [5, 22, 28]]], t);
+    c = mixc(c, [40, 120, 120], k * 0.55);
+    c = mixc(c, [150, 220, 228], flash * (0.25 + 0.5 * k));
+    c = mixc(c, [220, 200, 150], bm * (0.4 + k * 0.3));
+    return c;
+  };
+  // underlayer: black-green swathes lying flat
+  paintField({ box: [GLASS.x0 - 20, HOR - 6, GLASS.x1 + 20, GLASS.y1 + 20], n: 700, inside: inSea, dir: (x, y) => 0.03 + (fbm(x / 500, y / 140, 3) - 0.5) * 0.25,
+    col: (x, y) => seaCol(x, y, 0.0), len: [300, 800], w: [40, 130], p: [0.6, 0.9], tool: "pastel", wob: [6, 200], jit: 4, a: 0.95, tail: 0.4, clip: OUTCLIP });
+  // wave bands from the far horizon toward us, so near waves overlap far ones
+  let phi = 42;
+  while (phi > 6.4) {
+    const yc = seaWaveY(phi), s = clamp((yc - 790) / 700, 0.03, 1.1), band = Math.max(5, (yc - 790) * (yc - 790) / 4300 * 1.0);
+    const nseg = Math.ceil((GLASS.x1 - GLASS.x0) / (260 + 700 * s));
+    for (let sgi = 0; sgi < nseg * 1.4; sgi++) {
+      const xs = rr(GLASS.x0 - 100, GLASS.x1 - 50), L = rr(200, 640) * (0.45 + s) * (0.7 + 0.6 * rnd());
+      const slope = (rnd() - 0.5) * (rnd() < 0.25 ? 0.4 : 0.14), arch = rr(0.2, 1.3) * band * 0.55;
+      const ctrl = []; const m = 7;
+      for (let i = 0; i <= m; i++) { const u = i / m; ctrl.push([xs + L * u, yc + slope * L * u - arch * Math.sin(Math.PI * u) + (fbm(xs / 300 + u * 3, yc / 40) - 0.5) * band * 0.5]); }
+      let cp = catmull(ctrl, 8).filter(p => inSea(p[0], p[1]));
+      if (cp.length < 4) continue;
+      const lit = fbm(xs / 700 + 4, yc / 160 + 2, 3);
+      const mx = xs + L / 2, ex = boltGlow(mx, yc, 380);
+      // trough shadow below the crest
+      stroke(wobble(cp.map(p => [p[0], p[1] + band * 0.42]), band * 0.07, 140), { tool: "pastel", col: jit(seaCol(mx, yc, 0), 4), w: band * 0.95, p: 0.75, a: 0.85, in: 0.2, out: 0.3, clip: OUTCLIP });
+      // lit face
+      stroke(wobble(cp.map(p => [p[0], p[1] + band * 0.12]), band * 0.06, 100), { tool: "pastel", col: jit(seaCol(mx, yc, 0.35 + lit * 0.6), 7), w: band * 0.55, p: 0.55 + lit * 0.25, a: 0.8, in: 0.15, out: 0.35, clip: OUTCLIP });
+      // crest foam: chalk, broken
+      if (rnd() < 0.78) {
+        const f = clamp(0.35 + s * 0.6 + lit * 0.2, 0, 1);
+        const col = mixc([200, 236, 238], [236, 250, 246], rnd());
+        stroke(wobble(cp, band * 0.04, 70), { tool: "chalk", col: jit(mixc(col, [160, 220, 235], ex * 0.6), 5), w: Math.max(3, band * (0.11 + 0.17 * f)), p: 0.25 + 0.5 * f * rr(0.5, 1.2), a: 0.9, in: 0.2, out: 0.4, grain: 0.5, clip: OUTCLIP });
+      }
+      // wind-torn spindrift: short dashes combing to the left
+      if (s > 0.15 && rnd() < 0.5) for (let k = 0; k < Math.ceil(s * 5); k++) {
+        const px = xs + rr(0, L), py = yc + rr(-0.2, 0.4) * band, l = rr(20, 90) * (0.4 + s);
+        stroke(wobble(straight(px, py, px - l, py + l * 0.07), 1.5, 40), { tool: "chalk", col: [220, 244, 240], w: Math.max(2, band * 0.045), p: rr(0.3, 0.6), a: 0.8, in: 0.1, out: 0.5, clip: OUTCLIP });
+      }
+    }
+    phi -= rr(0.75, 1.25);
+  }
+  // finger-drag the waves sideways so they melt into each other in places
+  for (let i = 0; i < 70; i++) { const x = rr(GLASS.x0 + 80, GLASS.x1 - 80), y = rr(HOR + 40, GLASS.y1 - 60); smudge(wobble(straight(x, y, x - rr(120, 300), y + rr(-10, 20)), 5, 80), { r: rr(18, 36), s: 0.35, pack: 0.08, clip: OUTCLIP }); }
+});
+
+// ---- 22-bolt.js ----
+"use strict";
+// ======================================================================
+// LIGHTNING: a fork, drawn with chalk over a soft cold glow, slightly out of register
+// ======================================================================
+stage("lightning", function () {
+  const pathOf = (pts, dx, dy) => pts.map(p => [p[0] + dx, p[1] + dy]);
+  const main = BOLT.main, branches = BOLT.branches;
+  // cold glow: broad pastel rubbed in around the bolt (screen so the clouds stay visible beneath)
+  for (const path of [main].concat(branches)) {
+    const isMain = path === main, pts = catmull(path, 6);
+    for (let k = 0; k < (isMain ? 7 : 3); k++) {
+      stroke(wobble(pts, 10, 120), { tool: "pastel", mode: "scr", col: jit(k % 2 ? [90, 140, 255] : [170, 90, 240], 10), w: (isMain ? 190 : 100) * rr(0.7, 1.3), p: 0.85, a: 0.2, tooth: 0.3, in: 0.05, out: 0.1, clip: OUTCLIP });
+    }
+  }
+  // blown-out core of the glow where the main stem passes through the cloud
+  for (let k = 0; k < 5; k++) stroke(wobble(catmull(main, 6), 6, 90), { tool: "pastel", mode: "scr", col: [150, 220, 255], w: rr(40, 70), p: 0.6, a: 0.3, in: 0.05, out: 0.1, clip: OUTCLIP });
+  // the bolt itself, three plates slightly misregistered like old cel film: magenta, cyan, then the white core
+  const plates = [[[255, 90, 190], 4, 2, 8], [[90, 230, 255], -4, -2, 11], [[255, 255, 250], 0, 0, 0]];
+  for (const [col, dx, dy, wExtra] of plates) {
+    for (const path of [main].concat(branches)) {
+      const isMain = path === main, pp = pathOf(path, dx, dy);
+      // draw segment by segment so pressure swells and thins across the kinks
+      for (let i = 0; i < pp.length - 1; i += (isMain ? 2 : 2)) {
+        const seg = pp.slice(i, Math.min(pp.length, i + 3)), t = i / pp.length;
+        if (seg.length < 2) continue;
+        const wBase = isMain ? lerp(26, 12, t) : lerp(14, 6, t);
+        stroke(wobble(seg, 0.8, 30), { tool: "chalk", col: col, w: wBase + wExtra, p: dx === 0 ? 0.98 : 0.6, a: dx === 0 ? 1 : 0.5, in: 0.1, out: 0.1, grain: 0.2, clip: OUTCLIP });
+      }
+    }
+  }
+  // thin filaments and a few sparks fly off the kinks
+  for (let k = 0; k < 9; k++) {
+    const p = main[ri(2, main.length - 3)], a = rr(0, TAU), l = rr(18, 58);
+    stroke(wobble(straight(p[0], p[1], p[0] + Math.cos(a) * l, p[1] + Math.sin(a) * l), 1, 20), { tool: "chalk", col: [230, 250, 255], w: rr(1.8, 3.2), p: 0.8, a: 0.85, in: 0.05, out: 0.4, clip: OUTCLIP });
+  }
+  // flash where it hits the far water, and its trembling reflection straight down
+  const hit = main[main.length - 1];
+  for (let k = 0; k < 16; k++) {
+    const a = rr(-0.25, 0.25) + (k % 2 ? 0 : Math.PI), l = rr(40, 220);
+    stroke(wobble(straight(hit[0], hit[1] + 2, hit[0] + Math.cos(a) * l, hit[1] + 2 + Math.sin(a) * 6), 1.5, 40), { tool: "chalk", col: [225, 248, 255], w: rr(3, 8), p: rr(0.5, 0.9), a: 0.8, in: 0.1, out: 0.5, clip: OUTCLIP });
+  }
+  for (let k = 0; k < 24; k++) {
+    const y = hit[1] + 14 + k * rr(8, 16), x = hit[0] + gauss() * (8 + k * 1.2), l = rr(14, 46) * (1 - k / 30);
+    stroke(wobble(straight(x - l / 2, y, x + l / 2, y + rr(-2, 2)), 1, 20), { tool: "chalk", col: [190, 236, 250], w: rr(3, 6), p: 0.7 - k * 0.018, a: 0.8, in: 0.2, out: 0.3, clip: OUTCLIP });
+  }
+});
+
+// ---- 24-rocks.js ----
+"use strict";
+// ======================================================================
+// ROCKS (cut into planar facets, lit like a cel) + EXPLODING SPRAY (billows with a lit side and a blue shadow)
+// ======================================================================
+const ROCK_FAC0 = [100, 140, 175];
+function rockPoly(r, seedK) {
+  const rg = mulberry32(900 + seedK), pts = [], n = 40;
+  const peaks = []; for (let i = 0; i < 3; i++) peaks.push([rg() * 1.6 - 0.8, 0.45 + rg() * 0.55, 0.15 + rg() * 0.2]);
+  peaks.push([rg() * 0.6 - 0.3, 1.0, 0.11]);
+  for (let i = 0; i <= n; i++) {
+    const u = i / n * 2 - 1, x = r.cx + u * r.hw;
+    let h = 0.12 * Math.max(0, 1 - u * u);
+    for (const p of peaks) h = Math.max(h, p[1] * Math.exp(-Math.pow((u - p[0]) / p[2], 2)));
+    h = h * (0.88 + 0.2 * rg());
+    h = Math.round(h * 9) / 9 * 0.45 + h * 0.55;                           // ledges
+    pts.push([x, r.base - (r.base - r.top) * Math.min(1.05, h)]);
+  }
+  pts.push([r.cx + r.hw * 1.05, r.base + 60], [r.cx - r.hw * 1.05, r.base + 60]);
+  return wobblePoly(pts, 4, 50);
+}
+stage("rocks", function () {
+  ROCKS.forEach((r, k) => {
+    const poly = rockPoly(r, k), rg = mulberry32(31 + k);
+    const nFac = [38, 24, 9][k], f0 = ROCK_FAC0[k];
+    const tmp = new Uint8Array(0);
+    // seeds for facets, scattered inside the silhouette
+    const seeds = []; let tries = 0;
+    const minX = r.cx - r.hw * 1.1, maxX = r.cx + r.hw * 1.1, minY = r.top - 20, maxY = r.base + 60;
+    fillPoly(LAB, 250, poly);                                                // temp label for "inside the rock"
+    while (seeds.length < nFac && tries++ < 5000) {
+      const x = minX + rg() * (maxX - minX), y = minY + rg() * (maxY - minY);
+      if (LAB[(y | 0) * W + (x | 0)] !== 250) continue;
+      const tilt = [gauss() * 0.55 + (x - r.cx) / r.hw * -0.25, gauss() * 0.5 - 0.35], nz = 0.75;
+      const nl = Math.hypot(tilt[0], tilt[1], nz), n3 = [tilt[0] / nl, tilt[1] / nl, nz / nl];
+      const lit = clamp(n3[0] * -0.55 + n3[1] * -0.62 + n3[2] * 0.56, 0, 1);
+      seeds.push({ x: x, y: y, id: f0 + seeds.length, n: n3, lit: lit });
+    }
+    for (let y = Math.max(0, minY | 0); y < Math.min(H, maxY); y++) for (let x = Math.max(0, minX | 0); x < Math.min(W, maxX); x++) {
+      if (LAB[y * W + x] !== 250) continue;
+      let best = 1e12, bi = 0;
+      for (let s = 0; s < seeds.length; s++) { const dx = x - seeds[s].x, dy = (y - seeds[s].y) * 1.6, d = dx * dx + dy * dy; if (d < best) { best = d; bi = s; } }
+      LAB[y * W + x] = seeds[bi].id;
+    }
+    // every facet: dark blocking, lit tone with hard edge, pencil hatching along the facet, a chalk edge-light
+    for (const sd of seeds) {
+      const id = sd.id, inside = (x, y) => x > 0 && y > 0 && x < W && y < H && LAB[(y | 0) * W + (x | 0)] === id;
+      // bbox of facet
+      const fl = clamp(sd.lit + boltGlow(sd.x, sd.y, 650) * 0.25, 0, 1);
+      const tone = ramp([[0, [12, 12, 30]], [0.25, [34, 30, 66]], [0.5, [64, 62, 108]], [0.75, [86, 112, 150]], [1, [150, 190, 206]]], fl);
+      const shadow = mixc(tone, [8, 8, 24], 0.5);
+      const ang = Math.atan2(sd.n[1], sd.n[0]) + Math.PI / 2 + gauss() * 0.15;
+      const area = Math.max(1, (r.hw * (r.base - r.top)) / nFac);
+      const cx = sd.x, cy = sd.y, rad = Math.sqrt(area) * 1.1;
+      const box = [cx - rad * 1.5, cy - rad * 1.5, cx + rad * 1.5, cy + rad * 1.5];
+      const dir = (x, y) => ang + (fbm(x / 60, y / 60, 2) - 0.5) * 0.5;
+      paintField({ box: box, n: 24, inside: inside, dir: dir, col: () => shadow, len: [60, 200], w: [22, 42], p: [0.75, 0.95], tool: "pastel", wob: [3, 50], jit: 3, a: 0.95, tail: 0.06, clip: OUTCLIP });
+      paintField({ box: box, n: 22, inside: inside, dir: dir, col: () => tone, len: [40, 140], w: [14, 34], p: [0.55, 0.9], tool: "pastel", wob: [3, 40], jit: 6, a: 0.9, tail: 0.06, clip: OUTCLIP });
+      paintField({ box: box, n: 40, inside: inside, dir: (x, y) => dir(x, y) + 0.45 * (rnd() < 0.5 ? 1 : -1), col: () => mixc(tone, rnd() < 0.55 ? [8, 8, 26] : [64, 150, 160], 0.55), len: [24, 90], w: [2.5, 4.5], p: [0.5, 0.9], tool: "pencil", wob: [2, 30], jit: 8, a: 0.8, tail: 0.05, clip: OUTCLIP });
+      if (fl > 0.55) paintField({ box: box, n: 10, inside: inside, dir: dir, col: () => mixc([170, 220, 232], [244, 254, 252], rnd()), len: [20, 70], w: [3, 7], p: [0.4, 0.9], tool: "chalk", wob: [2, 30], jit: 5, a: 0.85, tail: 0.05, clip: OUTCLIP });
+    }
+    // water streaming over the rock: heavier, fewer, irregular
+    for (let i = 0; i < Math.round(22 * r.hw / 200); i++) {
+      const x = rr(r.cx - r.hw * 0.7, r.cx + r.hw * 0.7), y = rr(r.top + 30, r.base - 60), L = rr(40, 150);
+      if (LAB[(y | 0) * W + (x | 0)] < 100) continue;
+      const pts = []; let px = x, py = y; for (let s = 0; s < L; s += 8) { px += rr(-3, 1.5); py += 8; pts.push([px, py]); }
+      stroke(wobble(pts, 2, 40), { tool: "chalk", col: jit([218, 242, 242], 8), w: rr(5, 12), p: rr(0.4, 0.8), a: 0.75, in: 0.1, out: 0.6, clip: OUTCLIP });
+    }
+    // two restatements of the ridge line in ink-dark pencil
+    const topEdge = poly.slice(0, poly.length - 6).filter((p, i) => i % 3 === 0);
+    for (let pass = 0; pass < 2; pass++) stroke(wobble(topEdge.map(p => [p[0] + gauss() * 2, p[1] + gauss() * 2]), 3, 50), { tool: "pencil", col: [6, 6, 20], w: rr(3.5, 6), p: rr(0.6, 0.9), a: 0.85, in: 0.05, out: 0.1, clip: OUTCLIP });
+  });
+});
+
+stage("spray", function () {
+  ROCKS.forEach((r, k) => {
+    const sx = r.spray[0], sy = r.spray[1], K = r.spray[2], wind = -0.5;
+    // the wave detonates: a bouquet of curling tongues of white water, torn up and to the left
+    const nt = Math.round(30 * K + 8);
+    for (let i = 0; i < nt; i++) {
+      const u = Math.pow(rnd(), 1.1), size = (1 - u * 0.7) * rr(0.6, 1.1);
+      const bx = sx + gauss() * 90 * K, by = sy + rr(-10, 60) * K;
+      const Ltong = (120 + 420 * size) * K * rr(0.7, 1.2), lean = rr(0.1, 0.9) * (rnd() < 0.8 ? -1 : 0.4);
+      const pts = []; let px = bx, py = by, a = -Math.PI / 2 + lean * 0.6, curl = lean * 0.012 + gauss() * 0.004;
+      for (let s = 0; s < Ltong; s += 10) { a += curl * 10 + gauss() * 0.02; px += Math.cos(a) * 10; py += Math.sin(a) * 10; pts.push([px, py]); curl *= 1.01; }
+      if (pts.length < 4) continue;
+      const wmax = (24 + 70 * size) * (0.5 + K * 0.6);
+      const sh = pts.map(p => [p[0] + wmax * 0.28, p[1] + wmax * 0.12]), hi = pts.map(p => [p[0] - wmax * 0.14, p[1] - wmax * 0.06]);
+      stroke(wobble(sh, 3, 60), { tool: "pastel", col: jit([86, 112, 168], 6), w: wmax, p: 0.85, a: 0.9, in: 0.08, out: 0.7, tip: 0.04, bulge: 0.35, clip: OUTCLIP });
+      stroke(wobble(pts, 3, 60), { tool: "pastel", col: jit(mixc([170, 198, 228], [232, 246, 252], 0.5 + 0.4 * size), 6), w: wmax * 0.78, p: 0.88, a: 0.92, in: 0.08, out: 0.7, tip: 0.04, bulge: 0.3, clip: OUTCLIP });
+      stroke(wobble(hi, 2, 50), { tool: "pastel", col: [248, 254, 252], w: wmax * 0.32, p: 0.9, a: 0.95, in: 0.1, out: 0.75, tip: 0.04, clip: OUTCLIP });
+      if (rnd() < 0.8) stroke(wobble(hi.map(p => [p[0] - 3, p[1]]), 1.5, 40), { tool: "chalk", col: [252, 255, 252], w: rr(2.5, 5), p: 0.9, a: 0.95, in: 0.1, out: 0.5, clip: OUTCLIP });
+    }
+    // solid white water at the base where the wave smacks the rock
+    for (let i = 0; i < Math.round(30 * K); i++) {
+      const x = sx + gauss() * 110 * K, y = sy + rr(0, 90) * K, l = rr(60, 190) * K;
+      stroke(wobble(straight(x, y, x - l, y - rr(-6, 30)), 4, 40), { tool: "pastel", col: jit(rnd() < 0.3 ? [150, 180, 214] : [244, 253, 250], 4), w: rr(16, 34) * (0.5 + K), p: rr(0.7, 0.95), a: 0.95, in: 0.1, out: 0.4, clip: OUTCLIP });
+    }
+    // flung drops: short arcs only, thrown up and torn left
+    for (let i = 0; i < Math.round(380 * K); i++) {
+      const ang = -Math.PI / 2 + gauss() * 0.7, spd = Math.abs(gauss()) * 16 * (0.5 + K) + 3;
+      let x = sx + gauss() * 120 * K, y = sy + rr(-80, 10), vx = Math.cos(ang) * spd + wind * 3, vy = Math.sin(ang) * spd;
+      const pts = [[x, y]];
+      for (let t = 0; t < 40; t++) { vy += 0.42; vx += wind * 0.06; x += vx; y += vy; pts.push([x, y]); if (vy > 5) break; }
+      if (pts.length < 5) continue;
+      const take = Math.min(pts.length, Math.floor(rr(3, 6))), st = Math.floor(rnd() * Math.max(1, pts.length - take));
+      stroke(pts.slice(st, st + take), { tool: "chalk", col: jit(mixc([240, 252, 250], [160, 210, 232], rnd() * 0.5), 6), w: rr(2.2, 6) * (0.6 + K * 0.5), p: rr(0.4, 0.85), a: 0.9, in: 0.1, out: 0.5, tip: 0.1, clip: OUTCLIP });
+    }
+    for (let i = 0; i < Math.round(8 * K); i++) { const x = sx + gauss() * 120 * K, y = sy - rr(40, 300) * K; smudge(wobble(straight(x, y, x - rr(60, 150), y - rr(30, 110)), 6, 60), { r: rr(20, 40), s: 0.3, pack: 0.04, clip: OUTCLIP }); }
+  });
+});
+
+// ---- 26-rain.js ----
+"use strict";
+// ======================================================================
+// RAIN: streaks blown sideways across the air, then beads and runnels on the glass itself
+// ======================================================================
+stage("rain", function () {
+  const ca = Math.cos(RAIN_ANG), sa = Math.sin(RAIN_ANG);
+  const lightOf = (x, y) => clamp(beamAt(x, y).i * 1.1 + boltGlow(x, y, 520) * 0.9, 0, 1);
+  // soft veil: wide pale pastel drawn sideways so the distance goes misty
+  for (let i = 0; i < 230; i++) {
+    const x = rr(GLASS.x0, GLASS.x1 + 300), y = rr(GLASS.y0, GLASS.y1), L = rr(160, 520), li = lightOf(x, y);
+    stroke(wobble(straight(x, y, x + ca * L, y + sa * L), 5, 120), { tool: "pastel", mode: "scr", col: mixc([90, 120, 160], [200, 225, 245], li), w: rr(10, 30), p: 0.45, a: 0.09 + 0.07 * li, in: 0.2, out: 0.4, clip: OUTCLIP });
+  }
+  // the streaks themselves
+  for (let i = 0; i < 1900; i++) {
+    const x = rr(GLASS.x0, GLASS.x1 + 400), y = rr(GLASS.y0 - 60, GLASS.y1), L = rr(70, 380) * (rnd() < 0.15 ? 1.7 : 1), li = lightOf(x, y);
+    const far = y < HOR ? 0.7 : 1;
+    const col = mixc([120, 150, 190], [238, 248, 255], clamp(li * 0.9 + rnd() * 0.3, 0, 1));
+    stroke(wobble(straight(x, y, x + ca * L, y + sa * L), 2, 100), { tool: rnd() < 0.7 ? "chalk" : "pencil", col: jit(col, 5), w: rr(1.6, 3.6) * far, p: rr(0.3, 0.75), a: (0.16 + 0.42 * li) * rr(0.5, 1), in: 0.25, out: 0.45, clip: OUTCLIP });
+  }
+});
+
+stage("drops", function () {
+  const ca = Math.cos(RAIN_ANG), sa = Math.sin(RAIN_ANG);
+  // runnels: water crawling down and sideways across the glass
+  for (let i = 0; i < 95; i++) {
+    let x = rr(GLASS.x0, GLASS.x1), y = rr(GLASS.y0, GLASS.y1 - 200), pts = [[x, y]];
+    const L = rr(80, 420);
+    for (let s = 0; s < L; s += 9) { x += -3.5 + gauss() * 1.6; y += 7.5 + Math.abs(gauss()) * 1.5; pts.push([x, y]); }
+    const warm = x > 2200;
+    stroke(wobble(pts, 3, 60), { tool: "chalk", mode: "scr", col: warm ? [150, 150, 160] : [120, 150, 175], w: rr(3, 7), p: 0.5, a: 0.22, in: 0.2, out: 0.4, clip: OUTCLIP });
+    stroke(pts.map(p => [p[0] + 3, p[1]]), { tool: "pencil", col: [8, 12, 30], w: rr(1.5, 2.6), p: 0.45, a: 0.4, in: 0.2, out: 0.5, clip: OUTCLIP });
+  }
+  // beads
+  for (let i = 0; i < 520; i++) {
+    const x = rr(GLASS.x0 + 10, GLASS.x1 - 10), y = rr(GLASS.y0 + 10, GLASS.y1 - 10);
+    const r = Math.pow(rnd(), 2.2) * 24 + 5, el = rr(1.15, 1.7), ang = RAIN_ANG + gauss() * 0.15 + Math.PI;   // elongated along the wind
+    const warm = x > 2100 ? clamp((x - 2100) / 1100, 0, 1) : 0;
+    const ux = Math.cos(ang), uy = Math.sin(ang);
+    // trail up-wind
+    if (rnd() < 0.6) { const tl = rr(20, 150); stroke(wobble(straight(x, y, x - ca * tl, y - sa * tl), 1.5, 40), { tool: "chalk", mode: "scr", col: [110, 140, 170], w: Math.max(2, r * 0.28), p: 0.5, a: 0.2, in: 0.1, out: 0.6, clip: OUTCLIP }); }
+    // body: a faint lightening
+    stroke([[x - ux * r * el * 0.4, y - uy * r * el * 0.4], [x + ux * r * el * 0.4, y + uy * r * el * 0.4]], { tool: "pastel", mode: "scr", col: [140, 170, 196], w: r * 1.5, p: 0.6, a: 0.2, in: 0.05, out: 0.05, clip: OUTCLIP });
+    // dark rim along the lower left (it refracts the dark room)
+    const arc = []; for (let a = 0.35; a < 2.4; a += 0.22) arc.push([x + Math.cos(a + 1.1) * r * el * 0.62 * ux - Math.sin(a + 1.1) * r * 0.62 * -uy, y + Math.cos(a + 1.1) * r * el * 0.62 * uy + Math.sin(a + 1.1) * r * 0.62 * ux]);
+    stroke(arc, { tool: "pencil", col: [6, 10, 26], w: Math.max(1.6, r * 0.16), p: 0.6, a: 0.8, in: 0.2, out: 0.3, clip: OUTCLIP });
+    // highlight, upper right, and for the nearer ones a tiny lamp-colour glint on the opposite side
+    stroke([[x + r * 0.25, y - r * 0.45], [x + r * 0.5, y - r * 0.18]], { tool: "chalk", col: [250, 252, 250], w: Math.max(2, r * 0.22), p: 0.85, a: 0.95, in: 0.1, out: 0.3, clip: OUTCLIP });
+    if (r > 9) stroke([[x - r * 0.32, y + r * 0.32], [x - r * 0.1, y + r * 0.45]], { tool: "chalk", col: mixc([170, 210, 230], [255, 196, 110], 0.4 + warm * 0.6), w: Math.max(1.8, r * 0.16), p: 0.7, a: 0.85, in: 0.1, out: 0.3, clip: OUTCLIP });
+  }
+});
+
+// ---- 30-room.js ----
+"use strict";
+// ======================================================================
+// ROOM: thick stone walls round the window, the old painted frame, the deep sill
+// ======================================================================
+function courseY(side, yf, x) {                 // a horizontal course in the reveal runs to the vanishing point
+  const fx = side === "L" ? WIN.x0 : WIN.x1, k = (VP[0] - x) / (VP[0] - fx);
+  return VP[1] + (yf - VP[1]) * k;
+}
+function roomWarm(x, y) { return lampLight(x, y, 1250); }
+function stoneTone(x, y, side, k) {            // k = block lightness offset
+  const warm = roomWarm(x, y), edge = side === "L" ? clamp(1 - (WIN.x0 - x) / 300, 0, 1) : clamp(1 - (x - WIN.x1) / 300, 0, 1);
+  const flash = side === "L" ? boltGlow(x, y - 300, 900) * edge * 0.35 : 0;
+  const v = clamp(0.10 + warm * 1.1 + k, 0, 1);
+  let c = ramp([[0, [14, 14, 34]], [0.22, [40, 40, 74]], [0.42, [84, 70, 98]], [0.62, [150, 104, 100]], [0.8, [214, 154, 104]], [1, [255, 214, 140]]], v);
+  c = mixc(c, [110, 170, 200], flash);
+  return c;
+}
+function makeBlocks(side, id0) {
+  const rg = mulberry32(side === "L" ? 11 : 12), blocks = [], fx = side === "L" ? WIN.x0 : WIN.x1, sgn = side === "L" ? -1 : 1;
+  let yf = WIN.y0 - 20, id = id0, row = 0;
+  while (yf < WIN.y1 + 10 && id < id0 + 38) {
+    const hgt = 120 + rg() * 90, yb = yf + hgt;
+    const joints = [0]; let d = 0;
+    const depthMax = 560;
+    d = (row % 2 ? 0.0 : 0.0);
+    let acc = rg() * 0.12 + (row % 2 ? 0.12 : 0);
+    while (acc < 1) { joints.push(acc); acc += 0.18 + rg() * 0.2; }
+    joints[0] = 0; joints.push(1.05);
+    for (let j = 0; j < joints.length - 1; j++) {
+      const da = joints[j], db = joints[j + 1];
+      const xa = fx + sgn * depthMax * (da * da * 0.6 + da * 0.4) , xb = fx + sgn * depthMax * (db * db * 0.6 + db * 0.4);
+      const m = 4;
+      const poly = [[xa + sgn * m, courseY(side, yf + m, xa + sgn * m)], [xb - sgn * m, courseY(side, yf + m, xb - sgn * m)], [xb - sgn * m, courseY(side, yb - m, xb - sgn * m)], [xa + sgn * m, courseY(side, yb - m, xa + sgn * m)]];
+      blocks.push({ poly: wobblePoly(poly, 1.6, 40), id: id++, k: (rg() - 0.5) * 0.16, ang: Math.atan2(yf - VP[1], fx - VP[0]), yf: yf, yb: yb });
+      if (id >= id0 + 38) break;
+    }
+    yf = yb; row++;
+  }
+  return blocks;
+}
+let BLOCKS_L = null, BLOCKS_R = null;
+function paintBlock(b, side) {
+  fillPoly(LAB, b.id, b.poly);
+  const inside = (x, y) => x >= 0 && y >= 0 && x < W && y < H && LAB[(y | 0) * W + (x | 0)] === b.id;
+  let minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9;
+  for (const p of b.poly) { minx = Math.min(minx, p[0]); maxx = Math.max(maxx, p[0]); miny = Math.min(miny, p[1]); maxy = Math.max(maxy, p[1]); }
+  minx = Math.max(minx, -10); maxx = Math.min(maxx, W + 10);
+  const area = Math.max(1, (maxx - minx) * (maxy - miny));
+  const box = [minx, miny, maxx, maxy], dir = (x, y) => b.ang + (fbm(x / 80, y / 80, 2) - 0.5) * 0.35;
+  const col = (x, y) => stoneTone(x, y, side, b.k), bclip = { m: LAB, v: b.id };
+  paintField({ box: box, n: Math.ceil(area / 5000) + 3, inside: inside, dir: dir, col: (x, y) => scalec(col(x, y), 0.55), len: [90, 260], w: [30, 56], p: [0.75, 0.95], tool: "pastel", wob: [3, 70], jit: 4, a: 0.95, tail: 0.04, clip: bclip });
+  paintField({ box: box, n: Math.ceil(area / 1500) + 6, inside: inside, dir: dir, col: col, len: [50, 200], w: [12, 30], p: [0.5, 0.9], tool: "pastel", wob: [3, 50], jit: 8, a: 0.85, tail: 0.04, clip: bclip });
+  // pencil hatching in two directions, cool then warm
+  paintField({ box: box, n: Math.ceil(area / 700) + 8, inside: inside, dir: (x, y) => dir(x, y) + (rnd() < 0.5 ? 0.35 : -0.5), col: (x, y) => mixc(col(x, y), rnd() < 0.5 ? [20, 18, 50] : [200, 130, 80], 0.5), len: [30, 120], w: [2.5, 4.5], p: [0.4, 0.85], tool: "pencil", wob: [2, 40], jit: 10, a: 0.75, tail: 0.03, clip: bclip });
+  // grit: pits and chips with a lit lip
+  for (let i = 0; i < Math.ceil(area / 5000); i++) {
+    const x = rr(minx, maxx), y = rr(miny, maxy); if (!inside(x, y)) continue;
+    const r = rr(4, 16);
+    stroke(wobble(straight(x - r, y, x + r, y + rr(-2, 3)), 1, 12), { tool: "charcoal", col: [12, 10, 26], w: r * rr(0.5, 0.9), p: 0.8, a: 0.8, in: 0.2, out: 0.3 });
+    stroke(wobble(straight(x - r * 0.8, y + r * 0.55, x + r, y + r * 0.5), 1, 12), { tool: "chalk", col: mixc(col(x, y), [255, 220, 170], 0.45), w: Math.max(2, r * 0.22), p: 0.5, a: 0.7, in: 0.2, out: 0.3 });
+  }
+  // lit edge on the nearest side, shadow on the other
+  const pa = b.poly;
+  hline(pa[0][0], pa[0][1], pa[1][0], pa[1][1], { tool: "chalk", col: mixc(col(pa[0][0], pa[0][1]), [255, 230, 190], 0.4), w: rr(3, 6), p: 0.5, a: 0.6, in: 0.2, out: 0.3, wob: 1.2 });
+  hline(pa[3][0], pa[3][1], pa[2][0], pa[2][1], { tool: "charcoal", col: [10, 8, 24], w: rr(6, 10), p: 0.7, a: 0.7, in: 0.2, out: 0.3, wob: 1.5 });
+}
+
+stage("stone", function () {
+  BLOCKS_L = makeBlocks("L", 30); BLOCKS_R = makeBlocks("R", 70);
+  // regions: mortar dark under everything
+  const regL = [[-20, -40], [WIN.x0 + 6, WIN.y0 - 4], [WIN.x0 + 6, WIN.y1 + 8], [-20, 1790]];
+  const regR = [[WIN.x1 - 6, WIN.y0 - 4], [W + 20, -80], [W + 20, 1850], [WIN.x1 - 6, WIN.y1 + 8]];
+  const regT = [[-20, -30], [W + 20, -30], [W + 20, -70], [WIN.x1 + 6, WIN.y0 + 6], [WIN.x0 - 6, WIN.y0 + 6]];
+  for (const [reg, id] of [[regL, L_LREV], [regR, L_RREV], [regT, L_SOFFIT]]) {
+    const poly = wobblePoly(reg, 2, 80);
+    fillPoly(LAB, id, poly);
+    const inside = (x, y) => LAB[Math.max(0, Math.min(H - 1, y | 0)) * W + Math.max(0, Math.min(W - 1, x | 0))] === id;
+    const box = [Math.min.apply(null, reg.map(p => p[0])), Math.min.apply(null, reg.map(p => p[1])), Math.max.apply(null, reg.map(p => p[0])), Math.max.apply(null, reg.map(p => p[1]))];
+    paintField({ box: box, n: 140, inside: inside, dir: () => 0, col: (x, y) => stoneTone(x, y, id === L_LREV ? "L" : "R", -0.12), len: [200, 500], w: [50, 90], p: [0.8, 0.95], tool: "pastel", wob: [4, 120], jit: 4, a: 0.95, tail: 0, clip: { m: LAB, v: id } });
+  }
+  for (const b of BLOCKS_L) paintBlock(b, "L");
+  for (const b of BLOCKS_R) paintBlock(b, "R");
+  // soffit: stone voussoirs under the lintel, joints running to the eye
+  const joints = [];
+  for (const xj of [470, 880, 1320, 1790, 2290, 2800, 3280]) {
+    const x0 = xj + rr(-30, 30), t = 1.45, x1 = VP[0] + (x0 - VP[0]) * t, y1 = VP[1] + (WIN.y0 - VP[1]) * t;
+    joints.push([x0, WIN.y0, x1, y1]);
+  }
+  const insideT = (x, y) => y >= 0 && y < H && LAB[(y | 0) * W + Math.max(0, Math.min(W - 1, x | 0))] === L_SOFFIT;
+  for (let j = 0; j < joints.length - 1; j++) {
+    const a = joints[j], b = joints[j + 1], poly = [[a[0] + 6, a[1] - 4], [b[0] - 6, b[1 - 1 + 1] - 4 + 4], [b[2] - 6, b[3]], [a[2] + 6, a[3]]];
+    const ang = Math.atan2(a[3] - a[1], a[2] - a[0]), cx = (a[0] + b[0]) / 2, tone = 0.05 + roomWarm(cx, 100) * 0.9 + rr(-0.05, 0.05);
+    const col = ramp([[0, [12, 12, 32]], [0.3, [36, 36, 70]], [0.6, [80, 68, 96]], [1, [190, 140, 100]]], clamp(tone, 0, 1));
+    paintField({ box: [Math.min(a[0], a[2]), 0, Math.max(b[0], b[2]), WIN.y0 + 6], n: 26, inside: insideT, dir: () => ang, col: () => col, len: [60, 200], w: [14, 34], p: [0.5, 0.9], tool: "pastel", wob: [3, 60], jit: 8, a: 0.85, tail: 0.02, clip: { m: LAB, v: L_SOFFIT } });
+    paintField({ box: [Math.min(a[0], a[2]), 0, Math.max(b[0], b[2]), WIN.y0 + 6], n: 40, inside: insideT, dir: () => ang + rr(-0.3, 0.3), col: () => mixc(col, rnd() < 0.5 ? [16, 14, 44] : [180, 120, 90], 0.5), len: [30, 100], w: [2.5, 4], p: [0.4, 0.85], tool: "pencil", wob: [2, 40], jit: 8, a: 0.75, tail: 0.02, clip: { m: LAB, v: L_SOFFIT } });
+    stroke(wobble(straight(a[0], a[1] + 2, a[2], a[3]), 2, 80), { tool: "charcoal", col: [8, 8, 22], w: rr(8, 12), p: 0.8, a: 0.9, in: 0.1, out: 0.2 });
+  }
+});
+
+// ---------- the old window frame ----------
+const FRAME_PARTS = (function () {
+  const P = [];
+  const add = (x0, y0, x1, y1, vert, name) => P.push({ x0: x0, y0: y0, x1: x1, y1: y1, vert: vert, name: name });
+  add(WIN.x0, WIN.y0, WIN.x1, GLASS.y0, false, "top");
+  add(WIN.x0, GLASS.y0 - 4, GLASS.x0, GLASS.y1 + 4, true, "left");
+  add(GLASS.x1, GLASS.y0 - 4, WIN.x1, GLASS.y1 + 4, true, "right");
+  add(WIN.x0, GLASS.y1, WIN.x1, WIN.y1, false, "bottom");
+  add(GLASS.x0, TRANS.y0, GLASS.x1, TRANS.y1, false, "transom");
+  add(MULL.x0, TRANS.y1 - 2, MULL.x1, GLASS.y1 + 2, true, "mullion");
+  add(1920 - 22, GLASS.y0 - 2, 1920 + 22, TRANS.y0 + 2, true, "tmull");
+  for (const x of TMUN) add(x - 17, GLASS.y0 - 2, x + 17, TRANS.y0 + 2, true, "tmun");
+  // inner sash edges where each casement leaf sits in its rebate
+  add(GLASS.x0, TRANS.y1 - 2, GLASS.x0 + 34, GLASS.y1 + 2, true, "sashL1");
+  add(MULL.x0 - 34, TRANS.y1 - 2, MULL.x0 + 2, GLASS.y1 + 2, true, "sashL2");
+  add(MULL.x1 - 2, TRANS.y1 - 2, MULL.x1 + 34, GLASS.y1 + 2, true, "sashR1");
+  add(GLASS.x1 - 34, TRANS.y1 - 2, GLASS.x1, GLASS.y1 + 2, true, "sashR2");
+  add(GLASS.x0, GLASS.y1 - 36, GLASS.x1, GLASS.y1 + 2, false, "sashBot");
+  add(GLASS.x0, TRANS.y1 - 2, GLASS.x1, TRANS.y1 + 34, false, "sashTop");
+  return P;
+})();
+function frameTone(x, y, k) {
+  const warm = lampLight(x, y, 1100), cool = boltGlow(x, y - 100, 1100) * 0.4 + boltGlow(x, y, 500) * 0.2;
+  const v = clamp(0.1 + warm * 1.15 + k, 0, 1);
+  let c = ramp([[0, [22, 36, 52]], [0.28, [52, 80, 88]], [0.5, [100, 136, 126]], [0.72, [176, 190, 148]], [0.9, [240, 214, 150]], [1, [255, 236, 180]]], v);
+  c = mixc(c, [150, 200, 226], cool * (1 - warm));
+  return c;
+}
+stage("frame", function () {
+  // opaque wood: first block each member in with heavy dark-green pastel, then lit paint, grain, then peeling
+  for (const p of FRAME_PARTS) {
+    const poly = wobblePoly([[p.x0, p.y0], [p.x1, p.y0], [p.x1, p.y1], [p.x0, p.y1]], 1.8, 50);
+    fillPoly(LAB, L_FRAME, poly);
+  }
+  const fclip = { m: LAB, v: L_FRAME };
+  const insideF = (x, y) => x >= 0 && y >= 0 && x < W && y < H && LAB[(y | 0) * W + (x | 0)] === L_FRAME;
+  for (const p of FRAME_PARTS) {
+    const ang = p.vert ? Math.PI / 2 : 0, k = p.name.startsWith("sash") ? -0.06 : (p.name === "tmun" || p.name === "tmull" ? -0.02 : 0);
+    const box = [p.x0 - 4, p.y0 - 4, p.x1 + 4, p.y1 + 4], area = (p.x1 - p.x0) * (p.y1 - p.y0);
+    const dir = (x, y) => ang + (fbm(x / 120, y / 120, 2) - 0.5) * 0.06;
+    const colF = (x, y) => frameTone(x, y, k);
+    const thick = Math.min(p.x1 - p.x0, p.y1 - p.y0);
+    paintField({ box: box, n: Math.ceil(area / 2600) + 4, inside: insideF, dir: dir, col: (x, y) => scalec(colF(x, y), 0.6), len: [120, 360], w: [Math.max(10, thick * 0.5), Math.max(18, thick * 0.9)], p: [0.8, 0.95], tool: "pastel", wob: [1.5, 80], jit: 3, a: 0.97, tail: 0.01, clip: fclip });
+    paintField({ box: box, n: Math.ceil(area / 900) + 6, inside: insideF, dir: dir, col: colF, len: [80, 300], w: [Math.max(6, thick * 0.2), Math.max(12, thick * 0.5)], p: [0.55, 0.9], tool: "pastel", wob: [1.5, 70], jit: 7, a: 0.9, tail: 0.01, clip: fclip });
+    // wood grain showing through old paint: long dark pencil lines
+    paintField({ box: box, n: Math.ceil(area / 420) + 8, inside: insideF, dir: dir, col: (x, y) => mixc(colF(x, y), rnd() < 0.7 ? [14, 30, 40] : [220, 224, 190], 0.5), len: [60, 260], w: [2, 3.6], p: [0.35, 0.8], tool: "pencil", wob: [1.5, 70], jit: 8, a: 0.7, tail: 0.01, clip: fclip });
+    // edges: lit lip and shadow
+    const lit = (x, y) => mixc(colF(x, y), [255, 240, 200], 0.5);
+    if (p.vert) {
+      hline(p.x0 + 3, p.y0, p.x0 + 3, p.y1, { tool: "chalk", col: lit(p.x0, (p.y0 + p.y1) / 2), w: rr(3, 5), p: 0.55, a: 0.6, in: 0.05, out: 0.1, wob: 1 });
+      hline(p.x1 - 3, p.y0, p.x1 - 3, p.y1, { tool: "charcoal", col: [6, 10, 20], w: rr(5, 8), p: 0.7, a: 0.75, in: 0.05, out: 0.1, wob: 1 });
+    } else {
+      hline(p.x0, p.y0 + 3, p.x1, p.y0 + 3, { tool: "chalk", col: lit((p.x0 + p.x1) / 2, p.y0), w: rr(3, 5), p: 0.55, a: 0.6, in: 0.02, out: 0.05, wob: 1 });
+      hline(p.x0, p.y1 - 3, p.x1, p.y1 - 3, { tool: "charcoal", col: [6, 10, 20], w: rr(5, 8), p: 0.7, a: 0.75, in: 0.02, out: 0.05, wob: 1 });
+    }
+  }
+  // peeling paint: blobs where the paint has lifted, rust primer under, bare grey wood under that
+  for (let n = 0; n < 150; n++) {
+    const p = FRAME_PARTS[ri(0, 7)], vert = p.vert;
+    const cx = rr(p.x0 + 10, p.x1 - 10), cy = rr(p.y0 + 10, p.y1 - 10);
+    const L = rr(14, 100), T = rr(5, Math.min(24, (vert ? p.x1 - p.x0 : p.y1 - p.y0) * 0.4));
+    const poly = blob(cx, cy, vert ? T : L, vert ? L : T, 0.42, 22, rr(-0.12, 0.12));
+    fillPoly(LAB, 200, poly);
+    const inside = (x, y) => LAB[(y | 0) * W + (x | 0)] === 200;
+    const under = rnd() < 0.6 ? [150, 70, 50] : [120, 112, 104];
+    const warm = lampLight(cx, cy, 1100);
+    const base = mixc(under, [230, 150, 90], warm * 0.5);
+    const ang = vert ? Math.PI / 2 : 0, box = [cx - L - 4, cy - L - 4, cx + L + 4, cy + L + 4];
+    paintField({ box: box, n: Math.ceil(L / 6) + 3, inside: inside, dir: () => ang, col: () => scalec(base, 0.7), len: [30, 90], w: [8, 16], p: [0.85, 0.95], tool: "pastel", wob: [1, 30], jit: 6, a: 0.97, tail: 0, clip: { m: LAB, v: 200 } });
+    paintField({ box: box, n: Math.ceil(L / 3) + 4, inside: inside, dir: () => ang + rr(-0.1, 0.1), col: () => mixc(base, rnd() < 0.5 ? [20, 14, 20] : [240, 200, 150], 0.4), len: [14, 60], w: [2, 3.4], p: [0.5, 0.9], tool: "pencil", wob: [1, 20], jit: 8, a: 0.85, tail: 0, clip: { m: LAB, v: 200 } });
+    // lifted paint edge: cream chip on the lit side, deep shadow on the other
+    const nrm = poly.map((q, i) => { const a = poly[(i + poly.length - 1) % poly.length], b = poly[(i + 1) % poly.length]; const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; return [dy / l, -dx / l]; });
+    let run = [];
+    for (let i = 0; i <= poly.length; i++) {
+      const q = poly[i % poly.length], nv = nrm[i % poly.length], f = nv[0] * -0.55 + nv[1] * -0.8;
+      if (f > 0.15) run.push(q); else { if (run.length > 2) stroke(wobble(run, 0.8, 20), { tool: "chalk", col: jit([232, 236, 210], 8), w: rr(2.5, 4.5), p: 0.7, a: 0.9, in: 0.2, out: 0.3 }); run = []; }
+    }
+    let run2 = [];
+    for (let i = 0; i <= poly.length; i++) {
+      const q = poly[i % poly.length], nv = nrm[i % poly.length], f = nv[0] * 0.55 + nv[1] * 0.8;
+      if (f > 0.25) run2.push([q[0] + 1.5, q[1] + 2]); else { if (run2.length > 2) stroke(wobble(run2, 0.8, 20), { tool: "charcoal", col: [8, 10, 20], w: rr(3, 6), p: 0.8, a: 0.85, in: 0.2, out: 0.3 }); run2 = []; }
+    }
+    fillPoly(LAB, L_FRAME, poly);
+  }
+  // cracks along the grain, nail heads, iron hinges
+  for (let i = 0; i < 70; i++) {
+    const p = FRAME_PARTS[ri(0, 7)], x = rr(p.x0 + 6, p.x1 - 6), y = rr(p.y0 + 6, p.y1 - 6), L = rr(30, 160);
+    const a = p.vert ? [x, y, x + rr(-3, 3), y + L] : [x, y, x + L, y + rr(-3, 3)];
+    stroke(wobble(straight(a[0], a[1], a[2], a[3]), 1.5, 40), { tool: "pencil", col: [8, 12, 22], w: rr(1.8, 3), p: 0.7, a: 0.85, in: 0.1, out: 0.4 });
+  }
+  for (const [x, y] of [[480, 360], [480, 1180], [3365, 360], [3365, 1180], [480, 760], [3365, 760]]) {
+    const w = 22, h = 76, warm = lampLight(x, y, 1100);
+    const poly = wobblePoly([[x - w, y - h], [x + w, y - h], [x + w, y + h], [x - w, y + h]], 1, 30);
+    fillPoly(LAB, 201, poly);
+    paintField({ box: [x - w, y - h, x + w, y + h], n: 12, inside: (a, b) => LAB[(b | 0) * W + (a | 0)] === 201, dir: () => Math.PI / 2, col: () => mixc([18, 16, 24], [110, 80, 60], warm * 0.6), len: [60, 150], w: [8, 14], p: [0.85, 0.95], tool: "charcoal", wob: [1, 30], jit: 4, a: 0.95, tail: 0, clip: { m: LAB, v: 201 } });
+    for (const dy of [-h + 14, h - 14]) { stroke([[x - 2, y + dy], [x + 2, y + dy + 1]], { tool: "chalk", col: mixc([160, 150, 140], [255, 216, 150], warm), w: 9, p: 0.9, a: 0.95, in: 0, out: 0 }); }
+    stroke(wobble(straight(x - w + 5, y - h + 4, x - w + 5, y + h - 4), 1, 30), { tool: "chalk", col: mixc([150, 150, 160], [255, 214, 150], warm), w: 3, p: 0.5, a: 0.6, in: 0.2, out: 0.3 });
+    fillPoly(LAB, L_FRAME, poly);
+  }
+  // the casement catch where the two leaves meet: little brass
+  const cy = 1050; stroke(wobble(straight(MULL.x0 + 4, cy, MULL.x1 - 4, cy), 1, 20), { tool: "pastel", col: [140, 104, 52], w: 22, p: 0.9, a: 0.95, in: 0.05, out: 0.05 });
+  stroke(wobble(straight(MULL.x0 + 14, cy - 5, MULL.x1 - 20, cy - 5), 0.8, 20), { tool: "chalk", col: [255, 226, 150], w: 5, p: 0.8, a: 0.9, in: 0.1, out: 0.2 });
+});
+
+// ---------- the deep stone sill ----------
+const SILL_POLY = [[0, 1751], [WIN.x0, SILL_Y], [WIN.x1, SILL_Y], [W, 1819], [W, H], [0, H]];
+function sillTone(x, y, k) {
+  const dy = (y - LAMP.base) * 2.1, dx = x - LAMP.x, d = Math.hypot(dx, dy);
+  const warm = 1 / (1 + Math.pow(d / 820, 2) * 1.5), amb = 0.06;
+  const flash = boltGlow(x, 1200, 800) * 0.1;
+  let v = clamp(amb + warm * 1.05 + k, 0, 1);
+  let c = ramp([[0, [14, 16, 34]], [0.2, [38, 40, 70]], [0.4, [78, 72, 98]], [0.6, [140, 108, 104]], [0.8, [214, 160, 106]], [1, [255, 216, 140]]], v);
+  return mixc(c, [110, 150, 190], flash * (1 - v));
+}
+stage("sill", function () {
+  const poly = wobblePoly(SILL_POLY, 2, 90);
+  fillPoly(LAB, L_SILL, poly);
+  const inside = (x, y) => x >= 0 && y >= 0 && x < W && y < H && LAB[(y | 0) * W + (x | 0)] === L_SILL;
+  const box = [0, SILL_Y - 10, W, H], sclip = { m: LAB, v: L_SILL };
+  const dirS = (x, y) => Math.atan2(y - VP[1], x - VP[0]) * 0.0 + (fbm(x / 400, y / 200, 2) - 0.5) * 0.4;     // worn stone: strokes mostly sideways
+  const colS = (x, y) => sillTone(x, y, (fbm(x / 140, y / 70, 3) - 0.5) * 0.18);
+  paintField({ box: box, n: 380, inside: inside, dir: dirS, col: (x, y) => scalec(colS(x, y), 0.55), len: [200, 600], w: [50, 100], p: [0.75, 0.95], tool: "pastel", wob: [4, 140], jit: 4, a: 0.95, tail: 0, clip: sclip });
+  paintField({ box: box, n: 1600, inside: inside, dir: dirS, col: colS, len: [100, 380], w: [18, 48], p: [0.5, 0.9], tool: "pastel", wob: [3, 90], jit: 8, a: 0.88, tail: 0, clip: sclip });
+  // chalky speckle and pencil flecks: the grain of the stone
+  paintField({ box: box, n: 1500, inside: inside, dir: (x, y) => dirS(x, y) + rr(-0.5, 0.5), col: (x, y) => mixc(colS(x, y), rnd() < 0.5 ? [16, 14, 40] : [230, 190, 150], 0.5), len: [20, 90], w: [2.5, 4.5], p: [0.4, 0.85], tool: "pencil", wob: [1.5, 40], jit: 12, a: 0.7, tail: 0, clip: sclip });
+  // pits and chips
+  for (let i = 0; i < 150; i++) {
+    const x = rr(0, W), y = rr(SILL_Y + 10, H - 10); if (!inside(x, y)) continue;
+    const r = rr(3, 15);
+    stroke(wobble(straight(x - r, y, x + r, y + rr(-2, 3)), 1, 12), { tool: "charcoal", col: [10, 8, 22], w: r * rr(0.5, 0.9), p: 0.8, a: 0.8, in: 0.2, out: 0.3 });
+    stroke(wobble(straight(x - r * 0.7, y + r * 0.6, x + r * 0.9, y + r * 0.55), 1, 12), { tool: "chalk", col: mixc(colS(x, y), [255, 226, 180], 0.5), w: Math.max(2, r * 0.22), p: 0.5, a: 0.65, in: 0.2, out: 0.3 });
+  }
+  // a hairline crack and the old seam, ruled by hand
+  stroke(wobble(catmull([[3560, 1640], [3520, 1740], [3590, 1850], [3540, 1990], [3580, 2130]], 10), 3, 80), { tool: "pencil", col: [8, 8, 20], w: 3, p: 0.8, a: 0.9, in: 0.1, out: 0.3 });
+  // worn bullnose along the front edge: bright lip, dark face
+  const ey = 2118;
+  stroke(wobble(straight(-20, ey + 4, W + 20, ey - 2), 4, 300), { tool: "pastel", col: [30, 32, 58], w: 80, p: 0.9, a: 0.95, in: 0, out: 0 });
+  for (let x = 0; x < W; x += rr(120, 360)) {
+    const l = rr(120, 420), warm = lampLight(x + l / 2, 1800, 1500);
+    stroke(wobble(straight(x, ey - 1, x + l, ey - 3), 2, 200), { tool: "chalk", col: mixc([90, 100, 140], [255, 224, 160], clamp(warm * 1.3, 0, 1)), w: rr(5, 11), p: rr(0.45, 0.8), a: 0.85, in: 0.15, out: 0.3 });
+  }
+  paintField({ box: [0, ey + 8, W, H], n: 120, inside: (x, y) => y > ey + 6, dir: () => 0, col: (x, y) => mixc([18, 18, 40], [110, 70, 70], lampLight(x, 1900, 1500) * 0.7), len: [150, 400], w: [16, 36], p: [0.75, 0.95], tool: "charcoal", wob: [2, 80], jit: 4, a: 0.95, tail: 0 });
+});
+
+// ---- 35-blanket.js ----
+"use strict";
+// ======================================================================
+// THE FOLDED WOOL BLANKET under the cat: indigo wool, cream and teal bands on the folded edge
+// ======================================================================
+const BLK = { top: [[780, 2032], [925, 1740], [2610, 1740], [2735, 2032]], face: [[780, 2032], [2735, 2032], [2752, 2114], [765, 2114]] };
+function blanketTone(x, y, k) {
+  const warm = lampLight(x, y, 1500) * 1.1, v = clamp(0.12 + warm * 0.95 + k, 0, 1);
+  return ramp([[0, [8, 24, 50]], [0.25, [16, 54, 86]], [0.45, [30, 96, 116]], [0.65, [118, 132, 142]], [0.85, [220, 170, 140]], [1, [255, 224, 172]]], v);
+}
+stage("blanket", function () {
+  const topPoly = wobblePoly(BLK.top, 3, 70), facePoly = wobblePoly(BLK.face, 2.5, 60);
+  fillPoly(LAB, L_BLANKET, topPoly); fillPoly(LAB, 14, facePoly);
+  const inTop = (x, y) => LAB[(y | 0) * W + (x | 0)] === L_BLANKET, inFace = (x, y) => LAB[(y | 0) * W + (x | 0)] === 14;
+  const cT = { m: LAB, v: L_BLANKET }, cF = { m: LAB, v: 14 };
+  const dirT = (x, y) => 0.06 * Math.sin(x / 300) + (fbm(x / 160, y / 90, 2) - 0.5) * 0.3;
+  const toneT = (x, y) => blanketTone(x, y, (fbm(x / 120, y / 60, 3) - 0.5) * 0.14);
+  paintField({ box: [760, 1720, 2760, 2060], n: 160, inside: inTop, dir: dirT, col: (x, y) => scalec(toneT(x, y), 0.6), len: [150, 400], w: [40, 80], p: [0.8, 0.95], tool: "pastel", wob: [4, 100], jit: 4, a: 0.95, tail: 0, clip: cT });
+  paintField({ box: [760, 1720, 2760, 2060], n: 620, inside: inTop, dir: dirT, col: toneT, len: [60, 220], w: [14, 34], p: [0.5, 0.9], tool: "pastel", wob: [3, 70], jit: 8, a: 0.9, tail: 0, clip: cT });
+  // wool: short woven hatching in two directions, like a knit seen close
+  paintField({ box: [760, 1720, 2760, 2060], n: 3200, inside: inTop, dir: (x, y) => dirT(x, y) + (rnd() < 0.5 ? 1.2 : 0.2), col: (x, y) => mixc(toneT(x, y), rnd() < 0.5 ? [16, 20, 50] : [210, 170, 150], 0.4), len: [16, 56], w: [2.5, 4], p: [0.4, 0.85], tool: "pencil", wob: [1.2, 30], jit: 10, a: 0.7, tail: 0, clip: cT });
+  // bands of the blanket's end, running front to back and converging toward the eye
+  for (const bx of [945, 2530]) {
+    const side = bx < 1700 ? 1 : -1;
+    for (const [off, wid, col] of [[0, 40, [226, 206, 160]], [58, 14, [176, 70, 44]], [92, 36, [226, 206, 160]]]) {
+      const xa = bx + side * off, pts = catmull([[xa, 2030], [lerp(xa, VP[0], 0.1), 1900], [lerp(xa, VP[0], 0.2), 1760]], 8);
+      stroke(wobble(pts, 2.5, 80), { tool: "pastel", col: jit(mixc(col, blanketTone(xa, 1990, 0), 0.22), 5), w: wid, p: 0.88, a: 0.92, in: 0.03, out: 0.15, clip: cT });
+    }
+  }
+  // soft folds in the wool: a few broad dark and light passes curving across the top
+  for (let i = 0; i < 16; i++) {
+    const x = rr(900, 2600), y = rr(1800, 2020), l = rr(120, 320), up = rnd() < 0.5;
+    stroke(wobble(catmull([[x, y], [x + l * 0.5, y + rr(-18, 4)], [x + l, y + rr(-6, 10)]], 8), 3, 100), { tool: "pastel", col: up ? mixc(blanketTone(x, y, 0.12), [255, 224, 170], 0.15) : [8, 20, 44], w: rr(22, 44), p: 0.6, a: 0.45, in: 0.2, out: 0.4, clip: cT });
+  }
+  // the folded face: three bands (cream, teal, cream) round a soft roll, light on top, shade underneath
+  const bands = [[0.0, 0.2, [228, 208, 164]], [0.2, 0.3, [176, 70, 44]], [0.3, 0.56, [28, 100, 112]], [0.56, 0.68, [228, 208, 164]], [0.68, 1.0, [30, 46, 96]]];
+  const fy0 = 2032, fy1 = 2114;
+  for (const [a, b, c] of bands) {
+    for (let pass = 0; pass < 2; pass++) {
+      const y = lerp(fy0, fy1, (a + b) / 2);
+      const sh = clamp(0.5 + (1 - (a + b)) * 0.5, 0, 1);
+      paintField({ box: [770, y - 20, 2760, y + 20], n: 30, inside: inFace, dir: () => 0.0, col: (x, yy) => mixc(scalec(c, 0.55 + 0.55 * sh), [255, 200, 140], lampLight(x, y, 1400) * 0.45), len: [120, 360], w: [(b - a) * (fy1 - fy0) * 1.05, (b - a) * (fy1 - fy0) * 1.5], p: [0.75, 0.95], tool: "pastel", wob: [1.2, 100], jit: 5, a: 0.95, tail: 0, clip: cF });
+    }
+  }
+  paintField({ box: [770, fy0, 2760, fy1], n: 900, inside: inFace, dir: () => rr(-0.1, 0.1) + (rnd() < 0.5 ? 1.3 : 0), col: (x, y) => mixc(blanketTone(x, y, 0), rnd() < 0.5 ? [14, 14, 40] : [230, 200, 160], 0.45), len: [10, 40], w: [2.2, 3.6], p: [0.4, 0.85], tool: "pencil", wob: [1, 20], jit: 10, a: 0.7, tail: 0, clip: cF });
+  // fuzz and the edge of the fold: highlights along the top lip, deep shadow along the bottom
+  for (let x = 790; x < 2730; x += rr(40, 140)) {
+    const l = rr(60, 200), warm = lampLight(x, 2032, 1500);
+    stroke(wobble(straight(x, 2032 + rr(-2, 2), x + l, 2032 + rr(-3, 3)), 1.8, 80), { tool: "chalk", col: mixc([180, 170, 190], [255, 232, 180], clamp(warm * 1.4, 0, 1)), w: rr(4, 8), p: rr(0.4, 0.8), a: 0.85, in: 0.15, out: 0.3 });
+  }
+  stroke(wobble(straight(770, 2114, 2755, 2114), 2.5, 140), { tool: "charcoal", col: [8, 8, 26], w: 18, p: 0.85, a: 0.9, in: 0.02, out: 0.05 });
+  for (let i = 0; i < 400; i++) {       // loose wool fibres flicking out round the edges
+    const edgeTop = rnd() < 0.5, x = rr(775, 2750), y = edgeTop ? 2040 + rr(-4, 4) : 2112 + rr(-3, 6), a = edgeTop ? -Math.PI / 2 + gauss() * 0.7 : Math.PI / 2 + gauss() * 0.7, l = rr(8, 30);
+    stroke([[x, y], [x + Math.cos(a) * l, y + Math.sin(a) * l]], { tool: "pencil", col: mixc(blanketTone(x, y, 0), [230, 200, 170], 0.3), w: 2, p: 0.7, a: 0.8, in: 0.05, out: 0.5 });
+  }
+  // the fringe at the left end, a few strands hanging down over the sill
+  for (let k = 0; k < 14; k++) {
+    const x = 768 + k * 2.4 + rr(-2, 2), y = rr(2050, 2108);
+    stroke(wobble(catmull([[x, y], [x - rr(8, 24), y + rr(20, 40)], [x - rr(14, 40), y + rr(36, 54)]], 8), 1, 30), { tool: "pencil", col: jit([220, 204, 164], 8), w: rr(2.5, 4), p: 0.8, a: 0.9, in: 0.05, out: 0.4 });
+  }
+});
+
+// ---- 36-catshadow.js ----
+"use strict";
+// shadows the cat throws on the blanket and sill (drawn BEFORE the cat so the fur sits on top of its own shadow)
+stage("catshadow", function () {
+  buildCat();
+  // bottom edge of the silhouette, column by column
+  const cols = [];
+  for (let x = CB[0]; x < CB[2]; x += 6) { let yb = -1; for (let y = CB[3] - 1; y >= CB[1]; y--) if (CID[ci(x, y)] >= 0) { yb = y; break; } if (yb > 0) cols.push([x, yb]); }
+  for (let pass = 0; pass < 3; pass++) for (let k = 0; k < cols.length; k += 5) {
+    const [x, yb] = cols[k], warm = lampLight(x, yb, 1500);
+    const dx = -rr(30, 190) * (pass + 1) * 0.5;   // shadow is thrown to the left, away from the lamp
+    stroke(wobble(straight(x + 40, yb - 6, x + dx, yb + rr(8, 22)), 2, 60), { tool: "charcoal", col: mixc([6, 6, 26], [44, 18, 40], warm * 0.5), w: rr(24, 50) * (1 - pass * 0.2), p: rr(0.7, 0.95), a: 0.8 - pass * 0.15, in: 0.2, out: 0.4 });
+  }
+  // under the head and paws, a pool of shadow reaching left over the blanket and sill
+  for (let k = 0; k < 24; k++) {
+    const x = rr(880, 1400), y = rr(1880, 2060);
+    stroke(wobble(straight(x, y, x - rr(60, 220), y + rr(-10, 20)), 3, 60), { tool: "charcoal", col: [8, 8, 30], w: rr(30, 60), p: rr(0.6, 0.9), a: 0.7, in: 0.2, out: 0.4 });
+  }
+});
+
+
+// ---- 40-cat.js ----
+"use strict";
+// ======================================================================
+// THE CAT. A curled, fat orange tabby asleep, paw over its nose, tail wrapped round.
+// Built first as a height field from overlapping forms (so the light, the fur flow and the stripes all
+// follow the volume); then drawn with strokes that read that field.
+// ======================================================================
+const CAT = (function () {
+  const S = 0.93, ox = 1700, oy = 1900, dy = -70;
+  const X = (x) => ox + (x - ox) * S, Y = (y) => oy + (y - oy) * S + dy, Rr = (r) => r * S;
+  const ell = (name, cx, cy, rx, ry, rot, cz, rz, flow) => ({ type: "ell", name: name, cx: X(cx), cy: Y(cy), rx: Rr(rx), ry: Rr(ry), rot: rot, cz: Rr(cz), rz: Rr(rz), flow: flow });
+  const P = [];
+  P.push(ell("body", 1670, 1595, 610, 415, -0.07, 0, 325, "body"));
+  P.push(ell("belly", 1800, 1860, 560, 195, -0.03, 50, 170, "body"));
+  P.push(ell("shoulder", 1390, 1610, 330, 350, 0, 40, 300, "shoulder"));
+  P.push(ell("haunch", 2120, 1680, 375, 345, 0.2, 90, 290, "haunch"));
+  P.push(ell("hindfoot", 1840, 1935, 215, 82, -0.06, 110, 100, "foot"));
+  P.push(ell("head", 1130, 1580, 285, 252, -0.12, 150, 235, "head"));
+  P.push(ell("paw1", 1140, 1658, 170, 82, 0.2, 270, 105, "paw"));
+  P.push(ell("paw2", 1000, 1770, 150, 86, 0.1, 200, 92, "paw2"));
+  const tri = (name, pts, cz, rz) => ({ type: "tri", name: name, pts: pts.map(p => [X(p[0]), Y(p[1])]), cz: Rr(cz), rz: Rr(rz), flow: "ear" });
+  P.push(tri("earL", [[880, 1490], [1000, 1205], [1160, 1440]], 190, 60));
+  P.push(tri("earR", [[1160, 1420], [1330, 1185], [1410, 1480]], 190, 60));
+  // tail: a tube along a path, thickest at the rump, tapering to a rounded tip
+  const tp = [[2420, 1640], [2480, 1760], [2430, 1890], [2300, 1980], [2090, 2030], [1830, 2040], [1570, 2025], [1340, 1990]];
+  const tail = { type: "tube", name: "tail", pts: catmull(tp.map(p => [X(p[0]), Y(p[1])]), 14), r0: Rr(92), r1: Rr(66), cz: Rr(120), flow: "tail" };
+  P.push(tail);
+  // bounding box of everything
+  const bb = [1e9, 1e9, -1e9, -1e9];
+  const grow = (x0, y0, x1, y1) => { bb[0] = Math.min(bb[0], x0); bb[1] = Math.min(bb[1], y0); bb[2] = Math.max(bb[2], x1); bb[3] = Math.max(bb[3], y1); };
+  for (const p of P) {
+    if (p.type === "ell") grow(p.cx - p.rx - 45, p.cy - p.rx - 45, p.cx + p.rx + 45, p.cy + p.rx + 45);
+    else if (p.type === "tri") for (const q of p.pts) grow(q[0], q[1], q[0], q[1]);
+    else for (const q of p.pts) grow(q[0] - p.r0, q[1] - p.r0, q[0] + p.r0, q[1] + p.r0);
+  }
+  const box = [Math.floor(bb[0]) - 20, Math.floor(bb[1]) - 20, Math.ceil(bb[2]) + 20, Math.ceil(bb[3]) + 20];
+  return { P: P, box: box, X: X, Y: Y, Rr: Rr, tail: tail };
+})();
+
+// per-pixel fields over the cat's bounding box
+const CB = CAT.box, CW = CB[2] - CB[0], CHh = CB[3] - CB[1];
+const CH = new Float32Array(CW * CHh);          // height (px toward the viewer); -1 = empty
+const CID = new Int8Array(CW * CHh);            // which form is on top
+const CFX = new Float32Array(CW * CHh), CFY = new Float32Array(CW * CHh);   // fur-flow vector
+const CAO = new Float32Array(CW * CHh);         // crease occlusion
+const CWX = new Float32Array(CW * CHh), CWY = new Float32Array(CW * CHh);   // organic warp of the forms
+const CMASK = new Uint8Array(N);                // silhouette on the canvas (L_CAT)
+let catBuilt = false;
+function ci(x, y) { return (y - CB[1]) * CW + (x - CB[0]); }
+
+function buildCat() {
+  if (catBuilt) return; catBuilt = true;
+  CH.fill(-1); CID.fill(-1);
+  { // the organic warp is smooth, so sample it on an 8-px grid and interpolate
+    const g = 8, gw = Math.ceil(CW / g) + 2, gh = Math.ceil(CHh / g) + 2, gx = new Float32Array(gw * gh), gy = new Float32Array(gw * gh);
+    for (let j = 0; j < gh; j++) for (let k = 0; k < gw; k++) { const x = CB[0] + k * g, y = CB[1] + j * g; gx[j * gw + k] = (fbm(x / 210 + 11, y / 210, 3) - 0.5) * 70 + (fbm(x / 60, y / 60 + 4, 2) - 0.5) * 12; gy[j * gw + k] = (fbm(x / 210, y / 210 + 31, 3) - 0.5) * 60 + (fbm(x / 60 + 9, y / 60, 2) - 0.5) * 10; }
+    for (let y = 0; y < CHh; y++) { const fj = y / g, j = fj | 0, tj = fj - j; for (let x = 0; x < CW; x++) { const fk = x / g, k = fk | 0, tk = fk - k, a = j * gw + k;
+      CWX[y * CW + x] = (gx[a] * (1 - tk) + gx[a + 1] * tk) * (1 - tj) + (gx[a + gw] * (1 - tk) + gx[a + gw + 1] * tk) * tj;
+      CWY[y * CW + x] = (gy[a] * (1 - tk) + gy[a + 1] * tk) * (1 - tj) + (gy[a + gw] * (1 - tk) + gy[a + gw + 1] * tk) * tj; } }
+  }
+  const tau = 34;
+  const acc = new Float32Array(CW * CHh), top = new Float32Array(CW * CHh).fill(-1e9);
+  const P = CAT.P;
+  const flowOf = new Float32Array(CW * CHh * 2);   // flow angle vector of the top form, blurred later
+  P.forEach((p, idx) => {
+    if (p.type === "ell") {
+      const cs = Math.cos(p.rot), sn = Math.sin(p.rot), x0 = Math.max(CB[0], Math.floor(p.cx - p.rx * 1.05 - 45)), x1 = Math.min(CB[2] - 1, Math.ceil(p.cx + p.rx * 1.05 + 45)), y0 = Math.max(CB[1], Math.floor(p.cy - p.ry * 1.05 - 45)), y1 = Math.min(CB[3] - 1, Math.ceil(p.cy + p.ry * 1.05 + 45));
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        const i = ci(x, y), dx = x + CWX[i] - p.cx, dy = y + CWY[i] - p.cy, u = (dx * cs + dy * sn) / p.rx, v = (-dx * sn + dy * cs) / p.ry, q = u * u + v * v;
+        if (q >= 1) continue;
+        const h = p.cz + p.rz * Math.sqrt(1 - q);
+        if (h > top[i]) { top[i] = h; CID[i] = idx; }
+        acc[i] += Math.exp((h - 600) / tau);
+        CH[i] = Math.max(CH[i], h);
+      }
+    } else if (p.type === "tri") {
+      const [A, B, C] = p.pts, x0 = Math.floor(Math.min(A[0], B[0], C[0])), x1 = Math.ceil(Math.max(A[0], B[0], C[0])), y0 = Math.floor(Math.min(A[1], B[1], C[1])), y1 = Math.ceil(Math.max(A[1], B[1], C[1]));
+      const det = (B[1] - C[1]) * (A[0] - C[0]) + (C[0] - B[0]) * (A[1] - C[1]);
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        const l1 = ((B[1] - C[1]) * (x - C[0]) + (C[0] - B[0]) * (y - C[1])) / det, l2 = ((C[1] - A[1]) * (x - C[0]) + (A[0] - C[0]) * (y - C[1])) / det, l3 = 1 - l1 - l2;
+        const m = Math.min(l1, l2, l3); if (m <= 0) continue;
+        const h = p.cz + p.rz * Math.sqrt(Math.min(1, m * 3.2)), i = ci(x, y);
+        if (h > top[i]) { top[i] = h; CID[i] = idx; }
+        acc[i] += Math.exp((h - 600) / tau); CH[i] = Math.max(CH[i], h);
+      }
+    } else {
+      const n = p.pts.length;
+      for (let k = 0; k < n - 1; k++) for (let sub = 0; sub < 2; sub++) {
+        const a = p.pts[k], b = p.pts[k + 1], cx = lerp(a[0], b[0], sub / 2), cy = lerp(a[1], b[1], sub / 2), t = (k + sub / 2) / (n - 1), r = lerp(p.r0, p.r1, Math.pow(t, 0.8)) * (t > 0.93 ? Math.sqrt(Math.max(0.2, (1 - t) / 0.07)) : 1);
+        const x0 = Math.floor(cx - r), x1 = Math.ceil(cx + r), y0 = Math.floor(cy - r), y1 = Math.ceil(cy + r);
+        for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+          const d2 = (x - cx) * (x - cx) + (y - cy) * (y - cy); if (d2 >= r * r) continue;
+          const h = p.cz + Math.sqrt(r * r - d2), i = ci(x, y);
+          if (h > top[i]) { top[i] = h; CID[i] = idx; }
+          acc[i] += Math.exp((h - 600) / tau) * 0.5; CH[i] = Math.max(CH[i], h);
+        }
+      }
+    }
+  });
+  // smooth union height and crease occlusion
+  for (let i = 0; i < CW * CHh; i++) {
+    if (CID[i] < 0) continue;
+    const sm = 600 + tau * Math.log(Math.max(acc[i], 1e-9));
+    CAO[i] = clamp((sm - top[i]) / (tau * 0.7), 0, 1);
+    CH[i] = Math.max(top[i], sm - tau * 0.25);
+  }
+  // fur flow per form, then blurred so the directions melt into each other
+  const fx = new Float32Array(CW * CHh), fy = new Float32Array(CW * CHh);
+  for (let y = CB[1]; y < CB[3]; y++) for (let x = CB[0]; x < CB[2]; x++) {
+    const i = ci(x, y), id = CID[i]; if (id < 0) continue;
+    const p = P[id]; let a = 0;
+    if (p.flow === "body") { const u = (x - p.cx) / p.rx, v = (y - p.cy) / p.ry; a = 0.62 * smoothstep(-1, 1, v) + 0.32 * u; }
+    else if (p.flow === "shoulder") { const v = (y - p.cy) / p.ry; a = 0.35 + 0.5 * v; }
+    else if (p.flow === "haunch") { const v = (y - p.cy) / p.ry, u = (x - p.cx) / p.rx; a = 1.45 + 0.55 * smoothstep(-1, 1, v) + 0.25 * u; }
+    else if (p.flow === "head") { const nx = CAT.X(1170), ny = CAT.Y(1650); a = Math.atan2(y - ny, x - nx); }
+    else if (p.flow === "paw") a = Math.PI + 0.2;
+    else if (p.flow === "paw2") a = Math.PI - 0.1;
+    else if (p.flow === "foot") a = Math.PI - 0.15;
+    else if (p.flow === "ear") { const c = p.pts; const bx = (c[0][0] + c[2][0]) / 2, by = (c[0][1] + c[2][1]) / 2; a = Math.atan2(c[1][1] - by, c[1][0] - bx); }
+    else if (p.flow === "tail") {
+      let best = 1e12, bk = 0; for (let k = 0; k < p.pts.length - 1; k++) { const d = (x - p.pts[k][0]) ** 2 + (y - p.pts[k][1]) ** 2; if (d < best) { best = d; bk = k; } }
+      const A = p.pts[bk], Bp = p.pts[bk + 1]; a = Math.atan2(Bp[1] - A[1], Bp[0] - A[0]);
+    }
+    fx[i] = Math.cos(a); fy[i] = Math.sin(a);
+  }
+  boxBlur(fx, CW, CHh, 14); boxBlur(fy, CW, CHh, 14);
+  for (let i = 0; i < CW * CHh; i++) { CFX[i] = fx[i]; CFY[i] = fy[i]; }
+  // silhouette mask on the canvas
+  for (let y = CB[1]; y < CB[3]; y++) for (let x = CB[0]; x < CB[2]; x++) if (CID[ci(x, y)] >= 0) CMASK[y * W + x] = L_CAT;
+}
+function boxBlur(a, w, h, r) {
+  const tmp = new Float32Array(a.length);
+  for (let pass = 0; pass < 2; pass++) {
+    for (let y = 0; y < h; y++) { let s = 0; const row = y * w; for (let x = -r; x <= r; x++) s += a[row + Math.min(w - 1, Math.max(0, x))];
+      for (let x = 0; x < w; x++) { tmp[row + x] = s / (2 * r + 1); s += a[row + Math.min(w - 1, x + r + 1)] - a[row + Math.max(0, x - r)]; } }
+    for (let x = 0; x < w; x++) { let s = 0; for (let y = -r; y <= r; y++) s += tmp[Math.min(h - 1, Math.max(0, y)) * w + x];
+      for (let y = 0; y < h; y++) { a[y * w + x] = s / (2 * r + 1); s += tmp[Math.min(h - 1, y + r + 1) * w + x] - tmp[Math.max(0, y - r) * w + x]; } }
+  }
+}
+const catIn = (x, y) => { x = x | 0; y = y | 0; return x >= CB[0] && y >= CB[1] && x < CB[2] && y < CB[3] && CID[ci(x, y)] >= 0; };
+function catFlow(x, y) { x = x | 0; y = y | 0; if (x < CB[0] || y < CB[1] || x >= CB[2] || y >= CB[3]) return 0; const i = ci(x, y); return Math.atan2(CFY[i], CFX[i]); }
+function catNormal(x, y) {
+  x = x | 0; y = y | 0; const e = 3, g = (xx, yy) => { xx = Math.min(CB[2] - 1, Math.max(CB[0], xx)); yy = Math.min(CB[3] - 1, Math.max(CB[1], yy)); const i = ci(xx, yy); return CID[i] >= 0 ? CH[i] : CH[ci(x, y)] - 80; };
+  const gx = (g(x + e, y) - g(x - e, y)) / (2 * e), gy = (g(x, y + e) - g(x, y - e)) / (2 * e);
+  let nx = -gx, ny = -gy, nz = 1; const l = Math.hypot(nx, ny, nz); return [nx / l, ny / l, nz / l];
+}
+// tabby stripes: 0..1 darkness of the pattern at a point
+function catStripe(x, y, id) {
+  const p = CAT.P[id]; if (!p) return 0;
+  let s = 0;
+  const warp = 46 * fbm(x / 170 + 3, y / 170, 3);
+  if (p.flow === "body" || p.flow === "shoulder") {
+    const ph = (x + warp + 30 * Math.sin(y / 140)) / 112;
+    s = Math.pow(Math.max(0, Math.cos(ph * TAU)), 1.6);
+    const spine = smoothstep(CAT.Y(1330), CAT.Y(1230), y) * 0 + smoothstep(p.cy - p.ry * 0.55, p.cy - p.ry * 0.9, y);
+    s = Math.max(s * smoothstep(0.2, 0.55, fbm(x / 60 + 7, y / 80, 3) + (1 - smoothstep(p.cy - p.ry, p.cy + p.ry * 0.9, y)) * 0.3), spine * 0.8);
+  } else if (p.flow === "haunch") {
+    const r = Math.hypot(x - p.cx, y - p.cy);
+    s = Math.pow(Math.max(0, Math.cos((y + warp * 0.9 + 46 * Math.sin(x / 130)) / 78 * TAU)), 1.6) * smoothstep(0.28, 0.58, fbm(x / 80, y / 70 + 3, 3)) * smoothstep(60, 130, r);
+  } else if (p.flow === "tail") {
+    let best = 1e12, bk = 0; for (let k = 0; k < p.pts.length - 1; k++) { const d = (x - p.pts[k][0]) ** 2 + (y - p.pts[k][1]) ** 2; if (d < best) { best = d; bk = k; } }
+    s = Math.pow(Math.max(0, Math.cos(bk / (p.pts.length - 1) * 11 * TAU * 0.5 + 0.3)), 1.2);
+    if (bk > p.pts.length * 0.9) s = 1;
+  } else if (p.flow === "head") {
+    s = Math.pow(Math.max(0, Math.cos((x + warp * 0.5) / 54 * TAU)), 2.2) * smoothstep(p.cy - p.ry * 0.1, p.cy - p.ry * 0.7, y);
+  } else if (p.flow === "paw" || p.flow === "paw2" || p.flow === "foot") {
+    s = Math.pow(Math.max(0, Math.cos((x * 0.7 + y * 0.5) / 36 * TAU)), 2.5) * 0.5;
+  } else if (p.flow === "ear") s = 0.15;
+  return clamp(s, 0, 1);
+}
+// white fur: chest, muzzle, toes, chin
+function catWhite(x, y, id) {
+  const p = CAT.P[id]; if (!p) return 0;
+  if (p.flow === "paw") return 0.65 * smoothstep(0.1, 0.9, ((x - p.cx) * -0.9 + (y - p.cy) * -0.3) / p.rx * 1.2 + 0.4);
+  if (p.flow === "paw2") return 0.45;
+  if (p.flow === "foot") return 0.3;
+  if (p.flow === "head") { const mx = CAT.X(1160), my = CAT.Y(1700); return smoothstep(150, 60, Math.hypot((x - mx) * 1.0, (y - my) * 1.3)) * 0.85; }
+  if (p.flow === "body" || p.flow === "shoulder") { const bx = CAT.X(1280), by = CAT.Y(1840); return smoothstep(250, 90, Math.hypot(x - bx, (y - by) * 1.2)) * 0.5; }
+  return 0;
+}
+// the lighting of the whole cat: returns {t: tone 0..1, rim, white, stripe, n, ao}
+function catLight(x, y) {
+  const i = ci(x | 0, y | 0), id = CID[i]; if (id < 0) return null;
+  const n = catNormal(x, y), h = CH[i];
+  // lamp: a point light at the flame, to the right and a little above
+  const lx = LAMP.x - x, ly = LAMP.flameY - y, lz = 420 - h, ll = Math.hypot(lx, ly, lz);
+  const lam = Math.max(0, (n[0] * lx + n[1] * ly + n[2] * lz) / ll);
+  const wrap = Math.pow(lam * 0.78 + 0.22, 1.35);
+  const att = 1 / (1 + Math.pow(Math.hypot(lx, ly) / 1500, 2) * 1.2);
+  const key = wrap * att * 1.25;
+  // cold back light from the storm, upper left: only catches edges that face away from the viewer
+  const rimDir = (n[0] * -0.55 + n[1] * -0.7) , rim = clamp(rimDir * (1 - n[2]) * 2.6 - 0.15, 0, 1) * (1 - 0.5 * clamp(key, 0, 1));
+  const ao = CAO[i], bounce = Math.max(0, n[1]) * 0.3 * (1 / (1 + Math.pow((LAMP.x - x) / 1300, 2)));
+  const t = clamp(0.36 + key * 0.95 + bounce - ao * 0.12, 0, 1);
+  return { t: t, rim: rim, n: n, ao: ao, id: id, h: h, lamp: lam * att };
+}
+// colour of the cat at a point (the thing the strokes try to match)
+function catColor(x, y, L) {
+  L = L || catLight(x, y); if (!L) return null;
+  const stripe = catStripe(x, y, L.id), white = catWhite(x, y, L.id);
+  // cel-like tiers with a short soft edge between them, so the light has shapes, not just a gradient
+  const q = (v) => { const a = smoothstep(0.30, 0.36, v) * 0.34 + smoothstep(0.56, 0.62, v) * 0.34 + smoothstep(0.80, 0.86, v) * 0.32; return clamp(v * 0.35 + a * 0.65, 0, 1); };
+  const tq = q(L.t);
+  let c = ramp([[0, [52, 30, 84]], [0.16, [116, 44, 76]], [0.3, [196, 78, 38]], [0.48, [244, 120, 30]], [0.66, [255, 158, 46]], [0.84, [255, 206, 104]], [1, [255, 242, 190]]], tq);
+  const wc = ramp([[0, [70, 64, 112]], [0.3, [136, 120, 160]], [0.55, [214, 188, 190]], [0.8, [255, 232, 196]], [1, [255, 250, 228]]], tq);
+  c = mixc(c, wc, white);
+  const sc = ramp([[0, [30, 12, 44]], [0.3, [92, 30, 40]], [0.55, [150, 52, 28]], [0.85, [196, 84, 30]], [1, [226, 124, 44]]], tq);
+  c = mixc(c, sc, stripe * (1 - white * 0.85) * 0.7);
+  c = mixc(c, [96, 200, 214], L.rim * 0.75);
+  return c;
+}
+
+// ---- 41-catpaint.js ----
+"use strict";
+// ======================================================================
+// DRAWING THE CAT: blocking in, form, fur in coloured pencil, stripes, lamplight, cold rim, then the line
+// ======================================================================
+const catId = (x, y) => { x = x | 0; y = y | 0; return (x < CB[0] || y < CB[1] || x >= CB[2] || y >= CB[3]) ? -1 : CID[ci(x, y)]; };
+let CAT_AREA = 0;
+function catBoundary() {
+  const pts = [];
+  for (let y = CB[1] + 1; y < CB[3] - 1; y += 1) for (let x = CB[0] + 1; x < CB[2] - 1; x += 1) {
+    const i = ci(x, y); if (CID[i] < 0) continue;
+    if (CID[i - 1] >= 0 && CID[i + 1] >= 0 && CID[i - CW] >= 0 && CID[i + CW] >= 0) continue;
+    // outward normal: toward empty pixels in a small neighbourhood
+    let nx = 0, ny = 0;
+    for (let dy = -4; dy <= 4; dy += 2) for (let dx = -4; dx <= 4; dx += 2) { const xx = x + dx, yy = y + dy; if (xx < CB[0] || yy < CB[1] || xx >= CB[2] || yy >= CB[3] || CID[ci(xx, yy)] < 0) { nx += dx; ny += dy; } }
+    const l = Math.hypot(nx, ny); if (l < 1e-3) continue;
+    pts.push({ x: x, y: y, nx: nx / l, ny: ny / l });
+  }
+  return pts;
+}
+stage("cat", function () {
+  buildCat();
+  CAT_AREA = 0; for (let i = 0; i < CW * CHh; i++) if (CID[i] >= 0) CAT_AREA++;
+  const A = CAT_AREA, box = CB, cclip = { m: CMASK, v: L_CAT };
+  const small = (x, y) => { const id = catId(x, y); return (id >= 5 && id <= 9) ? 0.5 : 1; };
+  const colAt = (x, y, k) => { const L = catLight(x, y); if (!L) return null; const c = catColor(x, y, L); return k ? scalec(c, k) : c; };
+
+  // 0. ghost construction: the artist's first loose ellipses, still visible where the fur doesn't reach
+  for (const p of CAT.P) {
+    if (p.type !== "ell") continue;
+    for (let k = 0; k < 2; k++) {
+      const a0 = rr(0, TAU), sweep = rr(3.2, 6.6), pts = [], cs = Math.cos(p.rot), sn = Math.sin(p.rot), g = 1.0 + rr(0.0, 0.09);
+      for (let a = a0; a < a0 + sweep; a += 0.12) { const ex = Math.cos(a) * p.rx * g, ey = Math.sin(a) * p.ry * g; pts.push([p.cx + ex * cs - ey * sn + gauss() * 2, p.cy + ex * sn + ey * cs + gauss() * 2]); }
+      stroke(wobble(catmull(pts, 4), 3, 160), { tool: "charcoal", col: [150, 170, 210], w: rr(2.5, 4), p: rr(0.3, 0.45), a: 0.5, in: 0.2, out: 0.3 });
+    }
+  }
+  // 0b. a firm base coat first, pressed hard so the tooth fills and the colour is solid under the later hatching
+  paintField({ box: box, n: Math.round(A / 1700), inside: catIn, dir: catFlow, col: (x, y) => colAt(x, y, 0.9), len: [80, 200], w: [40, 70], p: [0.97, 1.0], tool: "pastelHi", wob: [3, 80], jit: 3, a: 0.97, tail: 0, clip: cclip });
+  // 1. blocking in: broad soft pastel along the fur flow, a little darker than the final colour
+  paintField({ box: box, n: Math.round(A / 2000), inside: catIn, dir: catFlow, col: (x, y) => colAt(x, y, 0.82), len: [90, 240], w: [34, 66], p: [0.85, 0.97], tool: "pastel", wob: [3, 80], jit: 4, a: 0.97, tail: 0, clip: cclip });
+  paintField({ box: box, n: Math.round(A / 1400), inside: catIn, dir: (x, y) => catFlow(x, y) + rr(-0.2, 0.2), col: (x, y) => colAt(x, y, 0.95), len: [60, 180], w: [24, 48], p: [0.8, 0.95], tool: "pastel", wob: [3, 70], jit: 5, a: 0.95, tail: 0, clip: cclip });
+  // 2. form: medium strokes in the true colour
+  paintField({ box: box, n: Math.round(A / 380), inside: catIn, dir: catFlow, col: (x, y) => colAt(x, y), len: [40, 130], w: [12, 26], p: [0.55, 0.9], tool: "pastel", wob: [2.5, 50], jit: 7, a: 0.92, tail: 0, clip: cclip });
+  // rubbed with a finger along the fur so the light has soft passages between its hard-edged tiers
+  for (let i = 0; i < 90; i++) {
+    const x = rr(box[0], box[2]), y = rr(box[1], box[3]); if (!catIn(x, y)) continue;
+    smudge(walk(x, y, rr(90, 220), catFlow, 10, catIn), { r: rr(18, 34), s: rr(0.25, 0.45), pack: 0.05, clip: cclip });
+  }
+  // 3. fur in coloured pencil: three layers, never quite aligned, in different hues
+  const lay = (n, ang, lenR, wR, pR, colFn, a) => paintField({ lenScale: small, box: box, n: n, inside: catIn, dir: (x, y) => catFlow(x, y) + ang * (rnd() - 0.5) * 2, col: colFn, len: lenR, w: wR, p: pR, tool: "pencil", wob: [1.6, 36], jit: 9, a: a, tail: 0.1 });
+  lay(Math.round(A / 95), 0.12, [24, 84], [3, 5.2], [0.5, 0.92], (x, y) => colAt(x, y), 0.85);
+  lay(Math.round(A / 150), 0.3, [20, 70], [2.6, 4.4], [0.45, 0.88], (x, y) => { const L = catLight(x, y); if (!L) return null; const c = catColor(x, y, L); return rnd() < 0.5 ? mixc(c, [255, 190, 90], 0.35) : mixc(c, [140, 40, 36], 0.4); }, 0.8);
+  // shadows get a violet/blue layer in multiply, hatched across the fur like a coloured-pencil artist would
+  paintField({ box: box, n: Math.round(A / 150), inside: catIn, dir: (x, y) => catFlow(x, y) + 0.7 * (rnd() < 0.5 ? 1 : -1) * rr(0.5, 1), col: (x, y) => { const L = catLight(x, y); if (!L || rnd() > (0.5 - L.t) * 3.2) return null; return mixc([110, 84, 170], [84, 50, 130], rnd()); },
+    len: [24, 90], w: [3, 5], p: [0.4, 0.85], tool: "pencil", mode: "mul", wob: [1.6, 36], jit: 8, a: 0.8, tail: 0.1 });
+  // 4. the tabby stripes: dark umber pencil along the fur, then charcoal to weigh them down
+  const stripeCol = (x, y) => { const id = catId(x, y); if (id < 0) return null; const s = catStripe(x, y, id), L = catLight(x, y); if (!L || s < 0.58 || rnd() > s) return null; return ramp([[0, [34, 12, 40]], [0.5, [112, 38, 30]], [1, [196, 86, 34]]], clamp(L.t * 0.9 - 0.1, 0, 1)); };
+  paintField({ box: box, n: Math.round(A / 55), inside: catIn, dir: (x, y) => catFlow(x, y) + gauss() * 0.1, col: stripeCol, len: [24, 90], w: [3.5, 6.5], p: [0.6, 0.95], tool: "pencil", wob: [1.6, 36], jit: 6, a: 0.9, tail: 0.08 });
+  paintField({ box: box, n: Math.round(A / 220), inside: catIn, dir: (x, y) => catFlow(x, y), col: (x, y) => { const c = stripeCol(x, y); return c ? scalec(c, 0.6) : null; }, len: [30, 100], w: [10, 22], p: [0.4, 0.7], tool: "charcoal", wob: [2, 50], jit: 5, a: 0.4, tail: 0 });
+  // 5. lamplight: yellow and cream laid on the tiers that face the flame
+  paintField({ box: box, n: Math.round(A / 300), inside: catIn, dir: catFlow, col: (x, y) => { const L = catLight(x, y); if (!L || L.t < 0.66 || rnd() > (L.t - 0.6) * 3.4) return null; return mixc([255, 214, 110], [255, 244, 196], clamp((L.t - 0.66) * 3, 0, 1)); }, len: [30, 100], w: [8, 18], p: [0.5, 0.85], tool: "pastelHi", wob: [2, 40], jit: 6, a: 0.82, tail: 0.02, clip: cclip });
+  paintField({ box: box, n: Math.round(A / 95), inside: catIn, dir: (x, y) => catFlow(x, y) + gauss() * 0.1, col: (x, y) => { const L = catLight(x, y); if (!L || L.t < 0.62 || rnd() > (L.t - 0.55) * 3.2) return null; return mixc([255, 226, 140], [255, 250, 216], rnd()); }, len: [20, 70], w: [2.6, 4.4], p: [0.5, 0.92], tool: "pencil", wob: [1.4, 30], jit: 6, a: 0.9, tail: 0.1 });
+  // 6. the cold rim from the storm behind: cyan then white chalk on the edges that face away
+  paintField({ box: box, n: Math.round(A / 150), inside: catIn, dir: catFlow, col: (x, y) => { const L = catLight(x, y); if (!L || L.rim < 0.22 || rnd() > L.rim * 1.5) return null; return mixc([96, 190, 206], [190, 236, 238], clamp((L.rim - 0.3) * 1.8, 0, 1)); }, len: [24, 80], w: [3, 6], p: [0.4, 0.8], tool: "chalk", wob: [1.6, 36], jit: 6, a: 0.6, tail: 0.1 });
+  // 7. the line: a broken, restated contour with lost and found edges
+  const bd = catBoundary();
+  for (let pass = 0; pass < 2; pass++) {
+    for (let k = pass * 11; k < bd.length; k += rr(22, 36) | 0) {
+      const b = bd[k], L = catLight(b.x - b.nx * 3, b.y - b.ny * 3); if (!L) continue;
+      if (L.rim > 0.5 && rnd() < 0.6) continue;                       // lost edge where the rim light eats the line
+      const tx = -b.ny, ty = b.nx, len = rr(28, 90), s = rnd() < 0.5 ? 1 : -1;
+      const a = [b.x - tx * len * 0.5 * s - b.nx * 1.5, b.y - ty * len * 0.5 * s - b.ny * 1.5], c = [b.x + tx * len * 0.5 * s, b.y + ty * len * 0.5 * s];
+      const col = mixc([34, 12, 34], [150, 52, 30], clamp(L.t * 1.1 - 0.1, 0, 1) * 0.8);
+      stroke(wobble(straight(a[0], a[1], c[0], c[1]), 1.4, 40), { tool: "pencil", col: jit(col, 6), w: rr(3.2, 6.5), p: rr(0.6, 0.95), a: 0.9, in: 0.25, out: 0.35 });
+    }
+  }
+  // fur fuzz: loose hairs standing off the silhouette
+  for (let k = 0; k < bd.length; k += rr(9, 18) | 0) {
+    const b = bd[k], L = catLight(b.x - b.nx * 4, b.y - b.ny * 4); if (!L) continue;
+    const a = Math.atan2(b.ny, b.nx) + gauss() * 0.5, l = rr(6, 18), c = L.rim > 0.3 ? mixc([150, 214, 220], [255, 200, 120], 0.4) : mixc([140, 50, 30], [255, 190, 90], clamp(L.t, 0, 1));
+    stroke([[b.x - b.nx * 3, b.y - b.ny * 3], [b.x + Math.cos(a) * l, b.y + Math.sin(a) * l]], { tool: "pencil", col: jit(c, 8), w: rr(2, 3.4), p: rr(0.5, 0.9), a: 0.85, in: 0.05, out: 0.6 });
+  }
+});
+
+// the creases where one form passes in front of another: tail over belly, paw over cheek, haunch over flank, ears
+stage("catcrease", function () {
+  buildCat();
+  const edges = [];
+  for (let y = CB[1] + 2; y < CB[3] - 2; y += 2) for (let x = CB[0] + 2; x < CB[2] - 2; x += 2) {
+    const i = ci(x, y), a = CID[i]; if (a < 0) continue;
+    for (const [dx, dy] of [[-3, 0], [3, 0], [0, -3], [0, 3]]) {
+      const j = ci(x + dx, y + dy), b = CID[j];
+      if (b >= 0 && b !== a && CH[i] - CH[j] > 38) { edges.push({ x: x, y: y, nx: dx / 3, ny: dy / 3, a: a }); break; }
+    }
+  }
+  for (let k = 0; k < edges.length; k += 7) {
+    const e = edges[k], L = catLight(e.x + e.nx * 5, e.y + e.ny * 5); if (!L) continue;
+    const tx = -e.ny, ty = e.nx, len = rr(30, 80), s = rnd() < 0.5 ? 1 : -1;
+    const col = mixc([34, 10, 40], [120, 40, 36], clamp(L.t, 0, 1) * 0.6);
+    stroke(wobble(straight(e.x - tx * len * 0.5 * s + e.nx * 3, e.y - ty * len * 0.5 * s + e.ny * 3, e.x + tx * len * 0.5 * s + e.nx * 3, e.y + ty * len * 0.5 * s + e.ny * 3), 1.4, 40), { tool: "pencil", col: jit(col, 6), w: rr(3, 5.6), p: rr(0.45, 0.85), a: 0.85, in: 0.25, out: 0.35 });
+    if (rnd() < 0.5) stroke(wobble(straight(e.x - tx * len * 0.4 * s + e.nx * 9, e.y - ty * len * 0.4 * s + e.ny * 9, e.x + tx * len * 0.4 * s + e.nx * 9, e.y + ty * len * 0.4 * s + e.ny * 9), 1.4, 40), { tool: "charcoal", col: [20, 8, 34], w: rr(8, 14), p: 0.5, a: 0.35, in: 0.3, out: 0.4 });
+  }
+});
+
+// the paw laid over the nose is the story, so it gets its own solid, clear drawing: pale fur, shaped by the lamp
+stage("catpaw", function () {
+  const pawId = 6, inP = (x, y) => catId(x, y) === pawId, pw = CAT.P[pawId], box = [pw.cx - pw.rx - 30, pw.cy - pw.rx - 30, pw.cx + pw.rx + 30, pw.cy + pw.rx + 30];
+  const pclip = { m: CMASK, v: L_CAT };
+  const colP = (x, y, k) => { const L = catLight(x, y); if (!L) return null; const c = catColor(x, y, L); return mixc(scalec(c, k || 1), [255, 232, 196], 0.3 + 0.2 * clamp(L.t, 0, 1)); };
+  const onlyPaw = (x, y) => inP(x, y);
+  paintField({ box: box, n: 220, inside: onlyPaw, dir: catFlow, col: (x, y) => colP(x, y, 0.9), len: [60, 160], w: [26, 44], p: [0.9, 0.99], tool: "pastelHi", wob: [2, 60], jit: 3, a: 0.97, tail: 0 });
+  paintField({ box: box, n: 520, inside: onlyPaw, dir: catFlow, col: (x, y) => colP(x, y, 1), len: [40, 110], w: [10, 20], p: [0.6, 0.92], tool: "pastel", wob: [2, 40], jit: 5, a: 0.92, tail: 0 });
+  paintField({ box: box, n: 1500, inside: onlyPaw, dir: (x, y) => catFlow(x, y) + gauss() * 0.15, col: (x, y) => { const L = catLight(x, y); if (!L) return null; const c = catColor(x, y, L); return rnd() < 0.5 ? mixc(c, [255, 244, 220], 0.5) : mixc(c, [180, 100, 90], 0.3); }, len: [20, 70], w: [2.6, 4.2], p: [0.5, 0.9], tool: "pencil", wob: [1.2, 30], jit: 7, a: 0.85, tail: 0 });
+  paintField({ box: box, n: 520, inside: onlyPaw, dir: (x, y) => catFlow(x, y), col: (x, y) => { const L = catLight(x, y); if (!L || L.t < 0.55) return null; return mixc([255, 234, 190], [255, 252, 232], rnd()); }, len: [16, 50], w: [3, 6], p: [0.6, 0.92], tool: "chalk", wob: [1.2, 30], jit: 4, a: 0.85, tail: 0 });
+});
+
+// the face: closed eyes, brow stripes, the nose peeping over the paw, whiskers, ear linings, toes
+stage("catface", function () {
+  const X = CAT.X, Y = CAT.Y;
+  const warmAt = (x, y) => clamp(catLight(x, y) ? catLight(x, y).t : 0.5, 0, 1);
+  // ears: darker lining with a few pale tufts at the base
+  for (const [A, B, C] of [[[925, 1470], [1000, 1270], [1105, 1430]], [[1190, 1410], [1325, 1240], [1380, 1450]]]) {
+    const pa = [X(A[0]), Y(A[1])], pb = [X(B[0]), Y(B[1])], pc = [X(C[0]), Y(C[1])];
+    for (let k = 0; k < 14; k++) {
+      const t = rr(0.1, 0.9), x0 = lerp(pa[0], pc[0], t), y0 = lerp(pa[1], pc[1], t), u = rr(0.25, 0.8);
+      stroke(wobble(straight(x0, y0, lerp(x0, pb[0], u), lerp(y0, pb[1], u)), 1, 30), { tool: "pencil", col: jit(mixc([156, 70, 80], [60, 22, 50], rnd()), 8), w: rr(3, 5), p: rr(0.5, 0.85), a: 0.85, in: 0.1, out: 0.4 });
+    }
+    for (let k = 0; k < 7; k++) { const t = rr(0.05, 0.95), x0 = lerp(pa[0], pc[0], t) + rr(-6, 6), y0 = lerp(pa[1], pc[1], t) + rr(-4, 4); stroke(wobble(straight(x0, y0, x0 + rr(-10, 10), y0 - rr(20, 44)), 1, 20), { tool: "chalk", col: jit([252, 232, 196], 6), w: rr(2.4, 4), p: 0.7, a: 0.85, in: 0.1, out: 0.5 }); }
+  }
+  // brow: M of the tabby over the eyes and three stripes up between the ears
+  const stripeLine = (pts, w) => { const c = pts.map(p => [X(p[0]), Y(p[1])]); stroke(wobble(catmull(c, 8), 1.2, 40), { tool: "pencil", col: [60, 18, 28], w: w, p: 0.9, a: 0.95, in: 0.15, out: 0.4 }); stroke(wobble(catmull(c.map(q => [q[0] + 2, q[1] + 1]), 8), 1.5, 40), { tool: "charcoal", col: [36, 10, 30], w: w * 2.4, p: 0.55, a: 0.45, in: 0.2, out: 0.4 }); };
+  stripeLine([[1100, 1370], [1105, 1330], [1098, 1290]], 8); stripeLine([[1160, 1360], [1165, 1310], [1162, 1262]], 9); stripeLine([[1215, 1372], [1222, 1330], [1232, 1292]], 8);
+  stripeLine([[1010, 1470], [1050, 1450], [1085, 1458]], 7); stripeLine([[1190, 1450], [1235, 1428], [1275, 1440]], 7); stripeLine([[1040, 1420], [1075, 1405], [1100, 1425]], 6); stripeLine([[1225, 1405], [1262, 1388], [1292, 1406]], 6);
+  // the closed eyes: a heavy lid line that swells in the middle, lashes, pale lid above, violet shadow below
+  for (const [ex, ey, w, tilt] of [[1040, 1560, 100, 0.12], [1215, 1545, 88, -0.08]]) {
+    const pts = []; for (let i = 0; i <= 10; i++) { const u = i / 10 * 2 - 1; pts.push([X(ex + u * w * 0.5), Y(ey + tilt * u * w * 0.5 + (1 - u * u) * 12)]); }
+    stroke(wobble(pts, 0.8, 30), { tool: "pastel", col: [244, 188, 160], w: 26, p: 0.6, a: 0.55, in: 0.1, out: 0.1 });
+    stroke(pts.map(q => [q[0], q[1] + 12]), { tool: "pastel", col: [96, 56, 130], w: 16, p: 0.55, a: 0.55, in: 0.2, out: 0.2 });
+    for (let k = 0; k < 2; k++) stroke(wobble(pts.map(q => [q[0] + gauss(), q[1] + gauss()]), 0.8, 30), { tool: "pencil", col: [30, 8, 22], w: rr(5.5, 7.5), p: 0.95, a: 0.95, in: 0.12, out: 0.2, bulge: 0.35 });
+    for (let k = 0; k < 4; k++) { const q = pts[ri(2, 8)]; stroke([[q[0], q[1] + 2], [q[0] + rr(-6, 6), q[1] + rr(9, 15)]], { tool: "pencil", col: [30, 8, 22], w: 3, p: 0.8, a: 0.9, in: 0.05, out: 0.5 }); }
+    stroke(wobble(pts.slice(1, 8).map(q => [q[0], q[1] - 11]), 0.8, 30), { tool: "chalk", col: [255, 226, 190], w: 3.4, p: 0.7, a: 0.7, in: 0.2, out: 0.3 });
+  }
+  // nose bridge: pale fur running down between the eyes to the nose just visible over the paw
+  for (let k = 0; k < 14; k++) { const x = X(1130 + rr(-14, 14)), y0 = Y(1480 + rr(-10, 20)); stroke(wobble(straight(x, y0, x + rr(-3, 3), y0 + rr(30, 70)), 1, 20), { tool: "pencil", col: jit(mixc([255, 214, 160], [255, 244, 210], rnd()), 8), w: rr(2.6, 4.2), p: rr(0.5, 0.9), a: 0.85, in: 0.1, out: 0.4 }); }
+  // the paw laid over the muzzle: pale knuckles, three toe grooves, the dark line of its upper edge, a little shadow thrown up on the cheek
+  { // measured from the silhouette actually drawn (the forms are warped, so the ellipse is not where the paw is)
+    const pw = CAT.P[6], bx0 = pw.cx - pw.rx - 60 | 0, bx1 = pw.cx + pw.rx + 60 | 0, by0 = pw.cy - pw.rx - 60 | 0, by1 = pw.cy + pw.rx + 60 | 0;
+    const cols = [];
+    for (let x = bx0; x < bx1; x += 4) { let t = -1, bt = -1; for (let y = by0; y < by1; y += 2) if (catId(x, y) === 6) { if (t < 0) t = y; bt = y; } if (t >= 0) cols.push([x, t, bt]); }
+    if (cols.length > 12) {
+      const upper = cols.map(c => [c[0], c[1] + 3]);
+      stroke(wobble(upper.map(q => [q[0] - 2, q[1] - 10]), 2, 60), { tool: "charcoal", col: [60, 22, 50], w: 24, p: 0.55, a: 0.5, in: 0.1, out: 0.2 });
+      for (let k = 0; k < 2; k++) stroke(wobble(upper.map(q => [q[0] + gauss(), q[1] + gauss()]), 1.4, 60), { tool: "pencil", col: [70, 24, 34], w: rr(4.5, 6.5), p: rr(0.7, 0.95), a: 0.9, in: 0.1, out: 0.15 });
+      const lower = cols.map(c => [c[0], c[2] - 2]);
+      stroke(wobble(lower, 2, 60), { tool: "pencil", col: [118, 54, 82], w: 4, p: 0.6, a: 0.7, in: 0.1, out: 0.15 });
+      // toes: grooves running in from the left tip, a knuckle arc behind them, a lit rim on each toe
+      const c0 = cols[0], cm = cols[Math.min(cols.length - 1, Math.floor(cols.length * 0.2))], h = cm[2] - cm[1], x0 = c0[0] + 4;
+      for (const f of [0.34, 0.67]) {
+        const y = cm[1] + h * f, g = [[x0 + 2, y - 3], [x0 + 34, y + 1], [x0 + 74, y + 4], [x0 + 104, y + 3]];
+        stroke(wobble(catmull(g, 8), 1, 30), { tool: "pencil", col: [86, 30, 40], w: 4.8, p: 0.85, a: 0.92, in: 0.1, out: 0.5 });
+        stroke(wobble(catmull(g.map(q => [q[0] + 3, q[1] - 9]), 8), 1, 30), { tool: "chalk", col: [255, 240, 218], w: 4, p: 0.7, a: 0.8, in: 0.2, out: 0.4 });
+      }
+      const kn = [[x0 + 100, cm[1] + h * 0.1], [x0 + 118, cm[1] + h * 0.45], [x0 + 104, cm[1] + h * 0.9]];
+      stroke(wobble(catmull(kn, 8), 1, 30), { tool: "pencil", col: [110, 44, 60], w: 3.6, p: 0.7, a: 0.7, in: 0.2, out: 0.4 });
+      for (let k = 0; k < 20; k++) { const c = cols[ri(0, cols.length - 1)], q = [c[0], lerp(c[1], c[2], rr(0.15, 0.85))]; stroke(wobble(straight(q[0], q[1], q[0] - rr(14, 40), q[1] - rr(2, 12)), 1, 20), { tool: "pencil", col: jit([255, 236, 204], 6), w: rr(2.4, 4), p: rr(0.5, 0.9), a: 0.85, in: 0.1, out: 0.4 }); }
+    }
+  }
+  // whiskers: long pale curves, tapering, swept left and right from under the paw
+  const wk = (sx, sy, ang, len, bend) => { const pts = []; for (let i = 0; i <= 14; i++) { const t = i / 14, a = ang + bend * t * t; pts.push([sx + Math.cos(ang) * len * t + Math.sin(ang) * bend * len * t * t * 0.5 * -1, sy + Math.sin(ang) * len * t + Math.cos(ang) * bend * len * t * t * 0.5]); } stroke(wobble(pts, 1.2, 60), { tool: "chalk", col: [250, 244, 226], w: rr(2.6, 3.4), p: rr(0.6, 0.85), a: 0.85, in: 0.05, out: 0.55, tip: 0.1 }); };
+  for (let k = 0; k < 5; k++) wk(X(995), Y(1640 + k * 9), Math.PI + rr(-0.28, 0.5) + k * 0.1, rr(190, 270), rr(-0.35, 0.1));
+  for (let k = 0; k < 4; k++) wk(X(1290), Y(1640 + k * 10), rr(-0.15, 0.35) + k * 0.12, rr(150, 230), rr(-0.1, 0.4));
+  // a lick of lamplight on the cheek and brow, and the nose-bridge highlight
+  for (let k = 0; k < 8; k++) { const x = X(1290 + rr(-30, 30)), y = Y(1500 + rr(-40, 70)); stroke(wobble(straight(x, y, x + rr(-26, -8), y + rr(20, 44)), 1, 20), { tool: "chalk", col: jit([255, 236, 170], 6), w: rr(3, 5), p: 0.75, a: 0.8, in: 0.1, out: 0.5 }); }
+});
+
+// ---- 50-props.js ----
+"use strict";
+// ======================================================================
+// PROPS: the oil lamp (right), the chipped enamel mug (left), steam
+// ======================================================================
+// strokes that follow a round-bellied profile, so hatching wraps the form: u = -1 (left edge) .. +1 (right edge)
+function paintRound(o) {
+  for (let i = 0; i < o.n; i++) {
+    const u = o.u ? rr(o.u[0], o.u[1]) : rr(-1, 1);
+    const ya = rr(o.y0, o.y0 + (o.y1 - o.y0) * 0.4), yb = Math.min(o.y1, ya + rr(o.len[0], o.len[1]));
+    const pts = []; for (let y = ya; y <= yb; y += 10) pts.push([o.cx + u * o.hw(y) + (o.skew ? o.skew(y) : 0), y]);
+    if (pts.length < 2) continue;
+    const ym = (ya + yb) / 2, c = o.col(u, ym);
+    if (!c) continue;
+    stroke(wobble(pts, o.wob === undefined ? 1.2 : o.wob, 60), { tool: o.tool, col: jit(c, o.jit === undefined ? 5 : o.jit), w: rr(o.w[0], o.w[1]), p: rr(o.p[0], o.p[1]), a: o.a === undefined ? 0.9 : o.a, mode: o.mode, in: o.in === undefined ? 0.1 : o.in, out: o.out === undefined ? 0.2 : o.out, clip: o.clip, grain: o.grain });
+  }
+}
+
+stage("lamp", function () {
+  const LX = LAMP.x, LB = LAMP.base, FY = LAMP.flameY;
+  // --- light on the sill around the foot, and its reflection in the polished stone
+  for (let k = 0; k < 80; k++) {
+    const a = rr(0, TAU), rx = Math.pow(rnd(), 0.7) * 560, x = LX + Math.cos(a) * rx, y = LB + 20 + Math.sin(a) * rx * 0.26;
+    stroke(wobble(straight(x - rr(60, 160), y, x + rr(60, 160), y + rr(-6, 6)), 2, 80), { tool: "pastel", mode: "scr", col: jit(mixc([255, 190, 90], [255, 220, 140], rnd()), 8), w: rr(14, 34), p: 0.55, a: 0.2 * (1 - rx / 700), in: 0.2, out: 0.3, clip: { m: LAB, v: L_SILL } });
+  }
+  for (let k = 0; k < 30; k++) {      // flame reflection: a vertical smear of gold under the foot
+    const x = LX + gauss() * 18, y0 = LB + 14 + k * 5.5, l = rr(20, 70) * (1 - k / 40);
+    stroke(wobble(straight(x - l * 0.5, y0, x + l * 0.5, y0 + rr(-2, 2)), 1, 30), { tool: "chalk", mode: "scr", col: [255, 200, 110], w: rr(4, 9), p: 0.6, a: 0.45 * (1 - k / 36), in: 0.2, out: 0.3, clip: { m: LAB, v: L_SILL } });
+  }
+  // --- contact shadow behind and to the left (the light is above the base)
+  stroke(wobble(straight(LX - 230, LB + 6, LX + 140, LB + 12), 3, 80), { tool: "charcoal", col: [14, 8, 24], w: 38, p: 0.9, a: 0.85, in: 0.1, out: 0.2 });
+  // --- brass foot: a shallow dish seen from above, then the stem with two collars
+  const footPoly = blob(LX, LB - 14, 170, 36, 0.05, 36, 0);
+  fillPoly(LAB, L_LAMP, footPoly);
+  const cLamp = { m: LAB, v: L_LAMP };
+  for (let i = 0; i < 60; i++) {
+    const y = rr(LB - 50, LB + 22), u = rr(-1, 1);
+    stroke(wobble(straight(LX - 175, y, LX + 175, y + rr(-3, 3)), 1.5, 50), { tool: "pastel", col: jit(ramp([[0, [60, 40, 30]], [0.45, [150, 100, 40]], [0.8, [236, 176, 70]], [1, [255, 226, 140]]], rnd() * (0.4 + 0.6 * ((y - (LB - 50)) / 72) * 0.3 + 0.4)), 8), w: rr(5, 12), p: rr(0.7, 0.95), a: 0.9, in: 0.05, out: 0.1, clip: cLamp });
+  }
+  for (let k = 0; k < 4; k++) stroke(wobble(catmull([[LX - 170, LB - 8], [LX - 60, LB + 26], [LX + 70, LB + 30], [LX + 168, LB - 6]], 8), 1.5, 80), { tool: "chalk", col: jit([255, 224, 140], 8), w: rr(3, 6), p: rr(0.5, 0.85), a: 0.8, in: 0.1, out: 0.3 });
+  stroke(wobble(catmull([[LX - 172, LB - 20], [LX - 80, LB - 54], [LX + 80, LB - 56], [LX + 172, LB - 20]], 8), 1.5, 60), { tool: "pencil", col: [30, 14, 18], w: 4, p: 0.9, a: 0.9 });
+  const stemHw = (y) => 26 + (y - (LB - 130)) * 0.12;
+  paintRound({ cx: LX, y0: LB - 135, y1: LB - 44, hw: stemHw, n: 40, len: [30, 92], col: (u) => { const t = clamp(0.25 + 0.7 * smoothstep(-1, 0.7, u), 0, 1); return ramp([[0, [50, 30, 30]], [0.4, [150, 100, 44]], [0.8, [244, 186, 80]], [1, [255, 230, 150]]], t); }, w: [4, 9], p: [0.75, 0.95], tool: "pastel", a: 0.95 });
+  for (const y of [LB - 100, LB - 70]) { stroke(wobble(straight(LX - stemHw(y) - 10, y, LX + stemHw(y) + 10, y + 2), 1, 30), { tool: "pastel", col: [200, 144, 56], w: 11, p: 0.9, a: 0.95, in: 0.05, out: 0.05 }); stroke(wobble(straight(LX - 20, y - 3, LX + 18, y - 2), 0.8, 20), { tool: "chalk", col: [255, 228, 150], w: 3, p: 0.8, a: 0.9, in: 0.1, out: 0.2 }); }
+  // --- fount: a glass globe full of oil, glowing amber because the flame is above it
+  const fcy = LB - 218, fr = 122, fh = (y) => Math.sqrt(Math.max(0, fr * fr - (y - fcy) * (y - fcy)));
+  paintRound({ cx: LX, y0: fcy - fr, y1: fcy + fr, hw: fh, n: 150, len: [60, 200], col: (u, y) => { const dn = (y - fcy) / fr, t = clamp(0.55 + 0.35 * u - 0.25 * dn - Math.abs(u) * 0.22 + (1 - Math.abs(dn)) * 0.1, 0, 1); return ramp([[0, [70, 22, 16]], [0.35, [180, 74, 22]], [0.65, [244, 140, 38]], [0.85, [255, 196, 84]], [1, [255, 236, 170]]], t); }, w: [6, 14], p: [0.55, 0.9], tool: "pastel", a: 0.9 });
+  // oil level, ripples
+  stroke(wobble(catmull([[LX - fh(fcy - 38) , fcy - 38], [LX, fcy - 28], [LX + fh(fcy - 38), fcy - 38]], 8), 1, 40), { tool: "chalk", col: [255, 226, 150], w: 5, p: 0.7, a: 0.8, in: 0.1, out: 0.1 });
+  // glass edge: dark on the left (cool, away from the flame), bright thin reflection on the right, specular dabs
+  const arc = (a0, a1, rad) => { const p = []; for (let a = a0; a <= a1; a += 0.1) p.push([LX + Math.cos(a) * rad, fcy + Math.sin(a) * rad]); return p; };
+  stroke(wobble(arc(Math.PI * 0.55, Math.PI * 1.5, fr), 1.2, 50), { tool: "pencil", col: [26, 10, 20], w: 6, p: 0.9, a: 0.9, in: 0.08, out: 0.15 });
+  stroke(wobble(arc(-Math.PI * 0.45, Math.PI * 0.42, fr + 1), 1.2, 50), { tool: "pencil", col: [120, 50, 20], w: 4, p: 0.8, a: 0.8, in: 0.1, out: 0.2 });
+  stroke(wobble(arc(Math.PI * 1.08, Math.PI * 1.42, fr - 14), 1, 40), { tool: "chalk", col: [225, 244, 255], w: 7, p: 0.9, a: 0.95, in: 0.15, out: 0.3 });
+  stroke(wobble(arc(-0.35, 0.3, fr - 12), 1, 40), { tool: "chalk", col: [255, 236, 190], w: 4, p: 0.8, a: 0.85, in: 0.2, out: 0.3 });
+  stroke([[LX - 56, fcy - 52], [LX - 44, fcy - 30]], { tool: "chalk", col: [255, 255, 250], w: 12, p: 0.95, a: 1, in: 0.1, out: 0.2 });
+  // neck of the fount into the burner
+  paintRound({ cx: LX, y0: fcy - fr - 36, y1: fcy - fr + 6, hw: () => 40, n: 14, len: [20, 50], col: (u) => ramp([[0, [60, 40, 30]], [0.5, [170, 112, 44]], [1, [255, 214, 120]]], clamp(0.3 + 0.7 * smoothstep(-1, 0.8, u), 0, 1)), w: [5, 10], p: [0.8, 0.95], tool: "pastel", a: 0.95 });
+  // --- burner: brass collar with gallery and a little thumbwheel
+  const bY = fcy - fr - 36;
+  const bpoly = wobblePoly([[LX - 92, bY - 30], [LX + 92, bY - 30], [LX + 76, bY + 4], [LX - 76, bY + 4]], 1.2, 40);
+  fillPoly(LAB, L_LAMP + 20, bpoly);
+  paintField({ box: [LX - 100, bY - 36, LX + 100, bY + 10], n: 70, inside: (x, y) => LAB[(y | 0) * W + (x | 0)] === L_LAMP + 20, dir: () => 0, col: (x, y) => { const u = (x - LX) / 92; return ramp([[0, [60, 40, 30]], [0.4, [170, 116, 46]], [0.8, [250, 200, 96]], [1, [255, 236, 170]]], clamp(0.3 + 0.7 * smoothstep(-1, 0.8, u) + rr(-0.1, 0.1), 0, 1)); }, len: [30, 120], w: [5, 10], p: [0.75, 0.95], tool: "pastel", wob: [0.8, 30], jit: 6, a: 0.95, tail: 0, clip: { m: LAB, v: L_LAMP + 20 } });
+  stroke(wobble(straight(LX - 88, bY - 30, LX + 88, bY - 30), 1, 40), { tool: "chalk", col: [255, 232, 160], w: 4, p: 0.85, a: 0.9, in: 0.05, out: 0.1 });
+  stroke(wobble(straight(LX - 78, bY + 3, LX + 78, bY + 3), 1, 40), { tool: "pencil", col: [30, 14, 16], w: 4, p: 0.85, a: 0.9, in: 0.05, out: 0.1 });
+  { const wx = LX + 110, wy = bY - 6; for (let k = 0; k < 2; k++) stroke(wobble(blob(wx, wy, 22, 22, 0.06, 18, 0).concat([blob(wx, wy, 22, 22, 0.06, 18, 0)[0]]), 0.8, 30), { tool: "pencil", col: [30, 14, 16], w: 4.5, p: 0.9, a: 0.95 });
+    stroke([[wx - 14, wy - 12], [wx + 14, wy + 12]], { tool: "pastel", col: [244, 190, 90], w: 9, p: 0.9, a: 0.9 }); stroke([[wx - 8, wy - 14], [wx - 2, wy - 6]], { tool: "chalk", col: [255, 240, 190], w: 4, p: 0.9, a: 0.9 });
+    for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; stroke([[wx + Math.cos(a) * 21, wy + Math.sin(a) * 21], [wx + Math.cos(a) * 28, wy + Math.sin(a) * 28]], { tool: "pencil", col: [30, 14, 16], w: 3, p: 0.8, a: 0.9 }); } }
+  // --- chimney: clear glass, so the room and storm show through; it is drawn by its edges, its warm inside glow, and its soot
+  const chimR = [[LX + 58, bY - 30], [LX + 74, bY - 100], [LX + 80, bY - 160], [LX + 66, bY - 230], [LX + 54, bY - 320], [LX + 50, bY - 430], [LX + 56, bY - 520]];
+  const chimL = [[LX - 56, bY - 30], [LX - 76, bY - 100], [LX - 82, bY - 160], [LX - 66, bY - 232], [LX - 52, bY - 322], [LX - 50, bY - 430], [LX - 58, bY - 520]];
+  // inner warm glow: screen layers hugging the flame, lighter toward it
+  for (let k = 0; k < 70; k++) {
+    const y = rr(bY - 500, bY - 40), t = clamp(1 - Math.abs(y - FY) / 330, 0, 1), hw = 52 + 22 * Math.exp(-Math.pow((y - FY) / 110, 2));
+    stroke(wobble(straight(LX - hw * rr(0.5, 1), y, LX + hw * rr(0.5, 1), y + rr(-5, 5)), 1.5, 60), { tool: "pastelHi", mode: "scr", col: mixc([255, 150, 60], [255, 226, 150], t), w: rr(16, 40), p: 0.9, a: 0.2 + 0.3 * t, in: 0.2, out: 0.3, tooth: 0.3 });
+  }
+  // soot at the top
+  for (let k = 0; k < 16; k++) { const y = rr(bY - 520, bY - 420); stroke(wobble(straight(LX - 40, y, LX + 40, y + rr(-6, 6)), 1.5, 40), { tool: "charcoal", col: [34, 24, 28], w: rr(10, 24), p: 0.6, a: 0.38 * (1 - (y - (bY - 520)) / 140), in: 0.2, out: 0.3 }); }
+  for (const [edge, warm] of [[chimL, 0], [chimR, 1]]) {
+    stroke(wobble(catmull(edge, 10), 1.4, 60), { tool: "pencil", col: warm ? [170, 80, 30] : [30, 40, 70], w: 6, p: 0.9, a: 0.95, in: 0.05, out: 0.1 });
+    stroke(wobble(catmull(edge.map(p => [p[0] + (warm ? -9 : 9), p[1]]), 10), 1.4, 60), { tool: "chalk", col: warm ? [255, 226, 150] : [214, 238, 255], w: rr(8, 12), p: 0.92, a: 0.95, in: 0.1, out: 0.2, bulge: 0.1 });
+  }
+  stroke(wobble(catmull([[LX - 58, bY - 520], [LX, bY - 534], [LX + 56, bY - 520]], 8), 1.2, 40), { tool: "pencil", col: [70, 60, 80], w: 4, p: 0.8, a: 0.8, in: 0.05, out: 0.1 });
+  stroke(wobble(catmull([[LX - 56, bY - 516], [LX, bY - 504], [LX + 54, bY - 516]], 8), 1.2, 40), { tool: "chalk", col: [236, 244, 255], w: 3.5, p: 0.7, a: 0.8, in: 0.1, out: 0.2 });
+  // long streak highlights down the glass, the typical drawn glint
+  for (const dx of [-28, 14]) stroke(wobble(straight(LX + dx, bY - 400, LX + dx * 1.2, bY - 150), 1.2, 60), { tool: "chalk", col: [244, 250, 255], w: rr(3, 5), p: 0.7, a: 0.55, in: 0.3, out: 0.4 });
+  // --- the flame: orange skin, yellow body, white core, a blue root, a black wick
+  const fx = LX, fb = bY - 28, ft = FY - 82;
+  const flamePath = (wid, hh, off) => { const p = []; for (let i = 0; i <= 16; i++) { const t = i / 16, y = lerp(fb, ft, t), w = wid * Math.sin(Math.PI * Math.pow(t, 0.7)) * (1 - t * 0.35); p.push([fx + off + w * 0.5 * Math.sin(t * 4 + 1) * 0.2, y]); } return p; };
+  for (let k = 0; k < 6; k++) stroke(wobble(flamePath(1, 1, rr(-3, 3)), 1.2, 30), { tool: "pastel", col: jit([255, 142, 44], 8), w: rr(40, 54), p: 0.9, a: 0.9, in: 0.05, out: 0.4, tip: 0.05, bulge: 0.15 });
+  for (let k = 0; k < 5; k++) stroke(wobble(flamePath(1, 1, rr(-2, 2)).slice(1, 14), 1, 30), { tool: "pastel", col: jit([255, 212, 84], 6), w: rr(28, 38), p: 0.92, a: 0.95, in: 0.05, out: 0.4, tip: 0.05 });
+  for (let k = 0; k < 4; k++) stroke(wobble(flamePath(1, 1, rr(-1, 1)).slice(2, 11), 0.8, 30), { tool: "chalk", col: [255, 252, 226], w: rr(14, 20), p: 0.97, a: 1, in: 0.05, out: 0.3, tip: 0.1 });
+  stroke([[fx, fb + 4], [fx + 1, fb - 22]], { tool: "pastel", col: [120, 150, 255], w: 14, p: 0.8, a: 0.7, in: 0.1, out: 0.5 });
+  stroke([[fx, fb + 14], [fx, fb + 1]], { tool: "pencil", col: [10, 8, 12], w: 6, p: 0.95, a: 1 });
+  // a flick of the flame, off-centre, the way a draught moves it
+  stroke(wobble(catmull([[fx + 4, FY - 60], [fx + 16, FY - 86], [fx + 12, FY - 112]], 8), 1, 20), { tool: "pastel", col: [255, 190, 70], w: 14, p: 0.85, a: 0.9, in: 0.1, out: 0.6, tip: 0.05 });
+});
+
+stage("mug", function () {
+  const MX = 600, MB = 2004, MT = 1684, topRx = 130, botRx = 116;
+  const hw = (y) => lerp(topRx, botRx, (y - MT) / (MB - MT));
+  // cast shadow on the sill, thrown left and away from the lamp, and a faint ring stain where it used to sit
+  stroke(wobble(straight(MX - 220, MB + 14, MX + 120, MB + 6), 3, 80), { tool: "charcoal", col: [8, 8, 26], w: 38, p: 0.9, a: 0.85, in: 0.1, out: 0.25 });
+  stroke(wobble(catmull(blob(MX + 40, MB + 34, 150, 30, 0.03, 30).concat([blob(MX + 40, MB + 34, 150, 30, 0.03, 30)[0]]), 4), 1.5, 80), { tool: "charcoal", col: [20, 18, 40], w: 7, p: 0.35, a: 0.4, in: 0.1, out: 0.1 });
+  // body: enamel, cream where the lamp hits (right), cold blue in the shadow, drawn by wrapping hatching
+  const tone = (u, y) => { const lampSide = clamp(0.4 + 0.6 * smoothstep(-0.7, 0.8, u), 0, 1), v = clamp(lampSide * 0.85 + (1 - (y - MT) / (MB - MT)) * 0.12 - 0.08 + (u < -0.8 ? 0.12 : 0), 0, 1); return ramp([[0, [26, 36, 74]], [0.3, [74, 92, 140]], [0.55, [170, 168, 190]], [0.78, [240, 220, 190]], [1, [255, 244, 214]]], v); };
+  paintRound({ cx: MX, y0: MT, y1: MB, hw: hw, n: 130, len: [80, 330], col: tone, w: [8, 18], p: [0.7, 0.95], tool: "pastel", a: 0.95 });
+  paintRound({ cx: MX, y0: MT, y1: MB, hw: hw, n: 120, len: [50, 200], col: (u, y) => mixc(tone(u, y), rnd() < 0.5 ? [30, 30, 70] : [255, 226, 180], 0.35), w: [2.6, 4.4], p: [0.5, 0.9], tool: "pencil", a: 0.8, jit: 8 });
+  // navy rim band top and bottom: enamel ware, the classic
+  for (const [yy, rx, wd] of [[MT, topRx, 24], [MB - 6, botRx, 18]]) {
+    const pts = []; for (let a = 0; a <= Math.PI; a += 0.12) pts.push([MX + Math.cos(a) * rx * -1, yy + Math.sin(a) * 28 + (yy === MT ? 6 : 0)]);
+    stroke(wobble(pts, 1.4, 60), { tool: "pastel", col: [22, 34, 92], w: wd, p: 0.95, a: 0.97, in: 0.02, out: 0.02 });
+    stroke(wobble(pts.map(p => [p[0] + 4, p[1] - 6]), 1, 40), { tool: "chalk", col: [120, 150, 220], w: 3.5, p: 0.7, a: 0.7, in: 0.2, out: 0.3 });
+  }
+  // the opening: dark tea with a thin amber glint, inside wall in shadow
+  const topBlob = blob(MX, MT + 2, topRx - 6, 28, 0.02, 30, 0); fillPoly(LAB, L_MUG, topBlob);
+  paintField({ box: [MX - topRx, MT - 30, MX + topRx, MT + 34], n: 40, inside: (x, y) => LAB[(y | 0) * W + (x | 0)] === L_MUG, dir: () => 0.05, col: (x, y) => ramp([[0, [14, 8, 14]], [0.5, [60, 24, 14]], [1, [150, 70, 20]]], clamp(0.3 + 0.7 * smoothstep(MX - 60, MX + 120, x) * 0.6 + rr(-0.1, 0.1), 0, 1)), len: [60, 200], w: [8, 18], p: [0.8, 0.95], tool: "pastel", wob: [0.8, 40], jit: 5, a: 0.95, tail: 0, clip: { m: LAB, v: L_MUG } });
+  stroke(wobble(catmull([[MX + 20, MT + 14], [MX + 70, MT + 18], [MX + 104, MT + 8]], 8), 1, 30), { tool: "chalk", col: [255, 190, 100], w: 4, p: 0.8, a: 0.8, in: 0.2, out: 0.3 });
+  // bottom edge of the body
+  stroke(wobble(catmull([[MX - botRx, MB - 4], [MX - 40, MB + 24], [MX + 60, MB + 26], [MX + botRx, MB - 4]], 8), 1.4, 60), { tool: "pencil", col: [14, 14, 40], w: 5, p: 0.9, a: 0.9, in: 0.05, out: 0.1 });
+  // handle: a D of iron-banded enamel on the lamp side
+  const hdl = catmull([[MX + hw(MT + 70), MT + 66], [MX + 240, MT + 74], [MX + 262, MT + 150], [MX + 236, MT + 232], [MX + hw(MT + 250) - 4, MT + 246]], 10);
+  stroke(wobble(hdl, 1.4, 50), { tool: "pastel", col: [30, 40, 100], w: 30, p: 0.95, a: 0.97, in: 0.03, out: 0.03 });
+  stroke(wobble(hdl.map(p => [p[0] - 4, p[1] - 3]), 1.2, 50), { tool: "pastel", col: [74, 96, 170], w: 11, p: 0.85, a: 0.9, in: 0.05, out: 0.05 });
+  stroke(wobble(hdl.map(p => [p[0] - 7, p[1] - 6]), 1.2, 50), { tool: "chalk", col: [214, 232, 255], w: 3.4, p: 0.8, a: 0.9, in: 0.1, out: 0.2 });
+  // chips in the enamel: black iron showing, rusty halo, a lit lip
+  for (const [cx0, cy0, r] of [[MX - 92, MT + 12, 20], [MX + 100, MT + 5, 12], [MX - 40, MB - 22, 16], [MX + 62, MT + 158, 11], [MX - 100, MT + 190, 9]]) {
+    const pch = blob(cx0, cy0, r, r * 0.8, 0.35, 16, rr(0, 3));
+    stroke(wobble(pch.concat([pch[0]]), 0.8, 20), { tool: "pastel", col: [150, 70, 36], w: r * 0.5, p: 0.7, a: 0.7, in: 0.02, out: 0.02 });
+    for (let k = 0; k < 3; k++) stroke(wobble(straight(cx0 - r * 0.7, cy0 + rr(-r * 0.4, r * 0.4), cx0 + r * 0.7, cy0 + rr(-r * 0.4, r * 0.4)), 0.8, 20), { tool: "charcoal", col: [10, 8, 14], w: r * 0.55, p: 0.9, a: 0.95, in: 0.1, out: 0.1 });
+    stroke(wobble(straight(cx0 - r * 0.6, cy0 + r * 0.8, cx0 + r * 0.8, cy0 + r * 0.7), 0.8, 20), { tool: "chalk", col: [255, 244, 220], w: 3, p: 0.8, a: 0.9, in: 0.2, out: 0.3 });
+  }
+  // lit highlights: a broad pale streak where the lamp rakes the enamel and a thin cold line on the shadow side
+  for (let k = 0; k < 3; k++) stroke(wobble(straight(MX + 66 + k * 5, MT + 50, MX + 62 + k * 5, MB - 40), 1.2, 80), { tool: "chalk", col: [255, 246, 226], w: rr(8, 16), p: rr(0.6, 0.85), a: 0.7, in: 0.2, out: 0.35 });
+  stroke(wobble(straight(MX - hw(MT + 100) + 8, MT + 40, MX - hw(MB - 60) + 8, MB - 50), 1.2, 80), { tool: "chalk", col: [150, 210, 240], w: 5, p: 0.7, a: 0.7, in: 0.2, out: 0.3 });
+  // steam: soft pastel wisps rising, lit warm on the lamp side, curling left in the draught
+  for (let k = 0; k < 9; k++) {
+    const sx = MX + rr(-60, 70), pts = []; let x = sx, y = MT - 6;
+    for (let s = 0; s < 40; s++) { y -= rr(9, 14); x += Math.sin(s * 0.35 + k * 1.7) * 6 - 2.2 + gauss() * 1.2; pts.push([x, y]); }
+    stroke(wobble(pts, 3, 60), { tool: "pastel", col: jit(mixc([196, 206, 230], [255, 226, 190], rnd() * 0.6), 6), w: rr(14, 28), p: 0.5, a: 0.36, in: 0.15, out: 0.6, tip: 0.1 });
+    stroke(wobble(pts.slice(0, 26), 2, 40), { tool: "chalk", col: [255, 244, 226], w: rr(3, 6), p: 0.5, a: 0.5, in: 0.2, out: 0.6, tip: 0.1 });
+  }
+  smudge(catmull([[MX + 10, MT - 50], [MX - 20, MT - 140], [MX - 70, MT - 230]], 8), { r: 30, s: 0.35, pack: 0.02 });
+  smudge(catmull([[MX + 50, MT - 40], [MX + 30, MT - 130], [MX - 10, MT - 210]], 8), { r: 24, s: 0.3, pack: 0.02 });
+});
+
+// ---- 55-glow.js ----
+"use strict";
+// ======================================================================
+// LIGHT: warm halation round the lamp, rubbed in with pastel; the lamp's ghost in the glass; the keeper's beam of warmth on the sill
+// ======================================================================
+stage("glow", function () {
+  const cx = LAMP.x, cy = LAMP.flameY - 20;
+  // halation in tiers like a cel painter's glow: each ring is a wobbling band of warm pastel laid in normal mode (so it stays gold, never grey)
+  const rings = [[80, [255, 232, 150], 0.22, "pastelHi"], [150, [255, 198, 88], 0.13, "pastelHi"], [260, [255, 156, 60], 0.075, "pastel"], [410, [244, 108, 84], 0.05, "pastel"], [620, [190, 66, 120], 0.03, "pastel"]];
+  for (const [r, col, a, tool] of rings) {
+    const n = Math.round(r / 9) + 10;
+    for (let i = 0; i < n; i++) {
+      const a0 = rr(0, TAU), sweep = rr(0.5, 1.4), rad = r * rr(0.6, 1.1), pts = [];
+      for (let t = 0; t <= sweep; t += 0.1) pts.push([cx + Math.cos(a0 + t) * rad, cy + Math.sin(a0 + t) * rad * 0.92]);
+      stroke(wobble(pts, 3, 120), { tool: tool, col: jit(col, 8), w: Math.max(30, r * 0.45), p: 0.9, a: a, in: 0.2, out: 0.3, tooth: 0.5, grain: 0.3 });
+    }
+  }
+  // spokes of light caught on the damp air, as an animator would cheat them
+  for (let i = 0; i < 22; i++) {
+    const a = rr(0, TAU), l = rr(240, 700);
+    stroke(wobble(straight(cx + Math.cos(a) * 90, cy + Math.sin(a) * 90, cx + Math.cos(a) * l, cy + Math.sin(a) * l * 0.88), 3, 100), { tool: "pastelHi", col: [255, 206, 110], w: rr(6, 18), p: 0.7, a: 0.07, in: 0.1, out: 0.7, tooth: 0.5 });
+  }
+  // the lamp's ghost in the glass: a second small flame floating out over the sea, fainter and slightly off
+  const gx = cx - 150, gy = cy - 120;
+  for (const [r, col, a] of [[40, [255, 226, 150], 0.12], [90, [255, 200, 110], 0.07], [170, [255, 160, 80], 0.04]])
+    for (let i = 0; i < 6; i++) { const a0 = rr(0, TAU); stroke(wobble(catmull([[gx + Math.cos(a0) * r * 0.5, gy + Math.sin(a0) * r * 0.5], [gx + Math.cos(a0 + 1) * r, gy + Math.sin(a0 + 1) * r], [gx + Math.cos(a0 + 2) * r * 0.5, gy + Math.sin(a0 + 2) * r * 0.5]], 8), 2, 60), { tool: "pastelHi", mode: "scr", col: col, w: r, p: 0.9, a: a, in: 0.2, out: 0.3, tooth: 0.2, clip: OUTCLIP }); }
+  stroke(wobble(catmull([[gx + 4, gy + 50], [gx - 8, gy + 10], [gx + 2, gy - 40]], 8), 1, 20), { tool: "pastelHi", mode: "scr", col: [255, 226, 150], w: 14, p: 0.9, a: 0.3, in: 0.1, out: 0.6, tip: 0.05, clip: OUTCLIP });
+  for (const dx of [-56, 58]) stroke(wobble(straight(gx + dx, gy - 160, gx + dx * 1.1, gy + 230), 2, 80), { tool: "chalk", mode: "scr", col: [255, 226, 170], w: 4, p: 0.6, a: 0.16, in: 0.2, out: 0.3, clip: OUTCLIP });
+});
+
+// the lit stone is rubbed with a finger here and there, which drives pigment off the tooth peaks into the valleys and fills the pepper
+stage("rub", function () {
+  const lampAvoid = (x, y) => Math.abs(x - LAMP.x) < 210 && y > 1380 && y < 2060;
+  const rubs = (x0, y0, x1, y1, n, len, r, s, tilt) => {
+    for (let i = 0; i < n; i++) {
+      const x = rr(x0, x1), y = rr(y0, y1), l = rr(len[0], len[1]), a = tilt + rr(-0.12, 0.12), ex = x + Math.cos(a) * l, ey = y + Math.sin(a) * l;
+      if (lampAvoid(x, y) || lampAvoid(ex, ey) || lampAvoid((x + ex) / 2, (y + ey) / 2)) continue;
+      smudge(wobble(straight(x, y, ex, ey), 4, 90), { r: r * rr(0.8, 1.2), s: s, pack: 0.12, valley: true });
+    }
+  };
+  rubs(2640, 1640, 3400, 2060, 110, [80, 220], 24, 0.32, 0.03);   // the sill top and bullnose, rubbed along its length
+  rubs(3370, 120, 3830, 2050, 60, [50, 130], 18, 0.26, 0.0);       // the right reveal
+});
+
+// ---- 80-marks.js ----
+"use strict";
+// ======================================================================
+// THE HAND LEFT ITS TRACES: construction lines, rubbed-out passes, crumbs of pastel, a thumb in the dark
+// ======================================================================
+stage("marks", function () {
+  const avoidCat = { m: CMASK, v: L_CAT };
+  const pencilCol = [150, 166, 204];
+  // a long line is never one stroke for a hand: pieces that overlap, each a touch off the last
+  const pieces = (x0, y0, x1, y1, o) => {
+    const L = Math.hypot(x1 - x0, y1 - y0); let s = 0;
+    while (s < L) {
+      const l = rr(140, 380), e = Math.min(L, s + l), t0 = s / L, t1 = e / L, off = rr(-2.5, 2.5);
+      const nx = -(y1 - y0) / L, ny = (x1 - x0) / L;
+      stroke(wobble(straight(lerp(x0, x1, t0) + nx * off, lerp(y0, y1, t0) + ny * off, lerp(x0, x1, t1) + nx * off, lerp(y0, y1, t1) + ny * off), 1.6, 260),
+        Object.assign({ tool: "pencil", col: jit(pencilCol, 8), w: rr(2.0, 3.0), p: rr(0.22, 0.4), a: 0.55, in: 0.3, out: 0.4, grain: 0.4 }, o));
+      if (e >= L) break;
+      s = e - rr(10, 40);
+    }
+  };
+  // perspective rays running out of the frame's four corners toward the walls, the way the room was set up first
+  for (const [cx, cy, k] of [[WIN.x0, WIN.y0, 1], [WIN.x1, WIN.y0, 1], [WIN.x0, WIN.y1, 0.8], [WIN.x1, WIN.y1, 0.8]]) {
+    const dx = cx - VP[0], dy = cy - VP[1], l = Math.hypot(dx, dy), ex = cx + dx / l * 900 * k, ey = cy + dy / l * 900 * k;
+    pieces(cx, cy, ex, ey, { clip: null });
+  }
+  // eye level, carried out across both walls in a few dashes
+  for (const [x0, x1] of [[10, 410], [3430, 3830]]) pieces(x0, HOR + rr(-3, 3), x1, HOR + rr(-3, 3), { a: 0.5 });
+  // the first loose ovals the cat was found in: only the arcs that escaped the finished fur remain
+  const body = CAT.P[0], head = CAT.P[5];
+  const oval = (cx, cy, rx, ry, rot, t0, turns, phase) => {
+    const pts = [];
+    for (let t = 0; t <= turns * TAU; t += 0.08) {
+      const a = t0 + t, k = 1 + 0.018 * Math.sin(a * 2 + phase) + 0.012 * Math.sin(a * 3 + phase * 2) + t * 0.002, x = Math.cos(a) * rx * k, y = Math.sin(a) * ry * k;
+      pts.push([cx + x * Math.cos(rot) - y * Math.sin(rot), cy + x * Math.sin(rot) + y * Math.cos(rot)]);
+    }
+    return pts;
+  };
+  for (let pass = 0; pass < 2; pass++) {
+    stroke(wobble(oval(body.cx + 14, body.cy + 10, body.rx * 1.06, body.ry * 1.08, body.rot, rr(0, TAU), 1.25, rr(0, 6)), 1.5, 200),
+      { tool: "pencil", col: jit(pencilCol, 8), w: 2.6, p: 0.3, a: 0.5, in: 0.3, out: 0.3, grain: 0.4, avoid: avoidCat });
+  }
+  stroke(wobble(oval(head.cx - 6, head.cy + 4, head.rx * 1.12, head.ry * 1.1, head.rot, rr(0, TAU), 1.15, rr(0, 6)), 1.5, 160),
+    { tool: "pencil", col: jit(pencilCol, 8), w: 2.4, p: 0.28, a: 0.5, in: 0.3, out: 0.3, grain: 0.4, avoid: avoidCat });
+  // a centre line and a couple of measuring ticks for the lamp and the mug
+  pieces(LAMP.x - 3, 1250, LAMP.x + 3, 1870, { a: 0.4 });
+  for (const [x, y] of [[LAMP.x - 150, 1880], [LAMP.x + 150, 1880], [600 - 120, 2010], [600 + 120, 2010]]) stroke(straight(x, y - 24, x + 1, y + 24), { tool: "pencil", col: pencilCol, w: 2.4, p: 0.3, a: 0.5, in: 0.2, out: 0.2 });
+  // erasures: a kneaded eraser dragged through the dark walls leaves pale scuffs where it lifted the pigment
+  for (const [x, y, l, a] of [[150, 380, 190, 0.1], [260, 1180, 150, -0.15], [90, 840, 120, 0.2], [3600, 620, 170, -0.1], [3700, 1380, 140, 0.15], [3520, 280, 120, 0.05], [1500, 2085, 160, 0.01]])
+    erase(wobble(straight(x, y, x + Math.cos(a) * l, y + Math.sin(a) * l), 5, 80), { r: rr(16, 26), s: 0.55 });
+  // crumbs of pastel that fell: warm orange dust below the cat, cold pale dust under the window, white flecks by the mug
+  dust(1500, 2140, 380, [236, 150, 70], 700, 0.9);
+  dust(2050, 2125, 260, [250, 200, 130], 380, 0.9);
+  dust(1000, 2140, 300, [150, 190, 220], 320, 0.8);
+  dust(560, 2060, 200, [230, 236, 244], 240, 0.9);
+  dust(3050, 2135, 260, [255, 214, 130], 300, 0.9);
+  // a thumb pressed into the dark at the lower-left, as a hand does when it steadies the sheet
+  for (let k = 0; k < 4; k++) smudge(wobble(catmull([[150 + k * 6, 2060], [190 + k * 6, 2030], [240 + k * 6, 2040]], 8), 3, 60), { r: 30, s: 0.4, pack: 0.1 });
+});
+
+// ---- 90-final.js ----
+"use strict";
+// ======================================================================
+// FINISH: the sheet photographed under a raking light, so the tooth shows
+// ======================================================================
+function boxBlurInto(src, dst, r) {   // separable running-sum blur of one channel (edges clamp)
+  const tmp = new Float32Array(N), inv = 1 / (2 * r + 1);
+  for (let y = 0; y < H; y++) {
+    const row = y * W; let acc = 0;
+    for (let x = -r; x <= r; x++) acc += src[row + Math.min(W - 1, Math.max(0, x))];
+    for (let x = 0; x < W; x++) {
+      tmp[row + x] = acc * inv;
+      acc += src[row + Math.min(W - 1, x + r + 1)] - src[row + Math.max(0, x - r)];
+    }
+  }
+  for (let x = 0; x < W; x++) {
+    let acc = 0;
+    for (let y = -r; y <= r; y++) acc += tmp[Math.min(H - 1, Math.max(0, y)) * W + x];
+    for (let y = 0; y < H; y++) {
+      dst[y * W + x] = acc * inv;
+      acc += tmp[Math.min(H - 1, y + r + 1) * W + x] - tmp[Math.max(0, y - r) * W + x];
+    }
+  }
+}
+// in the lit areas the pepper of bare paper is pressed shut a little, as the side of a thumb does
+function softenPepper() {
+  const Rb = new Float32Array(N), Gb = new Float32Array(N), Bb = new Float32Array(N);
+  boxBlurInto(R, Rb, 8); boxBlurInto(G, Gb, 8); boxBlurInto(B, Bb, 8);
+  for (let i = 0; i < N; i++) {
+    const L = 0.3 * R[i] + 0.59 * G[i] + 0.11 * B[i], Lm = 0.3 * Rb[i] + 0.59 * Gb[i] + 0.11 * Bb[i];
+    if (Lm < 80 || L >= Lm - 4) continue;
+    const w = 0.6 * smoothstep(80, 150, Lm) * clamp((Lm - L - 4) / 30, 0, 1);
+    R[i] += (Rb[i] - R[i]) * w; G[i] += (Gb[i] - G[i]) * w; B[i] += (Bb[i] - B[i]) * w;
+  }
+}
+function finalPass() {
+  softenPepper();
+  for (let y = 1; y < H - 1; y++) {
+    const row = y * W;
+    for (let x = 1; x < W - 1; x++) {
+      const i = row + x;
+      const e = T[i - W - 1] - T[i + W + 1] + 0.5 * (T[i - 1] - T[i + 1]);
+      const f = F[i], m = 1 + e * 0.2 * (1 - 0.55 * f) + (T[i] - 0.5) * 0.12 * (1 - 0.4 * f);
+      R[i] *= m; G[i] *= m; B[i] *= m;
+    }
+  }
+}
+
+// ---- 99-main.js ----
+// ======================================================================
+// MAIN: run the stages in the order a person would draw them.
+// ======================================================================
+globalThis.__runStages = function () {
+  const only = (typeof __STAGES !== "undefined") ? __STAGES : null;
+  makePaper();
+  for (const [name, fn] of STAGES) {
+    if (only && !only.includes(name)) continue;
+    const t0 = Date.now(); const s0 = strokeCount;
+    seedStage(name); fn();
+    console.log("stage", name, ((Date.now() - t0) / 1000).toFixed(1) + "s", (strokeCount - s0) + " strokes");
+  }
+  present(typeof finalPass === "function" ? finalPass : null);
+};
+__runStages();
+
+</script></body></html>

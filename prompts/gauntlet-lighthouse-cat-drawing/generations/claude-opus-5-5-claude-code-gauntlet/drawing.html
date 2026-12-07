@@ -1,0 +1,929 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Keeping Watch</title>
+<style>html,body{margin:0;background:#15171c}canvas{display:block;width:100vw;height:auto}</style>
+</head><body>
+<canvas id="art" width="3840" height="2160"></canvas>
+<script id="draw">
+(function () {
+'use strict';
+const art = document.getElementById('art');
+const W = art.width, H = art.height, N = W * H;
+const actx = art.getContext('2d');
+const mk = (w, h) => { if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(w, h); const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+
+/* ---------------- seeded randomness ---------------- */
+function mulberry(a) { return function () { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+let R = mulberry(20261118);
+const reseed = n => { R = mulberry(n); };
+const rr = (a, b) => a + (b - a) * R();
+const gs = () => { const u = R() || 1e-9; return Math.sqrt(-2 * Math.log(u)) * Math.cos(6.2831853 * R()); };
+const c01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const sst = (a, b, x) => { const t = c01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const mixc = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const hx = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+const jit = (c, k) => [c[0] * (1 + gs() * k), c[1] * (1 + gs() * k), c[2] * (1 + gs() * k)];
+const sc = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
+
+/* ---------------- noise ---------------- */
+const PM = new Uint8Array(512);
+{ const p = []; for (let i = 0; i < 256; i++) p.push(i); for (let i = 255; i > 0; i--) { const j = Math.floor(R() * (i + 1)); const t = p[i]; p[i] = p[j]; p[j] = t; } for (let i = 0; i < 512; i++) PM[i] = p[i & 255]; }
+function gr(h, x, y) { switch (h & 7) { case 0: return x + y; case 1: return -x + y; case 2: return x - y; case 3: return -x - y; case 4: return x; case 5: return -x; case 6: return y; default: return -y; } }
+function noise(x, y) {
+  let X = Math.floor(x), Y = Math.floor(y); x -= X; y -= Y; X &= 255; Y &= 255;
+  const u = x * x * x * (x * (x * 6 - 15) + 10), v = y * y * y * (y * (y * 6 - 15) + 10);
+  const a = PM[X] + Y, b = PM[X + 1] + Y;
+  const n00 = gr(PM[a], x, y), n10 = gr(PM[b], x - 1, y), n01 = gr(PM[a + 1], x, y - 1), n11 = gr(PM[b + 1], x - 1, y - 1);
+  const nx0 = n00 + u * (n10 - n00), nx1 = n01 + u * (n11 - n01);
+  return (nx0 + v * (nx1 - nx0)) * 0.7;
+}
+function fbm(x, y, o) { o = o || 4; let s = 0, a = 1, f = 1, n = 0; for (let i = 0; i < o; i++) { s += a * noise(x * f + i * 17.31, y * f - i * 9.17); n += a; a *= 0.5; f *= 2.07; } return s / n; }
+function gridNoise(scl) {
+  const gw = Math.ceil(W / scl) + 3, gh = Math.ceil(H / scl) + 3, g = new Float32Array(gw * gh);
+  for (let i = 0; i < g.length; i++) g[i] = R();
+  const out = new Float32Array(N), sx = new Int32Array(W), fx = new Float32Array(W);
+  for (let x = 0; x < W; x++) { const f = x / scl; sx[x] = f | 0; const t = f - sx[x]; fx[x] = t * t * (3 - 2 * t); }
+  for (let y = 0; y < H; y++) {
+    const f = y / scl, iy = f | 0; let ty = f - iy; ty = ty * ty * (3 - 2 * ty);
+    const r0 = iy * gw, r1 = r0 + gw, o = y * W;
+    for (let x = 0; x < W; x++) { const ix = sx[x], tx = fx[x]; const a = g[r0 + ix], b = g[r0 + ix + 1], c = g[r1 + ix], d = g[r1 + ix + 1]; const t0 = a + (b - a) * tx, t1 = c + (d - c) * tx; out[o + x] = t0 + (t1 - t0) * ty; }
+  }
+  return out;
+}
+function worley(cs) {
+  const gw = Math.ceil(W / cs) + 1, gh = Math.ceil(H / cs) + 1, px = new Float32Array(gw * gh), py = new Float32Array(gw * gh);
+  for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) { px[j * gw + i] = (i + 0.1 + 0.8 * R()) * cs; py[j * gw + i] = (j + 0.1 + 0.8 * R()) * cs; }
+  const out = new Float32Array(N);
+  for (let y = 0; y < H; y++) {
+    const cy = (y / cs) | 0;
+    for (let x = 0; x < W; x++) {
+      const cx = (x / cs) | 0; let m = 1e9;
+      for (let j = cy - 1; j <= cy + 1; j++) { if (j < 0 || j >= gh) continue; for (let i = cx - 1; i <= cx + 1; i++) { if (i < 0 || i >= gw) continue; const k = j * gw + i, dx = px[k] - x, dy = py[k] - y, d = dx * dx + dy * dy; if (d < m) m = d; } }
+      out[y * W + x] = Math.sqrt(m) / cs;
+    }
+  }
+  return out;
+}
+
+/* ---------------- the paper: dark blue-grey, strong honeycomb tooth ---------------- */
+const tooth = new Float32Array(N), fine = new Float32Array(N), fill = new Float32Array(N);
+const img = new Float32Array(N * 3), paperC = new Float32Array(N * 3);
+{
+  const wv = worley(5.4), g1 = gridNoise(2.0), g2 = gridNoise(7.5), g3 = gridNoise(30), g4 = gridNoise(110);
+  const an = (() => { const sx = 2.4, sy = 11, gw = Math.ceil(W / sx) + 3, gh = Math.ceil(H / sy) + 3, g = new Float32Array(gw * gh); for (let i = 0; i < g.length; i++) g[i] = R(); const out = new Float32Array(N); for (let y = 0; y < H; y++) { const fy = y / sy, iy = fy | 0; let ty = fy - iy; ty = ty * ty * (3 - 2 * ty); for (let x = 0; x < W; x++) { const fx = x / sx + (y % 7) * 0.13, ix = fx | 0; let tx = fx - ix; tx = tx * tx * (3 - 2 * tx); const a = g[iy * gw + ix], b = g[iy * gw + ix + 1], c = g[(iy + 1) * gw + ix], d = g[(iy + 1) * gw + ix + 1]; out[y * W + x] = (a + (b - a) * tx) * (1 - ty) + (c + (d - c) * tx) * ty; } } return out; })();
+  let mn = 1e9, mx = -1e9;
+  for (let i = 0; i < N; i++) { const v = 0.3 * (1 - Math.min(1, wv[i] * 1.1)) + 0.22 * g1[i] + 0.16 * an[i] + 0.16 * g2[i] + 0.1 * g3[i] + 0.06 * g4[i]; tooth[i] = v; if (v < mn) mn = v; if (v > mx) mx = v; }
+  const B = 4096, hist = new Float64Array(B);
+  for (let i = 0; i < N; i++) hist[Math.min(B - 1, ((tooth[i] - mn) / (mx - mn) * B) | 0)]++;
+  for (let i = 1; i < B; i++) hist[i] += hist[i - 1];
+  for (let i = 0; i < N; i++) tooth[i] = hist[Math.min(B - 1, ((tooth[i] - mn) / (mx - mn) * B) | 0)] / N;
+  const f1 = gridNoise(1.1);
+  for (let i = 0; i < N; i++) fine[i] = 0.55 * f1[i] + 0.45 * R();
+  const m1 = gridNoise(260), m2 = gridNoise(60), fibre = gridNoise(9);
+  const PB = [57, 66, 80];
+  for (let i = 0; i < N; i++) {
+    const k = 0.84 + 0.22 * tooth[i] + (m1[i] - 0.5) * 0.1 + (m2[i] - 0.5) * 0.05 + (fibre[i] - 0.5) * 0.03;
+    const j = i * 3; paperC[j] = PB[0] * k; paperC[j + 1] = PB[1] * k; paperC[j + 2] = PB[2] * k * (1 + (m1[i] - 0.5) * 0.05);
+    img[j] = paperC[j]; img[j + 1] = paperC[j + 1]; img[j + 2] = paperC[j + 2];
+  }
+}
+
+/* ---------------- stroke layer and deposit through the tooth ---------------- */
+const L = mk(W, H), Lx = L.getContext('2d');
+const T = mk(W, H), Tx = T.getContext('2d');
+let bx0 = W, by0 = H, bx1 = 0, by1 = 0;
+const grow = (x0, y0, x1, y1) => { if (x0 < bx0) bx0 = x0; if (y0 < by0) by0 = y0; if (x1 > bx1) bx1 = x1; if (y1 > by1) by1 = y1; };
+const PASTEL = 0, PENCIL = 1, CHAR = 2, SMUDGE = 3, ERASE = 4;
+function commit(mode, o) {
+  o = o || {};
+  if (bx1 <= bx0 || by1 <= by0) return;
+  const pad = Math.ceil((o.blur || 0) * 3) + 4;
+  const x0 = Math.max(0, Math.floor(bx0) - pad), y0 = Math.max(0, Math.floor(by0) - pad), x1 = Math.min(W, Math.ceil(bx1) + pad), y1 = Math.min(H, Math.ceil(by1) + pad);
+  const w = x1 - x0, h = y1 - y0;
+  if (w <= 0 || h <= 0) { Lx.clearRect(0, 0, W, H); bx0 = W; by0 = H; bx1 = 0; by1 = 0; return; }
+  let d;
+  if (o.blur) { Tx.clearRect(x0, y0, w, h); Tx.filter = 'blur(' + o.blur + 'px)'; Tx.drawImage(L, x0, y0, w, h, x0, y0, w, h); Tx.filter = 'none'; d = Tx.getImageData(x0, y0, w, h).data; Tx.clearRect(x0, y0, w, h); }
+  else d = Lx.getImageData(x0, y0, w, h).data;
+  const op = o.op !== undefined ? o.op : 0.95, soft = (o.soft !== undefined ? o.soft : 0.14) * 1.45, gain = o.gain || 1, fk = o.fk !== undefined ? o.fk : 0.3;
+  for (let yy = 0; yy < h; yy++) {
+    let k = yy * w * 4, i = (y0 + yy) * W + x0;
+    for (let xx = 0; xx < w; xx++, k += 4, i++) {
+      const a = d[k + 3]; if (a < 2) continue;
+      const p = Math.min(1, a / 255 * gain), t = tooth[i];
+      let c;
+      if (mode === PASTEL) { const te = t + fill[i] * 0.35 * (1 - t), th = 1 - p; c = sst(th - soft, th + soft, te) * op; fill[i] += c * fk; }
+      else if (mode === PENCIL) { const te = 0.55 * t + 0.45 * fine[i], th = 1 - p; c = sst(th - 0.14, th + 0.14, te) * op; fill[i] += c * 0.05; }
+      else if (mode === CHAR) { const th = 1 - p; c = sst(th - 0.12, th + 0.12, t * 0.8 + fine[i] * 0.2) * op; fill[i] += c * 0.15; }
+      else if (mode === SMUDGE) { c = p * (0.6 + 0.4 * t) * op; fill[i] += c * 0.3; }
+      else { c = p * (0.2 + 0.8 * t) * op; const j = i * 3; img[j] += (paperC[j] - img[j]) * c; img[j + 1] += (paperC[j + 1] - img[j + 1]) * c; img[j + 2] += (paperC[j + 2] - img[j + 2]) * c; fill[i] *= 1 - c; continue; }
+      const j = i * 3; img[j] += (d[k] - img[j]) * c; img[j + 1] += (d[k + 1] - img[j + 1]) * c; img[j + 2] += (d[k + 2] - img[j + 2]) * c;
+    }
+  }
+  Lx.clearRect(x0, y0, w, h);
+  bx0 = W; by0 = H; bx1 = 0; by1 = 0;
+}
+const rgba = (c, a) => 'rgba(' + Math.max(0, Math.min(255, c[0] | 0)) + ',' + Math.max(0, Math.min(255, c[1] | 0)) + ',' + Math.max(0, Math.min(255, c[2] | 0)) + ',' + (a < 0 ? 0 : a > 1 ? 1 : a).toFixed(3) + ')';
+function prof(u, ta, tr) { const a = u < ta ? Math.pow(u / ta, 0.65) : 1; const b = u > 1 - tr ? Math.pow(Math.max(0, (1 - u) / tr), 0.65) : 1; return a * b; }
+
+/* one tapered ribbon: the basic mark. width swells and tapers, pressure (alpha) rises and falls */
+function ribbon(p, w, c, a, o) {
+  o = o || {};
+  const n = p.length; if (n < 2) return;
+  const cum = new Float32Array(n);
+  for (let i = 1; i < n; i++) cum[i] = cum[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]);
+  const len = cum[n - 1]; if (len < 0.3) return;
+  const ta = o.ta !== undefined ? o.ta : rr(0.06, 0.3), tr = o.tr !== undefined ? o.tr : rr(0.12, 0.42), mw = o.mw !== undefined ? o.mw : 0.3, wn = o.wn || 0, sd = R() * 400;
+  const lx = new Float32Array(n), ly = new Float32Array(n), qx = new Float32Array(n), qy = new Float32Array(n);
+  let mnx = 1e9, mny = 1e9, mxx = -1e9, mxy = -1e9;
+  for (let i = 0; i < n; i++) {
+    const A = p[i > 0 ? i - 1 : 0], B = p[i < n - 1 ? i + 1 : n - 1];
+    const dx = B[0] - A[0], dy = B[1] - A[1], dl = Math.hypot(dx, dy) || 1, nx = -dy / dl, ny = dx / dl;
+    const u = cum[i] / len, pr = prof(u, ta, tr);
+    let hw = w * 0.5 * (mw + (1 - mw) * pr);
+    if (wn) hw *= Math.max(0.15, 1 + wn * noise(sd + cum[i] * 0.05, sd * 0.5) * 1.6);
+    if (hw < 0.4) hw = 0.4;
+    const x = p[i][0], y = p[i][1];
+    lx[i] = x + nx * hw; ly[i] = y + ny * hw; qx[i] = x - nx * hw; qy[i] = y - ny * hw;
+    if (x - hw < mnx) mnx = x - hw; if (y - hw < mny) mny = y - hw; if (x + hw > mxx) mxx = x + hw; if (y + hw > mxy) mxy = y + hw;
+  }
+  Lx.beginPath(); Lx.moveTo(lx[0], ly[0]);
+  for (let i = 1; i < n; i++) Lx.lineTo(lx[i], ly[i]);
+  for (let i = n - 1; i >= 0; i--) Lx.lineTo(qx[i], qy[i]);
+  Lx.closePath();
+  const cx = p[n - 1][0] - p[0][0], cy = p[n - 1][1] - p[0][1];
+  if (o.flat || cx * cx + cy * cy < 16) Lx.fillStyle = rgba(c, a * (o.flat ? 1 : 0.8));
+  else {
+    const g = Lx.createLinearGradient(p[0][0], p[0][1], p[n - 1][0], p[n - 1][1]);
+    const sw = o.sw !== undefined ? o.sw : 0.35;
+    const us = [0, ta * 0.5, ta, 0.5, 1 - tr, 1 - tr * 0.5, 1];
+    for (const u of us) g.addColorStop(c01(u), rgba(c, a * (0.05 + 0.95 * prof(u, ta, tr)) * (1 - sw * R())));
+    Lx.fillStyle = g;
+  }
+  Lx.fill();
+  grow(mnx, mny, mxx, mxy);
+}
+/* soft pastel with the side of the stick: a ragged ribbon with streaks and skips */
+function pstroke(p, w, c, a, o) {
+  o = o || {};
+  ribbon(p, w, c, a * 0.85, { wn: o.wn !== undefined ? o.wn : 0.22, mw: 0.55, ta: o.ta, tr: o.tr });
+  const k = o.streaks !== undefined ? o.streaks : (w > 10 ? 3 : 1);
+  for (let s = 0; s < k; s++) {
+    const off = (R() - 0.5) * w * 0.8;
+    const q = offsetPts(p, off);
+    if (R() < 0.4) { Lx.globalCompositeOperation = 'destination-out'; ribbon(q, w * rr(0.06, 0.16), [0, 0, 0], rr(0.25, 0.6), { flat: true, mw: 0.2 }); Lx.globalCompositeOperation = 'source-over'; }
+    else ribbon(q, w * rr(0.08, 0.2), c, Math.min(1, a * rr(0.9, 1.3)), { flat: true, mw: 0.2 });
+  }
+}
+function offsetPts(p, d) {
+  const n = p.length, out = [];
+  for (let i = 0; i < n; i++) { const A = p[i > 0 ? i - 1 : 0], B = p[i < n - 1 ? i + 1 : n - 1]; const dx = B[0] - A[0], dy = B[1] - A[1], dl = Math.hypot(dx, dy) || 1; out.push([p[i][0] - dy / dl * d, p[i][1] + dx / dl * d]); }
+  return out;
+}
+/* a hand line between two points: bowed, wobbling, with tremor */
+function wline(x0, y0, x1, y1, o) {
+  o = o || {};
+  const len = Math.hypot(x1 - x0, y1 - y0) || 1, n = Math.max(2, Math.ceil(len / (o.step || 7)));
+  const bend = o.bend !== undefined ? o.bend * len : Math.max(-(5 + len * 0.012), Math.min(5 + len * 0.012, gs() * 0.035 * len)), wob = o.wob !== undefined ? o.wob : Math.min(3.5, len * 0.012), tm = o.trem !== undefined ? o.trem : 0.35, s = R() * 500;
+  const nx = -(y1 - y0) / len, ny = (x1 - x0) / len, out = [];
+  for (let i = 0; i < n; i++) { const u = i / (n - 1); const off = bend * 4 * u * (1 - u) + wob * noise(s + u * len / 110, s * 0.37) + tm * (R() - 0.5); out.push([x0 + (x1 - x0) * u + nx * off, y0 + (y1 - y0) * u + ny * off]); }
+  return out;
+}
+/* follow a direction field */
+function trace(x, y, len, dirf, o) {
+  o = o || {};
+  const step = o.step || 5, n = Math.max(2, Math.round(len / step) + 1), curl = o.curl || 0, pts = [[x, y]];
+  let d = dirf(x, y); let dx = d[0], dy = d[1];
+  for (let i = 1; i < n; i++) {
+    d = dirf(x, y); dx = dx * 0.55 + d[0] * 0.45; dy = dy * 0.55 + d[1] * 0.45;
+    const a = curl * (R() - 0.5), cs = Math.cos(a), sn = Math.sin(a); const ndx = dx * cs - dy * sn, ndy = dx * sn + dy * cs;
+    const l = Math.hypot(ndx, ndy) || 1; dx = ndx / l; dy = ndy / l; x += dx * step; y += dy * step; pts.push([x, y]);
+  }
+  return pts;
+}
+function arcPts(cx, cy, rx, ry, a0, a1, n, rot, wob) {
+  const out = [], s = R() * 300, cr = Math.cos(rot || 0), sr = Math.sin(rot || 0);
+  for (let i = 0; i < n; i++) { const t = a0 + (a1 - a0) * i / (n - 1); const k = 1 + (wob || 0) * noise(s + i * 0.15, s); const ex = Math.cos(t) * rx * k, ey = Math.sin(t) * ry * k; out.push([cx + ex * cr - ey * sr, cy + ex * sr + ey * cr]); }
+  return out;
+}
+function inPoly(x, y, P) { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if (((a[1] > y) !== (b[1] > y)) && (x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0])) c = !c; } return c; }
+function polyPath(P) { Lx.beginPath(); Lx.moveTo(P[0][0], P[0][1]); for (let i = 1; i < P.length; i++) Lx.lineTo(P[i][0], P[i][1]); Lx.closePath(); }
+function clipTo(P, fn) { Lx.save(); polyPath(P); Lx.clip(); fn(); Lx.restore(); }
+/* hatching pack: near-parallel strokes over a region at one angle */
+function hatch(test, box, ang, spacing, lenR, w, colf, aR, o) {
+  o = o || {};
+  const dx = Math.cos(ang), dy = Math.sin(ang), nx = -dy, ny = dx;
+  const cx = (box[0] + box[2]) / 2, cy = (box[1] + box[3]) / 2, ext = Math.hypot(box[2] - box[0], box[3] - box[1]) / 2;
+  for (let s = -ext; s < ext; s += spacing * rr(0.6, 1.4)) {
+    let t = -ext + rr(0, lenR[1]);
+    while (t < ext) {
+      const len = rr(lenR[0], lenR[1]);
+      const x0 = cx + nx * s + dx * t + gs() * spacing * 0.3, y0 = cy + ny * s + dy * t + gs() * spacing * 0.3;
+      const mx = x0 + dx * len * 0.5, my = y0 + dy * len * 0.5;
+      if (mx > box[0] && mx < box[2] && my > box[1] && my < box[3] && test(mx, my) && R() < (o.dens || 1)) {
+        const a2 = ang + gs() * (o.angJ || 0.05);
+        const col = colf(mx, my); if (col) {
+          const pts = wline(x0, y0, x0 + Math.cos(a2) * len, y0 + Math.sin(a2) * len, { bend: gs() * 0.05, wob: o.wob !== undefined ? o.wob : 1.2 });
+          if (o.pastel) pstroke(pts, w * rr(0.7, 1.3), col, rr(aR[0], aR[1]), { streaks: o.streaks });
+          else ribbon(pts, w * rr(0.75, 1.25), col, rr(aR[0], aR[1]), { mw: 0.25, flat: o.flat });
+        }
+      }
+      t += len + rr(-0.35, 0.25) * len + spacing * rr(0, 1.5);
+    }
+  }
+}
+
+/* ---------------- scene geometry ---------------- */
+const VP = [1920, 680], S = 0.78;
+const FX1 = 300, FX2 = 3540, FYS = 180, FYP = 20, FYB = 1780;
+const IX1 = VP[0] + S * (FX1 - VP[0]), IX2 = VP[0] + S * (FX2 - VP[0]), IYS = VP[1] + S * (FYS - VP[1]), IYP = VP[1] + S * (FYP - VP[1]), IYB = VP[1] + S * (FYB - VP[1]);
+function archY(x, x1, x2, ys, yp) { const c = (x1 + x2) / 2, hw = (x2 - x1) / 2, h = ys - yp, r = (hw * hw + h * h) / (2 * h), dx = x - c; return ys - (Math.sqrt(Math.max(0, r * r - dx * dx)) - (r - h)); }
+const frontTop = x => archY(x, FX1, FX2, FYS, FYP);
+const innerTop = x => archY(x, IX1, IX2, IYS, IYP);
+const FR = 72, GX1 = IX1 + FR, GX2 = IX2 - FR, GYB = IYB - 84;
+const glassTop = x => innerTop(x) + FR;
+const MV = [GX1 + (GX2 - GX1) / 3, GX1 + 2 * (GX2 - GX1) / 3], MH = 840, MW = 44;
+const HOR = 705;
+const LAX = 2420, LP = [LAX, 1322, 230]; // the lamp flame
+const inGlass = (x, y) => x > GX1 && x < GX2 && y < GYB && y > glassTop(x);
+function archPoly(x1, x2, topf, yb, pad) { const P = [[x1 - pad, yb + pad]]; for (let x = x1 - pad; x <= x2 + pad; x += 40) P.push([x, topf(Math.max(x1, Math.min(x2, x))) - pad]); P.push([x2 + pad, topf(x2) - pad]); P.push([x2 + pad, yb + pad]); return P; }
+const glassPoly = pad => archPoly(GX1, GX2, glassTop, GYB, pad);
+const openPoly = archPoly(FX1, FX2, frontTop, FYB, 0);
+const lampL = (x, y) => { const dx = x - LP[0], dy = (y - LP[1]) * 1.15; return 1 / (1 + Math.pow(Math.sqrt(dx * dx + dy * dy) / 600, 2.1)); };
+const toFront = (x, y, s) => [VP[0] + (x - VP[0]) * s, VP[1] + (y - VP[1]) * s];
+const bbOf = P => { const b = [1e9, 1e9, -1e9, -1e9]; for (const q of P) { b[0] = Math.min(b[0], q[0]); b[1] = Math.min(b[1], q[1]); b[2] = Math.max(b[2], q[0]); b[3] = Math.max(b[3], q[1]); } return b; };
+
+reseed(1000);
+/* ================= 0. ghost construction lines ================= */
+{
+  const gc = [150, 160, 178];
+  for (const P of [[FX1, FYB], [FX2, FYB], [FX1, FYS], [FX2, FYS]]) ribbon(wline(P[0], P[1], lerp(P[0], VP[0], 0.4), lerp(P[1], VP[1], 0.4), { wob: 2 }), 2.2, gc, 0.4, { mw: 0.5 });
+  ribbon(wline(0, HOR + 6, W, HOR - 8, { wob: 3 }), 2, gc, 0.3);
+  ribbon(wline(LAX, 960, LAX + 5, 1680, { wob: 1 }), 1.8, gc, 0.35);
+  commit(PENCIL, { op: 0.55 });
+}
+
+reseed(8919);
+/* ================= 1. storm sky ================= */
+const LG = [1290, 390];
+const BOLT = [[1370, 236], [1170, 712]];
+const BF = [3035, 704], TL = [1760, 40], TR = [2840, -40];
+const beamA1 = Math.atan2(TL[1] - BF[1], TL[0] - BF[0]), beamA2 = Math.atan2(TR[1] - BF[1], TR[0] - BF[0]);
+function beamI(x, y) {
+  const a = Math.atan2(y - BF[1], x - BF[0]), d = Math.hypot(x - BF[0], y - BF[1]);
+  const lo = Math.min(beamA1, beamA2), hi = Math.max(beamA1, beamA2), mid = (lo + hi) / 2, half = (hi - lo) / 2;
+  const e = 1 - sst(half * 0.5, half * 1.1, Math.abs(a - mid));
+  return e * (0.3 + 0.7 * sst(40, 900, d)) * sst(0, 60, d);
+}
+function cloudH(x, y) { const wx = x + 280 * fbm(x / 950, y / 620, 3), wy = y + 170 * fbm(x / 820 + 5.2, y / 600 + 3.1, 3); let h = 0, a = 1, f = 1 / 560, n = 0; for (let i = 0; i < 4; i++) { h += a * (1 - Math.abs(noise(wx * f + i * 7.1, wy * f * 1.9 - i * 3.3)) * 1.7); n += a; a *= 0.5; f *= 2.1; } return h / n + (y - 460) / 1400; }
+function skyLit(x, y) { const e = 9, h = cloudH(x, y), gx = (cloudH(x + e, y) - h) / e, gy = (cloudH(x, y + e) - h) / e, k = 160; const nx = -gx * k, ny = -gy * k, nl = Math.hypot(nx, ny, 1); const lx = LG[0] - x, ly = LG[1] - y, lz = 160, ld = Math.hypot(lx, ly, lz); const dif = c01((nx * lx + ny * ly + lz) / (nl * ld)); return [h, dif * Math.exp(-ld / 620) * 1.6 + Math.exp(-ld / 260) * 0.5]; }
+function skyColor(x, y) {
+  const [h, lit] = skyLit(x, y);
+  const yy = c01((y - 180) / (HOR - 180));
+  let c = mixc(hx('#0e1328'), hx('#2b2c57'), c01(h * 1.25 - 0.25));
+  c = mixc(c, hx('#3a2a5e'), c01((h - 0.6) * 2) * 0.5);
+  c = mixc(c, hx('#56738e'), sst(0.72, 1, yy) * 0.65 * (1 - c01(h - 0.3)));
+  c = mixc(c, hx('#7a52a8'), c01(lit * 2.0));
+  c = mixc(c, hx('#c7a6e6'), c01((lit - 0.35) * 2.0));
+  c = mixc(c, hx('#dcf7fb'), c01((lit - 0.62) * 2.6));
+  c = mixc(c, hx('#f8e2a8'), c01(beamI(x, y) * (0.55 + 0.45 * h)));
+  return c;
+}
+function skyDir(x, y) { const e = 7, f0 = cloudH(x, y), fx = cloudH(x + e, y) - f0, fy = cloudH(x, y + e) - f0; let dx = -fy, dy = fx; const l = Math.hypot(dx, dy); if (l < 1e-6) return [0.97, 0.24]; dx /= l; dy /= l; if (dx < 0) { dx = -dx; dy = -dy; } const m = [dx * 0.55 + 0.97 * 0.45, dy * 0.55 + 0.2 * 0.45]; const ml = Math.hypot(m[0], m[1]); return [m[0] / ml, m[1] / ml]; }
+{
+  const GP = glassPoly(10);
+  clipTo(GP, () => { for (let i = 0; i < 900; i++) { const x = rr(GX1 - 60, GX2 + 60), y = rr(IYP - 20, HOR + 40); const d = skyDir(x, y); const len = rr(140, 420); ribbon(wline(x, y, x + d[0] * len, y + d[1] * len, { bend: gs() * 0.1, wob: 8 }), rr(50, 120), skyColor(x + d[0] * len / 2, y + d[1] * len / 2), rr(0.6, 0.9), { mw: 0.6 }); } });
+  commit(SMUDGE, { blur: 14, op: 0.95 });
+  clipTo(GP, () => { for (let i = 0; i < 6500; i++) { const x = rr(GX1 - 20, GX2 + 20), y = rr(IYP - 10, HOR + 8); const len = rr(40, 170); const pts = trace(x, y, len, skyDir, { step: 7, curl: 0.12 }); const m = pts[pts.length >> 1]; pstroke(pts, rr(8, 24), jit(skyColor(m[0], m[1]), 0.06), rr(0.55, 0.9)); } });
+  commit(PASTEL, { soft: 0.18 });
+  // cloud edges catching the strike: short strokes along the billow contours
+  clipTo(GP, () => {
+    for (let i = 0; i < 16000; i++) {
+      const x = rr(GX1, GX2), y = rr(IYP, HOR); const [h, lit] = skyLit(x, y); const b = beamI(x, y);
+      const band = Math.abs(((h * 9) % 1) - 0.5); if (band > 0.1) continue;
+      const L2 = lit + b * 0.6; if (R() > L2 * 1.6 + 0.05) continue;
+      const pts = trace(x, y, rr(20, 80), skyDir, { step: 5, curl: 0.3 });
+      const c = mixc(skyColor(x, y), L2 > 0.55 ? hx('#effbff') : (b > 0.3 ? hx('#fff0c8') : hx('#b896dc')), rr(0.35, 0.75));
+      ribbon(pts, rr(2.5, 8), c, rr(0.45, 0.9), { wn: 0.3 });
+    }
+  });
+  commit(PASTEL, { soft: 0.12 });
+  clipTo(GP, () => { for (let i = 0; i < 2600; i++) { const x = rr(GX1, GX2), y = rr(IYP, HOR - 30); const [h, lit] = skyLit(x, y); if (h < 0.5 || lit > 0.25 || beamI(x, y) > 0.2 || R() < 0.25) continue; const pts = trace(x, y, rr(40, 150), skyDir, { step: 8, curl: 0.1 }); ribbon(pts, rr(6, 22), [10, 10, 24], rr(0.35, 0.75), { wn: 0.3 }); } });
+  commit(CHAR, { op: 0.8 });
+  clipTo(GP, () => { for (let i = 0; i < 700; i++) { const x = rr(GX1 - 40, GX2 + 40), y = rr(IYP - 30, 560); const [h, lit] = skyLit(x, y); const top = sst(560, 260, y); if (lit > 0.3 || beamI(x, y) > 0.15 || R() > top * (0.4 + h)) continue; const d = skyDir(x, y); const len = rr(120, 320); ribbon(wline(x, y, x + d[0] * len, y + d[1] * len, { wob: 6 }), rr(30, 70), [14, 12, 30], rr(0.3, 0.6), { mw: 0.6 }); } });
+  commit(SMUDGE, { blur: 12, op: 0.7 });
+  // the pale strip of light low under the storm, at the horizon
+  clipTo(GP, () => { for (let i = 0; i < 260; i++) { const x = rr(GX1 - 40, GX2), y = HOR - rr(4, 46); const len = rr(80, 380); pstroke(wline(x, y, x + len, y + gs() * 2, { wob: 2 }), rr(4, 12), mixc([120, 160, 175], [190, 215, 215], R()), rr(0.3, 0.7), { streaks: 1 }); } });
+  commit(PASTEL, { soft: 0.16 });
+}
+
+reseed(16838);
+/* ================= 2. the sea ================= */
+function seaColor(x, y) {
+  const z = c01((y - HOR) / (GYB - HOR));
+  let c = mixc(hx('#456f76'), hx('#081613'), Math.pow(z, 0.33));
+  const lr = Math.exp(-Math.abs(x - BOLT[1][0]) / (50 + 300 * z)) * Math.exp(-z * 2.4); c = mixc(c, hx('#a6e0e2'), lr * 0.8);
+  const bw = Math.exp(-Math.hypot((x - BF[0]) / 2.6, (y - HOR - 25) * 1.4) / 160); c = mixc(c, hx('#e6d69c'), bw * 0.7);
+  const sw = fbm(x / (260 + 500 * z), y / (40 + 120 * z), 3); c = sc(c, 1 + sw * 0.9);
+  return c;
+}
+{
+  const GP = glassPoly(10);
+  clipTo(GP, () => { for (let i = 0; i < 600; i++) { const x = rr(GX1 - 60, GX2), y = rr(HOR, GYB + 30); const len = rr(120, 420); ribbon(wline(x, y, x + len, y + gs() * 5, { wob: 6 }), rr(30, 70), seaColor(x + len / 2, y), 0.85, { mw: 0.6 }); } });
+  commit(SMUDGE, { blur: 10, op: 0.95 });
+  clipTo(GP, () => { for (let i = 0; i < 2600; i++) { const x = rr(GX1 - 40, GX2), y = rr(HOR, GYB + 20); const len = rr(50, 240); const z = c01((y - HOR) / (GYB - HOR)); pstroke(wline(x, y, x + len, y + gs() * 3 * (1 + 4 * z), { wob: 2 + z * 6 }), rr(5, 10) + z * 22, jit(seaColor(x, y), 0.08), rr(0.5, 0.9)); } });
+  commit(PASTEL, { soft: 0.18 });
+  const rows = []; { let y = HOR + 3; while (y < GYB + 80) { const z = c01((y - HOR) / (GYB - HOR)); rows.push(y); y += 4 + 22 * z + 95 * z * z; } }
+  const troughs = [], faces = [], foams = [], drift = [];
+  for (const y0 of rows) {
+    const z = c01((y0 - HOR) / (GYB - HOR)); const A = 2.5 + 85 * Math.pow(z, 1.3), lam = 40 + 640 * z;
+    let x = GX1 - rr(0, lam);
+    while (x < GX2 + 40) {
+      const wl = lam * rr(0.6, 1.5), amp = A * rr(0.5, 1.35), crest = [], np = Math.max(5, Math.ceil(wl / 8)); const sk = rr(-0.35, 0.2);
+      for (let i = 0; i <= np; i++) { const u = i / np; const hump = Math.pow(Math.sin(Math.PI * c01(u + sk * u * (1 - u) * 2)), 1.6); crest.push([x + u * wl, y0 - amp * hump + noise(x * 0.01 + u * 3, y0 * 0.02) * amp * 0.3]); }
+      troughs.push([offsetPts(crest, -amp * 0.6), amp * 1.0 + 3, z]);
+      faces.push([offsetPts(crest, -amp * 0.2), amp * 0.55 + 2, z, x + wl / 2, y0]);
+      if (R() < 0.25 + 0.6 * z) { const i0 = Math.floor(np * rr(0.2, 0.42)), i1 = Math.floor(np * rr(0.58, 0.85)); foams.push([crest.slice(i0, i1 + 1), 1.4 + 11 * z, z]); if (R() < 0.7) drift.push([crest[(i0 + i1) >> 1], z]); }
+      x += wl * rr(0.75, 1.05);
+    }
+  }
+  clipTo(GP, () => { for (const [p, w] of troughs) ribbon(p, w, [5, 12, 11], rr(0.6, 0.95), { wn: 0.3, mw: 0.5 }); });
+  commit(CHAR, { op: 0.9 });
+  clipTo(GP, () => { for (const [p, w, z, mx, my] of faces) { const c = mixc(jit(seaColor(mx, my), 0.1), mixc(hx('#2a7464'), hx('#5fb0a4'), Math.exp(-Math.abs(mx - BOLT[1][0]) / 500)), 0.35 + 0.3 * R()); pstroke(p, w, c, rr(0.55, 0.9), { streaks: 1 }); } });
+  commit(PASTEL, { soft: 0.14 });
+  clipTo(GP, () => {
+    for (let i = 0; i < 9000; i++) {
+      const x = rr(GX1, GX2), y = rr(HOR + 100, GYB + 10); const z = c01((y - HOR) / (GYB - HOR));
+      const v = noise(x / (40 + 140 * z), y / (12 + 46 * z)); if (Math.abs(v) > 0.03 + 0.025 * z) continue;
+      const ang = 0.12 + gs() * 0.25; const len = rr(10, 60) * (0.4 + z);
+      ribbon(wline(x, y, x + Math.cos(ang) * len, y + Math.sin(ang) * len, { wob: 2 }), rr(1.2, 3.4) * (0.5 + z), mixc([205, 228, 226], [110, 150, 152], R() * 0.6), rr(0.25, 0.7), { flat: true });
+    }
+    for (const [p, w] of foams) { ribbon(p, w, mixc([238, 246, 242], [170, 210, 210], R() * 0.35), rr(0.65, 1), { wn: 0.5, mw: 0.2 }); if (R() < 0.6) ribbon(offsetPts(p, -w * 0.9), w * 0.7, [140, 185, 188], 0.55, { wn: 0.5 }); }
+    for (const [c, z] of drift) { for (let k = 0; k < 3 + z * 7; k++) { const len = rr(20, 190) * (0.3 + z); const a = -0.1 + gs() * 0.12; const x = c[0] + gs() * 10, y = c[1] + gs() * 4; ribbon(wline(x, y, x + Math.cos(a) * len, y + Math.sin(a) * len, { bend: -0.06 }), rr(1, 3.4) * (0.4 + z), [218, 234, 232], rr(0.2, 0.6), { ta: 0.05, tr: 0.7 }); } }
+    // the beam laying a pale path on the far water
+    for (let i = 0; i < 120; i++) { const y = HOR + rr(2, 70), x = BF[0] + gs() * (40 + (y - HOR) * 2.4) - 40; ribbon(wline(x, y, x + rr(20, 90), y + gs(), {}), rr(1.5, 4), [255, 240, 196], rr(0.3, 0.8), { flat: true }); }
+  });
+  commit(PASTEL, { soft: 0.1 });
+  // the horizon: a ragged line of far crests, not a ruler line
+  clipTo(GP, () => { let x = GX1 - 20; while (x < GX2 + 20) { const w = rr(18, 70), hh = rr(2, 9); ribbon([[x, HOR + 3], [x + w * 0.4, HOR + 3 - hh], [x + w, HOR + 3]], rr(3, 6), [12, 26, 28], rr(0.5, 0.85), { wn: 0.4 }); x += w * rr(0.6, 1.1); } });
+  commit(CHAR, { op: 0.7 });
+}
+
+reseed(24757);
+/* ================= 3. rocks and the waves exploding on them ================= */
+function rockPoly(x0, x1, yb, ytop) { const P = [[x0, yb + 40]]; let x = x0, y = lerp(yb, ytop, 0.3); while (x < x1) { P.push([x, y]); x += rr(16, 55); const u = (x - x0) / (x1 - x0); const target = lerp(yb, ytop, Math.pow(Math.sin(Math.PI * c01(u)), 0.7) * 0.92 + 0.08); y = lerp(y, target, 0.55) + gs() * 20; } P.push([x1, lerp(yb, ytop, 0.12)]); P.push([x1, yb + 40]); return P; }
+const ROCKS = [rockPoly(2600, 3150, GYB + 10, 1255), rockPoly(690, 1010, GYB + 10, 1300), rockPoly(2040, 2240, GYB + 10, 1340)];
+const BURSTS = [[2850, 1268, 520, 1], [860, 1312, 330, 0.7], [2140, 1345, 180, 0.4]];
+function jet(bx, by, hgt) { const a = -Math.PI / 2 + gs() * 0.32 + 0.12; const len = hgt * rr(0.35, 1.05); const pts = []; let px = bx + gs() * hgt * 0.13, py = by + rr(-8, 10), vx = Math.cos(a), vy = Math.sin(a); const n = 14; for (let s = 0; s <= n; s++) { pts.push([px, py]); px += vx * len / n; py += vy * len / n; vx += 0.05 * (s / n); vy += 0.045 * (s / n) * (s / n); } return pts; }
+{
+  const GP = glassPoly(10);
+  const jets = BURSTS.map(([bx, by, hgt, k]) => { const J = []; for (let i = 0; i < 64 * k + 8; i++) J.push(jet(bx, by, hgt)); return J; });
+  // mist body of each burst, rubbed with a finger
+  clipTo(GP, () => { BURSTS.forEach(([bx, by, hgt], bi) => { for (const p of jets[bi]) ribbon(p, hgt * rr(0.08, 0.2), [176, 204, 214], rr(0.35, 0.6), { mw: 0.5, ta: 0.15, tr: 0.5 }); for (let i = 0; i < 14; i++) { const t = jets[bi][Math.floor(R() * jets[bi].length)]; const e = t[t.length - 1]; ribbon(arcPts(e[0], e[1], hgt * 0.1, hgt * 0.08, 0, 6.3, 12, 0, 0.2), hgt * 0.12, [176, 200, 214], 0.5, { mw: 1, flat: true }); } for (let i = 0; i < 10; i++) { const x = bx + gs() * hgt * 0.2 + hgt * 0.25, y = by - hgt * rr(0.6, 1.1); ribbon(wline(x, y, x + hgt * rr(0.4, 0.9), y + hgt * rr(0.1, 0.3), { wob: 10 }), hgt * rr(0.1, 0.2), [150, 176, 196], 0.35, { mw: 0.6 }); } }); });
+  commit(SMUDGE, { blur: 18, op: 0.85 });
+  clipTo(GP, () => { for (const P of ROCKS) { const bb = bbOf(P); for (const ang of [0.9, -0.6, 0.2]) hatch((x, y) => inPoly(x, y, P), bb, ang, 5, [20, 60], 6, () => [9, 12, 15], [0.65, 0.95], { flat: true }); } });
+  commit(CHAR, { op: 0.95 });
+  clipTo(GP, () => { for (const P of ROCKS) for (let i = 1; i < P.length - 2; i++) { const a = P[i], b = P[i + 1]; if (R() < 0.2) continue; ribbon(wline(a[0], a[1] + 3, b[0], b[1] + 3, { wob: 1 }), rr(3, 8), mixc([60, 110, 125], [160, 215, 225], R() * 0.6 + 0.2), rr(0.5, 0.9), { wn: 0.4 }); if (R() < 0.45) { const fx = lerp(a[0], b[0], 0.5), fy = lerp(a[1], b[1], 0.5) + 6; ribbon(wline(fx, fy, fx + gs() * 12, fy + rr(20, 70), {}), rr(3, 7), [36, 70, 82], 0.55, {}); } } });
+  commit(PASTEL, { soft: 0.12 });
+  // the water thrown up: side-of-the-chalk strokes along each jet, shadowed on the lee side
+  clipTo(GP, () => {
+    BURSTS.forEach(([bx, by, hgt, k], bi) => {
+      for (const p of jets[bi]) { const lee = p[p.length - 1][0] > bx + hgt * 0.12; const c = lee && R() < 0.6 ? mixc([96, 124, 160], [150, 176, 200], R()) : mixc([226, 240, 244], [255, 255, 252], R()); pstroke(p, hgt * rr(0.04, 0.1), c, rr(0.55, 0.95), { streaks: 3, ta: 0.1, tr: 0.6 }); }
+      for (let i = 0; i < 46 * k + 4; i++) { const t = jets[bi][Math.floor(R() * jets[bi].length)]; const e = t[Math.floor(t.length * rr(0.7, 1)) - 1]; const r = hgt * rr(0.05, 0.12); const a0 = rr(3.0, 4.4); ribbon(arcPts(e[0], e[1] + r * 0.3, r, r * 0.8, a0, a0 + rr(1.2, 2.2), 10, 0, 0.1), r * 0.45, mixc([236, 246, 248], [255, 255, 255], R()), rr(0.6, 0.95), { wn: 0.4 }); }
+    });
+  });
+  commit(PASTEL, { soft: 0.12 });
+  clipTo(GP, () => {
+    BURSTS.forEach(([bx, by, hgt, k], bi) => {
+      for (let i = 0; i < 140 * k; i++) { const t = jets[bi][Math.floor(R() * jets[bi].length)]; const j = Math.floor(t.length * rr(0.4, 1)) - 1; const e = t[j]; const pv = t[Math.max(0, j - 2)]; const dx = e[0] - pv[0], dy = e[1] - pv[1], dl = Math.hypot(dx, dy) || 1; const len = rr(15, 70) * hgt / 450; ribbon(wline(e[0], e[1], e[0] + dx / dl * len + len * 0.3, e[1] + dy / dl * len, { bend: 0.05 }), rr(1.4, 3.2), [244, 250, 250], rr(0.5, 0.95), { ta: 0.2, tr: 0.7 }); }
+      for (let i = 0; i < 240 * k; i++) { const a = -Math.PI / 2 + gs() * 0.9 + 0.35, d = rr(0.3, 1.25) * hgt; const x = bx + Math.cos(a) * d * 0.7 + d * 0.22 + gs() * 20, y = by + Math.sin(a) * d * 0.95; const r = rr(1.5, 5); ribbon([[x, y], [x + r * 1.8, y + r * 0.6]], r, [236, 246, 246], rr(0.5, 0.95), { flat: true }); }
+      for (let i = 0; i < 40 * k; i++) { const x = bx + rr(-0.2, 0.45) * hgt, y = by - rr(0.6, 1.15) * hgt; const len = rr(60, 220) * k; ribbon(wline(x, y, x + len, y + len * 0.35, { wob: 4, bend: 0.05 }), rr(4, 12), [200, 220, 230], rr(0.15, 0.35), { wn: 0.5, ta: 0.2, tr: 0.7 }); }
+    });
+  });
+  commit(PASTEL, { soft: 0.12 });
+}
+
+reseed(32676);
+/* ================= 4. lightning ================= */
+function boltPts(x0, y0, x1, y1, rough) { let p = [[x0, y0], [x1, y1]]; for (let it = 0; it < 7; it++) { const q = [p[0]]; for (let i = 1; i < p.length; i++) { const a = p[i - 1], b = p[i], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / d, ny = (b[0] - a[0]) / d, o = gs() * d * rough; q.push([(a[0] + b[0]) / 2 + nx * o, (a[1] + b[1]) / 2 + ny * o]); q.push(b); } p = q; } return p; }
+{
+  const bolts = [];
+  const main = boltPts(BOLT[0][0], BOLT[0][1], BOLT[1][0], BOLT[1][1], 0.2); bolts.push([main, 1]);
+  const ma = Math.atan2(BOLT[1][1] - BOLT[0][1], BOLT[1][0] - BOLT[0][0]);
+  for (let b = 0; b < 7; b++) { const i = Math.floor(main.length * rr(0.1, 0.72)); const p0 = main[i]; const a = ma + (b % 2 ? -1 : 1) * rr(0.35, 0.95); const len = rr(80, 280); const br = boltPts(p0[0], p0[1], p0[0] + Math.cos(a) * len, p0[1] + Math.sin(a) * len, 0.24); bolts.push([br, 0.42]); if (R() < 0.7) { const j = Math.floor(br.length * rr(0.3, 0.7)); const q = br[j]; const a2 = a + gs() * 0.7; const l2 = len * rr(0.3, 0.6); bolts.push([boltPts(q[0], q[1], q[0] + Math.cos(a2) * l2, q[1] + Math.sin(a2) * l2, 0.25), 0.22]); } }
+  for (const dir of [-1, 1, 1]) { const p0 = [BOLT[0][0] + gs() * 20, BOLT[0][1] + rr(0, 40)]; const len = rr(280, 520); const cr = boltPts(p0[0], p0[1], p0[0] + dir * len, p0[1] + rr(-40, 60), 0.2); bolts.push([cr, 0.3]); }
+  const GP = glassPoly(10);
+  clipTo(GP, () => { ribbon(arcPts(LG[0], LG[1] - 40, 380, 170, 0, 6.3, 30, 0, 0.2), 240, [176, 160, 236], 0.5, { mw: 1 }); for (const [p, k] of bolts) ribbon(p, 110 * k + 30, [160, 150, 232], 0.5 * k + 0.2, { mw: 0.8 }); });
+  commit(SMUDGE, { blur: 42, op: 0.85 });
+  clipTo(GP, () => { for (const [p, k] of bolts) ribbon(p, 40 * k + 8, [176, 236, 248], 0.8, { mw: 0.7 }); });
+  commit(SMUDGE, { blur: 11, op: 0.85 });
+  clipTo(GP, () => { for (const [p, k] of bolts) { ribbon(p, 11 * k + 2.5, [250, 253, 255], 1, { mw: 0.35, ta: 0.04, tr: 0.55, sw: 0.1 }); if (k > 0.5) ribbon(offsetPts(p, 2), 5, [255, 255, 255], 1, { mw: 0.5, ta: 0.05, tr: 0.4, sw: 0 }); } });
+  commit(PASTEL, { soft: 0.08, op: 1 });
+  clipTo(GP, () => { for (let i = 0; i < 200; i++) { const y = rr(HOR + 5, HOR + 300), z = (y - HOR) / 300; const x = BOLT[1][0] + gs() * (12 + 70 * z); const len = rr(10, 70) * (1 - z * 0.5); ribbon(wline(x - len / 2, y, x + len / 2, y + gs() * 2, {}), rr(1.5, 4.5), [205, 244, 248], rr(0.35, 0.9) * (1 - z * 0.7), { flat: true }); } });
+  commit(PASTEL, { soft: 0.1 });
+}
+
+reseed(40595);
+/* ================= 5. the lighthouse beam ================= */
+{
+  const GP = glassPoly(10);
+  clipTo(GP, () => {
+    for (const [f, al] of [[1, 0.42], [0.62, 0.38], [0.28, 0.45]]) {
+      const ml = [(TL[0] + TR[0]) / 2, (TL[1] + TR[1]) / 2]; const A = [lerp(ml[0], TL[0], f), lerp(ml[1], TL[1], f)], B = [lerp(ml[0], TR[0], f), lerp(ml[1], TR[1], f)];
+      const g = Lx.createLinearGradient(BF[0], BF[1], ml[0], ml[1]);
+      g.addColorStop(0, 'rgba(250,232,180,0.05)'); g.addColorStop(0.3, 'rgba(252,236,190,' + (al * 0.55).toFixed(3) + ')'); g.addColorStop(1, 'rgba(255,242,206,' + al + ')');
+      Lx.fillStyle = g; Lx.beginPath(); Lx.moveTo(BF[0], BF[1]); Lx.lineTo(A[0], A[1]); Lx.lineTo(B[0], B[1]); Lx.closePath(); Lx.fill();
+    }
+    grow(1700, -80, 3100, 760);
+  });
+  commit(SMUDGE, { blur: 30, op: 0.75 });
+  clipTo(GP, () => { for (let i = 0; i < 420; i++) { const t = rr(0.06, 0.94); const tx = lerp(TL[0], TR[0], t), ty = lerp(TL[1], TR[1], t); const u0 = rr(0.0, 0.5), u1 = u0 + rr(0.15, 0.5); const p = wline(lerp(tx, BF[0], u0), lerp(ty, BF[1], u0), lerp(tx, BF[0], u1), lerp(ty, BF[1], u1), { wob: 3 }); const k = beamI(p[0][0], p[0][1]); if (k < 0.1) continue; pstroke(p, rr(4, 16), mixc([255, 236, 186], [255, 250, 232], R()), rr(0.25, 0.6) * k, { streaks: 1 }); } });
+  commit(PASTEL, { soft: 0.2 });
+  // the two crisp edges of the beam, drawn with the chalk on its side
+  clipTo(GP, () => { for (const tip of [TL, TR]) for (let k = 0; k < 3; k++) { const u0 = rr(0.02, 0.2), u1 = rr(0.55, 0.85); ribbon(wline(lerp(tip[0], BF[0], u0) + gs() * 5, lerp(tip[1], BF[1], u0), lerp(tip[0], BF[0], u1), lerp(tip[1], BF[1], u1), { wob: 3 }), rr(3, 7), [255, 246, 214], rr(0.25, 0.5), { wn: 0.5 }); } });
+  commit(PASTEL, { soft: 0.14 });
+}
+
+reseed(48514);
+/* ================= 6. rain on the glass ================= */
+const RA = 0.43;
+{
+  const GP = glassPoly(4);
+  clipTo(GP, () => {
+    for (let i = 0; i < 4200; i++) {
+      const x = rr(GX1 - 160, GX2), y = rr(IYP - 40, GYB); const len = rr(25, 180); const b = beamI(x, y), lg = Math.exp(-Math.hypot((x - LG[0]) / 1.3, y - LG[1]) / 400);
+      let c = mixc([112, 132, 160], [175, 196, 216], R()); c = mixc(c, [255, 242, 205], c01(b * 1.4)); c = mixc(c, [215, 245, 255], c01(lg * 1.3));
+      const a = rr(0.15, 0.45) + b * 0.45 + lg * 0.3; const ang = RA + gs() * 0.04;
+      ribbon(wline(x, y, x + Math.cos(ang) * len, y + Math.sin(ang) * len, { wob: 0.7, bend: gs() * 0.02 }), rr(1.1, 2.8), c, a, { ta: 0.2, tr: 0.5 });
+    }
+  });
+  commit(PASTEL, { soft: 0.1 });
+  clipTo(GP, () => {
+    for (let i = 0; i < 240; i++) {
+      const x = rr(GX1, GX2), y = rr(glassTop(x) + 10, GYB - 4); const r = rr(2.5, 7) * (R() < 0.12 ? 1.8 : 1); const warm = c01(lampL(x, y) * 1.6);
+      if (R() < 0.45) { const pts = [[x, y]]; let px = x, py = y; const n = Math.floor(rr(5, 22)); for (let k = 0; k < n; k++) { px += rr(4, 10); py += rr(3, 10); px += gs() * 2; pts.push([px, py]); } ribbon(pts, r * 0.45, mixc([150, 175, 190], [255, 205, 140], warm), rr(0.25, 0.5), { ta: 0.05, tr: 0.6 }); }
+      const ia = (Math.round(Math.min(H - 1, Math.max(0, y - 30 - r * 3))) * W + Math.round(x)) * 3, ib = (Math.round(y) * W + Math.round(x)) * 3; const bgA = [img[ia], img[ia + 1], img[ia + 2]], bgB = [img[ib], img[ib + 1], img[ib + 2]]; const lum = (bgB[0] + bgB[1] + bgB[2]) / 3;
+      polyPath(arcPts(x, y, r, r * 1.15, 0, 6.28, 10, 0, 0.12)); Lx.fillStyle = rgba(mixc(sc(mixc(bgA, bgB, 0.4), lum > 150 ? 0.85 : 1.2), [255, 200, 130], warm * 0.4), 0.5); Lx.fill(); grow(x - r - 2, y - r * 1.3, x + r + 2, y + r * 1.3);
+      ribbon(arcPts(x, y, r, r * 1.1, 0.3, 2.5, 6, 0, 0.1), Math.max(1.2, r * 0.3), sc(bgB, 0.35), 0.6, { mw: 0.3 });
+      ribbon([[x - r * 0.35, y - r * 0.4], [x - r * 0.05, y - r * 0.5]], Math.max(1.5, r * 0.45), mixc([240, 250, 255], [255, 235, 190], warm), 0.95, { flat: true });
+    }
+  });
+  commit(PENCIL, { op: 0.85 });
+}
+
+reseed(56433);
+/* ================= 7. walls: front face, splayed jambs, soffit ================= */
+const wallFace = (x, y) => !inPoly(x, y, openPoly) && y < FYB + 2;
+const leftJamb = [[FX1, FYB], [FX1, FYS], [IX1, IYS], [IX1, IYB]];
+const rightJamb = [[FX2, FYB], [FX2, FYS], [IX2, IYS], [IX2, IYB]];
+const soffit = (() => { const P = []; for (let x = FX1; x <= FX2; x += 40) P.push([x, frontTop(x)]); P.push([FX2, frontTop(FX2)]); for (let x = IX2; x >= IX1; x -= 30) P.push([x, innerTop(x)]); P.push([IX1, innerTop(IX1)]); return P; })();
+const sillTop = [[IX1, IYB], [IX2, IYB], [FX2, FYB], [FX1, FYB]];
+const plasterRamp = (v) => { const st = [hx('#1e1830'), hx('#44304a'), hx('#83544c'), hx('#c4855a'), hx('#ebbb80'), hx('#fde3b2')]; v = c01(v) * 5; const i = Math.min(4, Math.floor(v)); return mixc(st[i], st[i + 1], sst(0.15, 0.85, v - i)); };
+const depthOf = (x, y, P) => { const s = Math.abs(x - VP[0]) / Math.abs(P[0][0] - VP[0]); return c01((s - S) / (1 - S)); };
+function jambCol(x, y, side, P) { const d = depthOf(x, y, P); const l = lampL(x, y) * (side < 0 ? 0.8 : 1.25); const cool = (1 - d) * 0.35 * (1 - c01(l * 1.5)); let v = 0.2 + l * 1.2 + (side < 0 ? 0.05 : 0) - (1 - d) * 0.05; if (side < 0) v -= 0.25 * sst(1300, 1700, y) * sst(0.2, 0.9, d); return mixc(plasterRamp(v), [92, 120, 176], cool); }
+{
+  // dark front face: rubbed in, then stroked
+  const faceBox = [0, 0, W, FYB + 4];
+  hatch(wallFace, faceBox, 0.3, 40, [200, 420], 90, (x, y) => { const bounce = Math.exp(-Math.max(0, (x < FX1 ? FX1 - x : x > FX2 ? x - FX2 : frontTop(x) - y)) / 170); return mixc([28, 28, 46], [92, 62, 58], bounce * 0.55); }, [0.6, 0.9], { flat: true });
+  commit(SMUDGE, { blur: 22, op: 0.85 });
+  for (const [ang, a] of [[0.35, [0.45, 0.8]], [-0.5, [0.35, 0.7]], [1.2, [0.25, 0.55]]]) hatch(wallFace, faceBox, ang, 14, [60, 200], 15, (x, y) => { const bounce = Math.exp(-Math.max(0, (x < FX1 ? FX1 - x : x > FX2 ? x - FX2 : frontTop(x) - y)) / 150); return mixc(jit([40, 38, 60], 0.1), [124, 84, 66], bounce * 0.6); }, a, { pastel: true, streaks: 1, dens: 0.85 });
+  commit(PASTEL, { soft: 0.18 });
+  let yy = -40; const courses = []; while (yy < FYB + 60) { courses.push(yy); yy += rr(150, 200); }
+  for (let ci = 0; ci < courses.length - 1; ci++) {
+    const y0 = courses[ci], y1 = courses[ci + 1];
+    const seg = [[-20, FX1], [FX2, W + 20]]; if (y1 < FYP + 10) seg.push([FX1, FX2]);
+    for (const [xa, xb] of seg) { let x = xa - rr(0, 300); while (x < xb) { const wdt = rr(240, 460); const xe = Math.min(xb, x + wdt); if (x > xa + 20) { const jx = x + gs() * 5; ribbon(wline(jx, y0 + 6, jx + gs() * 6, y1 - 4, { wob: 2 }), rr(4, 8), [12, 10, 18], rr(0.5, 0.85), { wn: 0.3 }); }
+      if (y1 < FYB - 10) ribbon(wline(Math.max(xa, x), y1 + gs() * 3, xe, y1 + gs() * 3, { wob: 2.5 }), rr(4, 9), [12, 10, 18], rr(0.5, 0.85), { wn: 0.3 });
+      x = xe; } }
+  }
+  for (let t = 0.035; t < 0.98; t += rr(0.05, 0.065)) { const x = lerp(FX1, FX2, t); const y = frontTop(x); const dx = archY(x + 5, FX1, FX2, FYS, FYP) - archY(x - 5, FX1, FX2, FYS, FYP); const nx = dx / 10, l = Math.hypot(nx, 1); ribbon(wline(x, y - 4, x + nx / l * 175, y - 175 / l, { wob: 1.5 }), rr(4, 8), [12, 10, 18], 0.75, { wn: 0.3 }); }
+  commit(CHAR, { op: 0.75 });
+  // light catching the top edges of the stones near the opening
+  for (let ci = 0; ci < courses.length; ci++) { const y = courses[ci] + 8; for (const [xa, xb] of [[FX1 - 260, FX1 - 10], [FX2 + 10, FX2 + 260]]) { if (y > FYB || y < FYS) continue; const p = wline(xa, y, xb, y + gs() * 3, { wob: 2 }); ribbon(p, 4, [150, 104, 84], 0.45, { wn: 0.5, ta: xa < FX1 ? 0.7 : 0.05, tr: xa < FX1 ? 0.05 : 0.7 }); } }
+  commit(PASTEL, { soft: 0.18 });
+  // jambs and soffit: whitewash rubbed in, then hatched along the perspective
+  for (const [P, side] of [[leftJamb, -1], [rightJamb, 1]]) { const bb = bbOf(P); hatch((x, y) => inPoly(x, y, P), bb, 1.2, 40, [120, 300], 80, (x, y) => jambCol(x, y, side, P), [0.7, 0.95], { flat: true }); }
+  { const bb = bbOf(soffit); hatch((x, y) => inPoly(x, y, soffit), bb, 0.1, 30, [150, 300], 60, (x, y) => { const d = c01((y - frontTop(x)) / (innerTop(x) - frontTop(x))); return plasterRamp(0.04 + lampL(x, y + 500) * 0.8 + d * 0.28); }, [0.7, 0.95], { flat: true }); }
+  commit(SMUDGE, { blur: 20, op: 0.9 });
+  // stones of the splayed jambs, each its own block in perspective
+  const jBlocks = [];
+  for (const [P, side] of [[leftJamb, -1], [rightJamb, 1]]) { const fx = P[0][0]; let y = FYS - rr(0, 60); while (y < FYB) { const h = rr(130, 185); const y2 = Math.min(FYB, y + h); let s1 = 1; while (s1 > S + 0.005) { let s2 = s1 - rr(0.07, 0.13); if (s2 < S + 0.03) s2 = S; const q = [toFront(fx, Math.max(y, FYS), s1), toFront(fx, y2, s1), toFront(fx, y2, s2), toFront(fx, Math.max(y, FYS), s2)]; jBlocks.push([q, side, P, rr(0.82, 1.12), rr(-1, 1)]); s1 = s2; } y = y2; } }
+  for (const [q, side, P, k, hue] of jBlocks) { const bb = bbOf(q); const ang = Math.atan2(q[3][1] - q[0][1], q[3][0] - q[0][0]); const tint = (x, y) => { const c = sc(jambCol(x, y, side, P), k); return [c[0] * (1 + hue * 0.05), c[1], c[2] * (1 - hue * 0.06)]; }; hatch((x, y) => inPoly(x, y, q), bb, ang, 9, [30, 120], 11, (x, y) => jit(tint(x, y), 0.05), [0.5, 0.85], { pastel: true, streaks: 1 }); hatch((x, y) => inPoly(x, y, q), bb, 1.45 + gs() * 0.1, 12, [20, 70], 10, (x, y) => jit(tint(x, y), 0.06), [0.3, 0.6], { pastel: true, streaks: 1, dens: 0.6 }); }
+  { const bb = bbOf(soffit); const test = (x, y) => inPoly(x, y, soffit); for (const ang of [0.05, 1.3, -1.1]) hatch(test, bb, ang, 12, [50, 160], 13, (x, y) => { const d = c01((y - frontTop(x)) / (innerTop(x) - frontTop(x))); return jit(plasterRamp(0.04 + lampL(x, y + 500) * 0.8 + d * 0.28), 0.06); }, [0.35, 0.75], { pastel: true, streaks: 1, dens: 0.9 }); }
+  commit(PASTEL, { soft: 0.18 });
+  for (const [q, side, P] of jBlocks) { const l = lampL((q[0][0] + q[2][0]) / 2, (q[0][1] + q[2][1]) / 2);
+    const dk = mixc([26, 16, 30], [92, 52, 40], c01(l * 1.3));
+    if (R() < 0.9) ribbon(wline(q[1][0], q[1][1], q[2][0], q[2][1], { wob: 1.5 }), rr(4, 7), dk, rr(0.55, 0.85), { wn: 0.4 });
+    if (R() < 0.85) ribbon(wline(q[2][0], q[2][1], q[3][0], q[3][1], { wob: 1.5 }), rr(3, 6), dk, rr(0.45, 0.8), { wn: 0.4 });
+    if (R() < 0.6) ribbon(wline(q[0][0], q[0][1] + 5, q[3][0], q[3][1] + 4, { wob: 1.5 }), rr(2, 4), mixc([150, 130, 150], [255, 226, 176], c01(l * 1.6)), rr(0.3, 0.6), { wn: 0.5 }); }
+  for (let x = FX1 + rr(100, 300); x < FX2; x += rr(220, 380)) { const y = frontTop(x); const q = toFront(x, y, S); ribbon(wline(x, y, q[0], q[1], { wob: 2 }), 3.5, [62, 42, 54], 0.4, { wn: 0.4 }); }
+  for (let i = 0; i < 60; i++) { const P = R() < 0.5 ? leftJamb : rightJamb; const bb = bbOf(P); const x = rr(bb[0], bb[2]), y = rr(bb[1], bb[3]); if (!inPoly(x, y, P)) continue; const p = [[x, y]]; let px = x, py = y; for (let k = 0; k < 7; k++) { px += gs() * 9; py += rr(4, 16); p.push([px, py]); } ribbon(p, rr(1.2, 2.2), [50, 32, 40], rr(0.3, 0.6), {}); }
+  commit(PENCIL, { op: 0.8 });
+  { const p = []; for (let y = FYB; y > FYS; y -= 20) p.push([FX1 + gs() * 1.5, y]); for (let x = FX1; x <= FX2; x += 20) p.push([x, frontTop(x) + gs() * 1.5]); for (let y = FYS; y < FYB; y += 20) p.push([FX2 + gs() * 1.5, y]);
+    for (let i = 0; i < p.length - 6; i += Math.floor(rr(4, 12))) { const seg = p.slice(i, i + Math.floor(rr(5, 16))); const m = seg[seg.length >> 1]; ribbon(seg, rr(3, 6), mixc([110, 92, 110], [255, 214, 156], c01(lampL(m[0], m[1]) * 2.4)), rr(0.5, 0.9), { wn: 0.3 }); } }
+  commit(PASTEL, { soft: 0.12 });
+}
+
+reseed(64352);
+/* ================= 8. the window frame: old wood, peeling paint ================= */
+const members = [];
+members.push({ x0: IX1, x1: GX1, top: x => innerTop(x), y1: IYB, v: true });
+members.push({ x0: GX2, x1: IX2, top: x => innerTop(x), y1: IYB, v: true });
+members.push({ x0: GX1, x1: GX2, top: x => innerTop(x), bot: x => glassTop(x), v: false });
+members.push({ x0: GX1, x1: GX2, top: () => GYB, y1: IYB, v: false });
+for (const mx of MV) members.push({ x0: mx - MW / 2, x1: mx + MW / 2, top: x => glassTop(x), y1: GYB, v: true });
+members.push({ x0: GX1, x1: GX2, top: () => MH - MW / 2, y1: MH + MW / 2, v: false });
+const memPoly = m => { const P = []; const st = Math.max(4, (m.x1 - m.x0) / 40); for (let x = m.x0; x <= m.x1; x += st) P.push([x, m.top(x)]); P.push([m.x1, m.top(m.x1)]); if (m.bot) { for (let x = m.x1; x >= m.x0; x -= st) P.push([x, m.bot(x)]); P.push([m.x0, m.bot(m.x0)]); } else { P.push([m.x1, m.y1]); P.push([m.x0, m.y1]); } return P; };
+const paintCol = (x, y) => { const l = lampL(x, y); const c = mixc([28, 60, 66], [74, 150, 140], c01(0.25 + l * 1.15)); return mixc(c, [218, 196, 128], c01((l - 0.45) * 1.4)); };
+const peel = (x, y) => fbm(x / 70, y / 38, 4) + 0.18 * noise(x / 15, y / 9);
+{
+  for (const m of members) { const P = memPoly(m); const bb = bbOf(P); clipTo(P, () => { hatch(() => true, [bb[0] - 4, bb[1] - 4, bb[2] + 4, bb[3] + 4], m.v ? Math.PI / 2 : 0.02, 6, [40, 160], 9, (x, y) => jit(paintCol(x, y), 0.07), [0.65, 0.95], { pastel: true, streaks: 2, angJ: 0.02 }); }); }
+  commit(PASTEL, { soft: 0.14 });
+  for (const m of members) { const P = memPoly(m); const bb = bbOf(P); clipTo(P, () => { const area = (bb[2] - bb[0]) * (bb[3] - bb[1]); for (let i = 0; i < area / 2200; i++) { const x = rr(bb[0], bb[2]), y = rr(bb[1], bb[3]); if (peel(x, y) < 0.12) continue; const l = lampL(x, y); const wood = mixc([66, 58, 56], [184, 146, 104], c01(l * 1.3)); const len = rr(8, 40), ang = (m.v ? Math.PI / 2 : 0) + gs() * 0.05; ribbon(wline(x, y, x + Math.cos(ang) * len, y + Math.sin(ang) * len, { wob: 0.6 }), rr(3, 8), jit(wood, 0.08), rr(0.65, 0.95), { wn: 0.4 }); } }); }
+  commit(PASTEL, { soft: 0.12 });
+  for (const m of members) { const P = memPoly(m); const bb = bbOf(P); clipTo(P, () => { const area = (bb[2] - bb[0]) * (bb[3] - bb[1]); for (let i = 0; i < area / 800; i++) { const x = rr(bb[0], bb[2]), y = rr(bb[1], bb[3]); const pv = peel(x, y); const l = lampL(x, y);
+    if (pv > 0.12 && pv < 0.16) { const e = 4, gx = peel(x + e, y) - pv, gy = peel(x, y + e) - pv, gl = Math.hypot(gx, gy) || 1; const tx = -gy / gl, ty = gx / gl, len = rr(6, 22); ribbon(wline(x, y, x + tx * len, y + ty * len, { wob: 0.5 }), rr(1.5, 2.8), R() < 0.5 ? [18, 24, 26] : mixc([170, 214, 200], [255, 232, 172], l), rr(0.6, 0.95), {}); }
+    else if (pv > 0.2 && R() < 0.5) { const len = rr(10, 40), ang = (m.v ? Math.PI / 2 : 0) + gs() * 0.04; ribbon(wline(x, y, x + Math.cos(ang) * len, y + Math.sin(ang) * len, { wob: 0.8 }), rr(1, 1.8), [40, 32, 30], rr(0.4, 0.8), {}); }
+    else if (pv < -0.15 && R() < 0.3) { const len = rr(5, 14), ang = R() * 6.28; ribbon(wline(x, y, x + Math.cos(ang) * len, y + Math.sin(ang) * len, { wob: 0.5 }), 1.1, [22, 38, 42], rr(0.3, 0.6), {}); } } }); }
+  commit(PENCIL, { op: 0.85 });
+  for (const m of members) { const P = memPoly(m); for (let i = 0; i < P.length - 1; i++) { const a = P[i], b = P[i + 1]; const len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len < 6) continue; const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2; const l = lampL(mx, my); const nxp = -(b[1] - a[1]) / len, nyp = (b[0] - a[0]) / len; const facing = (LP[0] - mx) * nxp + (LP[1] - my) * nyp > 0; if (R() < 0.15) continue;
+    if (facing && l > 0.15) ribbon(wline(a[0], a[1], b[0], b[1], { wob: 0.8, bend: gs() * 0.002 }), rr(2, 4.5), mixc([150, 200, 190], [255, 224, 156], l), Math.min(1, rr(0.6, 0.95) * l * 1.6), { wn: 0.3 });
+    else ribbon(wline(a[0], a[1], b[0], b[1], { wob: 0.8, bend: gs() * 0.002 }), rr(3, 7), [10, 14, 18], rr(0.55, 0.9), { wn: 0.3 }); } }
+  commit(PENCIL, { op: 0.85 });
+}
+
+reseed(72271);
+/* ================= 9. the stone sill and the wall below ================= */
+const sillCol = (x, y) => { const l = lampL(x, y); const back = c01((FYB - y) / (FYB - IYB)); return mixc(plasterRamp(0.16 + l * 1.2), [80, 112, 156], back * 0.3 * (1 - c01(l * 1.4))); };
+{
+  const bb = bbOf(sillTop); const test = (x, y) => inPoly(x, y, sillTop);
+  hatch(test, bb, 0.0, 30, [150, 300], 60, sillCol, [0.7, 0.95], { flat: true });
+  commit(SMUDGE, { blur: 16, op: 0.9 });
+  for (const ang of [0.0, Math.atan2(VP[1] - FYB, VP[0] - 900), Math.atan2(VP[1] - FYB, VP[0] - 3000), 0.3]) hatch(test, bb, ang, 10, [40, 180], 12, (x, y) => jit(sillCol(x, y), 0.07), [0.4, 0.8], { pastel: true, streaks: 2, dens: 0.85 });
+  commit(PASTEL, { soft: 0.18 });
+  for (const fx of [820, 2060, 3180]) { const q = toFront(fx, FYB, S); ribbon(wline(fx, FYB, q[0], q[1], { wob: 2 }), rr(3, 5), [40, 26, 30], 0.6, { wn: 0.4 }); }
+  for (let i = 0; i < 22; i++) { const x = rr(FX1 + 100, FX2 - 100), y = rr(IYB + 30, FYB - 20); if (!test(x, y)) continue; const p = [[x, y]]; let px = x, py = y; for (let k = 0; k < 6; k++) { px += rr(-14, 18); py += rr(-5, 7); p.push([px, py]); } ribbon(p, rr(1.2, 2.4), [50, 30, 30], rr(0.3, 0.6), {}); }
+  // cool storm light on the back edge of the sill, by the glass
+  for (let x = IX1 + 20; x < IX2 - 20; x += rr(30, 90)) { const len = rr(40, 160); ribbon(wline(x, IYB + rr(4, 14), x + len, IYB + rr(4, 14), { wob: 1 }), rr(2, 5), mixc([120, 170, 200], [190, 225, 240], R()), rr(0.25, 0.55) * (1 - lampL(x, IYB)), { wn: 0.4 }); }
+  commit(PENCIL, { op: 0.8 });
+  const nose = [[FX1 - 40, FYB], [FX2 + 40, FYB], [FX2 + 46, FYB + 78], [FX1 - 46, FYB + 78]];
+  hatch((x, y) => inPoly(x, y, nose), [FX1 - 50, FYB - 2, FX2 + 50, FYB + 82], 0.03, 8, [60, 200], 12, (x, y) => jit(plasterRamp(0.08 + lampL(x, y - 120) * 0.6), 0.06), [0.5, 0.85], { pastel: true, streaks: 2 });
+  commit(PASTEL, { soft: 0.16 });
+  { const p = []; for (let x = FX1 - 40; x < FX2 + 40; x += 18) p.push([x, FYB + gs() * 1.2]); for (let i = 0; i < p.length - 4; i += Math.floor(rr(3, 10))) { const seg = p.slice(i, i + Math.floor(rr(4, 14))); const m = seg[seg.length >> 1]; ribbon(seg, rr(4, 8), mixc([150, 110, 100], [255, 230, 168], c01(lampL(m[0], m[1] - 60) * 3.4)), rr(0.6, 0.95), { wn: 0.3 }); } }
+  commit(PASTEL, { soft: 0.1 });
+  const under = (x, y) => y > FYB + 78;
+  hatch(under, [0, FYB + 70, W, H], 0.1, 40, [200, 420], 80, (x, y) => mixc([24, 22, 38], [60, 44, 52], Math.exp(-(y - FYB - 80) / 140) * 0.5), [0.6, 0.9], { flat: true });
+  commit(SMUDGE, { blur: 20, op: 0.85 });
+  for (const [ang, a] of [[0.25, [0.45, 0.85]], [-0.6, [0.35, 0.7]], [1.0, [0.25, 0.55]]]) hatch(under, [0, FYB + 70, W, H], ang, 13, [60, 220], 15, (x, y) => mixc(jit([34, 32, 50], 0.1), [80, 56, 56], Math.exp(-(y - FYB - 80) / 120) * 0.4), a, { pastel: true, streaks: 1, dens: 0.8 });
+  commit(PASTEL, { soft: 0.18 });
+  hatch(under, [0, FYB + 70, W, H], 0.15, 13, [80, 300], 10, () => [12, 11, 20], [0.2, 0.5], { flat: true, dens: 0.45, angJ: 0.1 });
+    commit(CHAR, { op: 0.7 });
+  hatch((x, y) => y > FYB + 78 && y < FYB + 140, [0, FYB + 70, W, FYB + 160], -0.03, 10, [120, 400], 22, () => [8, 8, 14], [0.5, 0.85], { flat: true });
+  commit(SMUDGE, { blur: 9, op: 0.8 });
+  hatch((x, y) => y > FYB + 80 && y < FYB + 105, [0, FYB + 70, W, FYB + 120], -0.02, 7, [60, 260], 6, () => [6, 6, 10], [0.4, 0.8], { flat: true, dens: 0.6 });
+  commit(CHAR, { op: 0.75 });
+}
+
+reseed(80190);
+/* ================= 10. the folded wool blanket ================= */
+const BLtop = [[880, 1548], [2230, 1536], [2252, 1706], [858, 1716]];
+const roll1 = [[858, 1714], [2252, 1704], [2262, 1740], [850, 1748]];
+const roll2 = [[848, 1746], [2264, 1738], [2272, 1774], [842, 1780]];
+const woolC = (x, y, base, v) => { const l = c01(lampL(x, y) * 1.3 + 0.15); const sh = mixc(sc(base, 0.45 * v), [70, 58, 104], 0.35); return mixc(sh, mixc(sc(base, Math.min(1.08, 0.78 + 0.3 * v)), [255, 208, 144], 0.3), c01(l * 1.5 * v)); };
+const BLC = [hx('#e2d2ae'), hx('#34477e'), hx('#b33d36')];
+const blStripe = (x, y) => { const u = x - 858; if ((u > 40 && u < 62) || (u > 96 && u < 104)) return 1; if (u > 70 && u < 86) return 2; const yy = y - (1746 - (x - 848) * 0.0058); if (yy > 9 && yy < 17) return 1; if (yy > 21 && yy < 25) return 2; return 0; };
+{
+  const rollV = (y, y0, y1) => { const u = (y - y0) / (y1 - y0); return 0.5 + 0.75 * Math.sin(Math.PI * Math.min(1, u * 1.1)) * (1 - u * 0.45); };
+  const rv = (x, y) => y < 1712 ? 1 : (y < 1745 ? rollV(y, 1708, 1746) : rollV(y, 1740, 1778));
+  const inBl = (x, y) => inPoly(x, y, BLtop) || inPoly(x, y, roll1) || inPoly(x, y, roll2);
+  hatch(inBl, [830, 1520, 2290, 1790], 0.02, 14, [150, 300], 26, (x, y) => woolC(x, y, BLC[blStripe(x, y)], rv(x, y)), [0.85, 0.98], { flat: true });
+  commit(SMUDGE, { blur: 6, op: 0.92 });
+  hatch(inBl, [830, 1520, 2290, 1790], 0.02, 5, [30, 110], 9, (x, y) => jit(woolC(x, y, BLC[blStripe(x, y)], rv(x, y)), 0.07), [0.55, 0.9], { pastel: true, streaks: 1 });
+  commit(PASTEL, { soft: 0.16 });
+  for (const ang of [0.78, -0.78]) hatch(inBl, [830, 1520, 2290, 1790], ang, 6, [5, 11], 1.6, (x, y) => R() < 0.5 ? [60, 52, 90] : mixc([200, 196, 210], [255, 228, 180], lampL(x, y)), [0.18, 0.45], { wob: 0.3, dens: 0.7 });
+  ribbon(wline(852, 1714, 2254, 1704, { wob: 3 }), 3.5, [40, 34, 60], 0.7, { wn: 0.4 });
+  ribbon(wline(846, 1746, 2264, 1738, { wob: 3 }), 4.5, [40, 34, 60], 0.75, { wn: 0.4 });
+  ribbon(wline(840, 1781, 2274, 1775, { wob: 3 }), 7, [14, 12, 24], 0.85, { wn: 0.4 });
+  for (const yb of [1716, 1749]) for (let x = 870; x < 2250; x += rr(30, 120)) { const len = rr(40, 160); ribbon(wline(x, yb + 4, x + len, yb + 3, { wob: 1 }), rr(2, 4), mixc([220, 210, 220], [255, 238, 196], lampL(x, yb)), rr(0.4, 0.8), { wn: 0.4 }); }
+  // fringe at the blanket's end, pointing left off the stack
+  for (let y = 1552; y < 1778; y += rr(4, 8)) { const x = lerp(880, 842, (y - 1548) / 232) + gs() * 2; ribbon(wline(x + 4, y, x - rr(22, 48), y + gs() * 8 + 6, { wob: 2.5 }), rr(2, 3.6), mixc([214, 200, 170], [120, 108, 120], R() * 0.6), rr(0.6, 0.95), { ta: 0.05, tr: 0.5 }); }
+  for (let x = 880; x < 2230; x += rr(8, 22)) { const y = lerp(1548, 1536, (x - 880) / 1350) + gs() * 2; ribbon(wline(x, y + 2, x + gs() * 6, y - rr(4, 12), {}), 1.6, mixc([200, 200, 214], [255, 226, 176], lampL(x, y)), rr(0.4, 0.8), { tr: 0.7 }); }
+  commit(PENCIL, { op: 0.85 });
+}
+
+reseed(88109);
+/* ================= 11. cast shadows ================= */
+{
+  polyPath([[900, 1600], [760, 1560], [560, 1590], [440, 1700], [520, 1776], [840, 1776], [880, 1740]]); Lx.fillStyle = 'rgba(30,18,44,0.4)'; Lx.fill(); grow(400, 1520, 1050, 1800);
+  ribbon([[2460, 1660], [2560, 1680], [2700, 1700]], 50, [40, 22, 30], 0.45, { mw: 0.6 });
+  ribbon([[3050, 1742], [3200, 1762], [3380, 1776]], 60, [36, 20, 30], 0.7, { mw: 0.5 });
+  ribbon([[960, 1676], [1150, 1700], [1450, 1708], [1720, 1694]], 30, [46, 34, 72], 0.6, { mw: 0.6 });
+  commit(SMUDGE, { blur: 24, op: 0.8 });
+}
+
+reseed(96028);
+/* ================= 12. ghost lines under the cat, lamp and mug ================= */
+{
+  const gc = [210, 172, 140];
+  ribbon(arcPts(1440, 1465, 478, 258, 3.3, 6.0, 40, -0.05, 0.03), 2.4, gc, 0.5, {});
+  ribbon(arcPts(1792, 1405, 188, 162, 3.5, 5.9, 25, 0.2, 0.04), 2, gc, 0.5, {});
+  ribbon(arcPts(LAX + 4, 1612, 150, 30, 0, 6.2, 30, 0, 0.05), 2, gc, 0.45, {});
+  ribbon(arcPts(2968, 1547, 102, 24, 0, 6.2, 24, 0, 0.05), 2, gc, 0.4, {});
+  ribbon(wline(1600, 1260, 1990, 1560, { wob: 2 }), 1.8, gc, 0.35, {});
+  commit(PENCIL, { op: 0.6 });
+}
+
+reseed(103947);
+/* ================= 13. THE CAT ================= */
+const DY = -12;
+const CB = { x0: 880, y0: 1080, x1: 2180, y1: 1790 }; const CW = CB.x1 - CB.x0, CH = CB.y1 - CB.y0, CN = CW * CH;
+const cId = new Int8Array(CN).fill(-1), cZ = new Float32Array(CN), cNx = new Float32Array(CN), cNy = new Float32Array(CN), cNz = new Float32Array(CN), cS = new Float32Array(CN), cRim = new Float32Array(CN), cCol = new Float32Array(CN * 3), cStr = new Float32Array(CN), cCream = new Float32Array(CN);
+const TOR = { cx: 1430, cy: 1437 + DY, rx: 455, ry: 235, rot: -0.04, z0: 0, zs: 235 };
+const HAU = { cx: 1150, cy: 1418 + DY, rx: 215, ry: 190, rot: 0.3, z0: 15, zs: 215 };
+const HEAD = { cx: 1788, cy: 1382 + DY, rx: 175, ry: 152, rot: 0.2, z0: 150, zs: 155 };
+const MUZ = { cx: 1800, cy: 1490 + DY, rx: 70, ry: 44, rot: 0.15, z0: 262, zs: 40 };
+const PAW = { pts: [[1630, 1510 + DY], [1752, 1488 + DY], [1892, 1452 + DY]], r0: 55, r1: 46, z0: 272, zs: 52 };
+const TAIL = { pts: [[978, 1528 + DY], [1045, 1597 + DY], [1170, 1644 + DY], [1360, 1666 + DY], [1560, 1652 + DY], [1690, 1612 + DY], [1778, 1560 + DY]], r0: 62, r1: 36, z0: 205, zs: 62 };
+const EARL = { t: [1650, 1150 + DY], b1: [1636, 1290 + DY], b2: [1762, 1238 + DY] };
+const EARR = { t: [1960, 1186 + DY], b1: [1824, 1242 + DY], b2: [1936, 1305 + DY] };
+const EYEL = [1729, 1393 + DY], EYER = [1852, 1418 + DY], NOSE = [1781, 1459 + DY];
+for (const E of [TOR, HAU, HEAD, MUZ]) { E.c = Math.cos(E.rot); E.s = Math.sin(E.rot); }
+for (const C of [PAW, TAIL]) { C.seg = []; let tot = 0; for (let i = 1; i < C.pts.length; i++) { const a = C.pts[i - 1], b = C.pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]); C.seg.push([a, b, l, tot]); tot += l; } C.len = tot; }
+function ellZ(E, x, y) { const dx = x - E.cx, dy = y - E.cy; const u = (E.c * dx + E.s * dy) / E.rx, v = (-E.s * dx + E.c * dy) / E.ry, d2 = u * u + v * v; if (d2 >= 1) return null; const q = Math.sqrt(Math.max(1 - d2, 0.004)); const du = -E.zs * u / q, dv = -E.zs * v / q; return [E.z0 + E.zs * q, du * E.c / E.rx - dv * E.s / E.ry, du * E.s / E.rx + dv * E.c / E.ry, d2, u, v]; }
+function capZ(C, x, y) { let best = 1e18, bx = 0, by = 0, bt = 0; for (const [a, b, l, acc] of C.seg) { const vx = b[0] - a[0], vy = b[1] - a[1]; const t = c01(((x - a[0]) * vx + (y - a[1]) * vy) / (l * l)); const px = a[0] + vx * t, py = a[1] + vy * t, d2 = (x - px) * (x - px) + (y - py) * (y - py); if (d2 < best) { best = d2; bx = px; by = py; bt = (acc + t * l) / C.len; } } const r = C.r0 + (C.r1 - C.r0) * bt, d = Math.sqrt(best); if (d >= r) return null; const q = Math.sqrt(Math.max(1 - (d / r) * (d / r), 0.004)); const g = -C.zs * (d / r) / (r * q); const ux = d > 0 ? (x - bx) / d : 0, uy = d > 0 ? (y - by) / d : 0; return [C.z0 + C.zs * q, g * ux, g * uy, (d / r) * (d / r), bt]; }
+function earPoly(E) { const P = []; const n = 14; for (let i = 0; i <= n; i++) { const t = i / n; const x = (1 - t) * (1 - t) * E.b1[0] + 2 * t * (1 - t) * (lerp(E.b1[0], E.t[0], 0.75) - 8) + t * t * E.t[0], y = (1 - t) * (1 - t) * E.b1[1] + 2 * t * (1 - t) * lerp(E.b1[1], E.t[1], 0.6) + t * t * E.t[1]; P.push([x, y]); } for (let i = 1; i <= n; i++) { const t = i / n; const x = (1 - t) * (1 - t) * E.t[0] + 2 * t * (1 - t) * (lerp(E.t[0], E.b2[0], 0.3) + 10) + t * t * E.b2[0], y = (1 - t) * (1 - t) * E.t[1] + 2 * t * (1 - t) * lerp(E.t[1], E.b2[1], 0.35) + t * t * E.b2[1]; P.push([x, y]); } return P; }
+const EARLP = earPoly(EARL), EARRP = earPoly(EARR);
+function catFlow(id, x, y) {
+  if (id === 0) {
+    const dT = Math.hypot((x - TOR.cx) / TOR.rx, (y - TOR.cy) / TOR.ry); const t = Math.atan2((y - TOR.cy) / TOR.ry, (x - TOR.cx) / TOR.rx);
+    let tx = TOR.rx * Math.sin(t), ty = -TOR.ry * Math.cos(t); const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
+    const w = sst(0.45, 0.95, dT); let dx = lerp(-0.72, tx, w), dy = lerp(0.69, ty, w) + 0.12;
+    const dh = Math.hypot((x - HAU.cx) / HAU.rx, (y - HAU.cy) / HAU.ry); if (dh < 1) { const wh = 1 - sst(0.55, 1, dh); dx = lerp(dx, -0.3, wh); dy = lerp(dy, 0.95, wh); }
+    dx += 0.25 * noise(x / 90, y / 90); dy += 0.25 * noise(x / 90 + 9, y / 90);
+    const l = Math.hypot(dx, dy) || 1; return [dx / l, dy / l];
+  }
+  if (id === 1 || id === 2) { let dx = x - NOSE[0], dy = y - NOSE[1]; const l = Math.hypot(dx, dy) || 1; return [dx / l, dy / l]; }
+  if (id === 3) return [0.95, -0.28];
+  if (id === 4) { const r = capZ(TAIL, x, y); const t = r ? r[4] : 0.5; const k = Math.min(TAIL.seg.length - 1, Math.floor(t * TAIL.seg.length)); const s = TAIL.seg[k]; const dx = s[1][0] - s[0][0], dy = s[1][1] - s[0][1], l = Math.hypot(dx, dy); return [dx / l, dy / l]; }
+  const E = id === 5 ? EARL : EARR; const dx = E.t[0] - x, dy = E.t[1] - y, l = Math.hypot(dx, dy) || 1; return [dx / l, dy / l];
+}
+const RAMP_O = [[54, 22, 44], [126, 46, 38], [216, 102, 34], [250, 152, 52], [255, 196, 96], [255, 234, 168]];
+const RAMP_C = [[64, 46, 70], [136, 96, 98], [216, 170, 130], [246, 214, 166], [255, 236, 200], [255, 249, 232]];
+const RAMP_S = [[32, 14, 30], [74, 28, 32], [136, 52, 26], [180, 80, 34], [212, 118, 52], [236, 168, 98]];
+const RAMP_P = [[64, 30, 52], [136, 72, 84], [214, 132, 132], [242, 172, 160], [255, 206, 186], [255, 232, 216]];
+function ramp(Rm, s) { s = c01(s) * 5; const i = Math.min(4, Math.floor(s)), f = s - i; return mixc(Rm[i], Rm[i + 1], sst(0.2, 0.8, f)); }
+{
+  for (let py = 0; py < CH; py++) for (let px = 0; px < CW; px++) {
+    const x = px + CB.x0, y = py + CB.y0, k = py * CW + px; let id = -1, z = 0, gx = 0, gy = 0;
+    const a = ellZ(TOR, x, y), b = ellZ(HAU, x, y);
+    if (a || b) { const za = a ? a[0] : -300, zb = b ? b[0] : -300, kk = 60, hh = Math.sqrt((za - zb) * (za - zb) + kk * kk), wa = 0.5 + (za - zb) / (2 * hh); z = (za + zb + hh) / 2; gx = (a ? a[1] : 0) * wa + (b ? b[1] : 0) * (1 - wa); gy = (a ? a[2] : 0) * wa + (b ? b[2] : 0) * (1 - wa); id = 0; }
+    const t = capZ(TAIL, x, y); if (t) { id = 4; z = Math.max(z, t[0]); gx = t[1]; gy = t[2]; }
+    if (y < 1360 && x > 1600 && x < 1990) { if (inPoly(x, y, EARLP)) { id = 5; z = Math.max(z, 250); gx = 0.3; gy = 0.45; } else if (inPoly(x, y, EARRP)) { id = 6; z = Math.max(z, 250); gx = -0.45; gy = 0.35; } }
+    const h = ellZ(HEAD, x, y); if (h) { id = 1; z = Math.max(z, h[0]); gx = h[1]; gy = h[2]; }
+    const m = ellZ(MUZ, x, y); if (m) { id = 2; z = Math.max(z, m[0]); gx = m[1]; gy = m[2]; }
+    const p = capZ(PAW, x, y); if (p) { id = 3; z = Math.max(z, p[0]); gx = p[1]; gy = p[2]; }
+    cId[k] = id; cZ[k] = id >= 0 ? z : 0; const l = Math.hypot(gx, gy, 1); cNx[k] = -gx / l; cNy[k] = -gy / l; cNz[k] = 1 / l;
+  }
+  const blurZ = (src, r) => { const out = new Float32Array(CN), tmp = new Float32Array(CN); for (let y = 0; y < CH; y++) { let s = 0; for (let x = -r; x <= r; x++) s += src[y * CW + Math.min(CW - 1, Math.max(0, x))]; for (let x = 0; x < CW; x++) { tmp[y * CW + x] = s / (2 * r + 1); s += src[y * CW + Math.min(CW - 1, x + r + 1)] - src[y * CW + Math.max(0, x - r)]; } } for (let x = 0; x < CW; x++) { let s = 0; for (let y = -r; y <= r; y++) s += tmp[Math.min(CH - 1, Math.max(0, y)) * CW + x]; for (let y = 0; y < CH; y++) { out[y * CW + x] = s / (2 * r + 1); s += tmp[Math.min(CH - 1, y + r + 1) * CW + x] - tmp[Math.max(0, y - r) * CW + x]; } } return out; };
+  const zb = blurZ(blurZ(cZ, 18), 18);
+  const BD = [-0.32, -0.78, -0.53];
+  for (let py = 0; py < CH; py++) for (let px = 0; px < CW; px++) {
+    const k = py * CW + px, id = cId[k]; if (id < 0) continue; const x = px + CB.x0, y = py + CB.y0, z = cZ[k];
+    const ao = Math.max(0.32, 1 - Math.max(0, zb[k] - z) / 95) * (0.6 + 0.4 * sst(0, 70, z));
+    const lx = LP[0] - x, ly = LP[1] - y, lz = LP[2] - z, ld = Math.hypot(lx, ly, lz);
+    const ndl = (cNx[k] * lx + cNy[k] * ly + cNz[k] * lz) / ld; const wrap = c01((ndl + 0.35) / 1.35);
+    const att = 1 / (1 + Math.pow(ld / 1150, 1.6));
+    let sh = 1; if (id === 0 || id === 4) { let blocked = 0; for (let s = 1; s <= 8; s++) { const qx = Math.round(px + lx / ld * s * 26), qy = Math.round(py + ly / ld * s * 26); if (qx < 0 || qy < 0 || qx >= CW || qy >= CH) break; const qid = cId[qy * CW + qx]; if ((qid === 1 || qid === 2 || qid === 3) && cZ[qy * CW + qx] > z - 30) blocked++; } sh = 1 - Math.min(0.7, blocked * 0.2); }
+    const Sv = c01(0.08 + 1.2 * wrap * att * ao * sh + (id === 3 ? 0.14 : 0));
+    const rim = Math.pow(c01((cNx[k] * BD[0] + cNy[k] * BD[1] + cNz[k] * BD[2]) * 1.4), 1.5) * Math.pow(1 - cNz[k], 0.6) * (1 - Sv * 0.6);
+    let st = 0, cr = 0;
+    if (id === 0) { const dT = Math.hypot((x - TOR.cx) / TOR.rx, (y - TOR.cy) / TOR.ry); const t = Math.atan2((y - TOR.cy) / TOR.ry, (x - TOR.cx) / TOR.rx); const dh = Math.hypot((x - HAU.cx) / HAU.rx, (y - HAU.cy) / HAU.ry);
+      const v1 = Math.sin(t * 12 + 1.7 * fbm(x / 160, y / 160, 3)) * sst(0.25, 0.6, dT); const v2 = Math.sin((x * 0.5 + y) / 30 + 2.2 * fbm(x / 110, y / 110, 3)); const wh = sst(1.05, 0.75, dh);
+      st = sst(0.42, 0.72, lerp(v1, v2, wh)) * (1 - sst(0.4, 0.85, (y - TOR.cy) / TOR.ry) * 0.85) * (0.75 + 0.25 * noise(x / 40, y / 40)); cr = sst(0.6, 0.95, (y - TOR.cy) / TOR.ry) * sst(1500, 1700, x) * 0.7; }
+    else if (id === 1) { const a = Math.atan2(y - NOSE[1], x - NOSE[0]); const top = sst(1385, 1300, y); st = sst(0.45, 0.8, Math.sin(a * 26 + 1.2 * fbm(x / 60, y / 60, 2))) * top; const dn = Math.hypot(x - NOSE[0], y - NOSE[1]); cr = sst(130, 60, dn) * 0.8; const ch = Math.sin(Math.hypot(x - HEAD.cx, y - HEAD.cy) / 20) * sst(1400, 1450, y) * (x < 1720 ? 1 : 0.15); st = Math.max(st, sst(0.55, 0.85, ch) * 0.7); }
+    else if (id === 2) { cr = 0.95; }
+    else if (id === 3) { const r = capZ(PAW, x, y); cr = r ? sst(0.55, 0.85, r[4]) : 0; st = r ? sst(0.45, 0.85, Math.sin(r[4] * 26)) * (1 - cr) * 0.55 : 0; }
+    else if (id === 4) { const r = capZ(TAIL, x, y); st = r ? sst(0.2, 0.55, Math.sin(r[4] * 44 + fbm(x / 80, y / 80, 2) * 2)) : 0; }
+    cS[k] = Sv; cRim[k] = rim; cStr[k] = st; cCream[k] = cr;
+    let col = mixc(ramp(RAMP_O, Sv), ramp(RAMP_S, Sv), st); col = mixc(col, ramp(RAMP_C, Sv), cr);
+    if (id === 5 || id === 6) { const E = id === 5 ? EARL : EARR; const cx = (E.t[0] * 0.8 + E.b1[0] + E.b2[0]) / 2.8, cy = (E.t[1] * 0.8 + E.b1[1] + E.b2[1]) / 2.8 + 8; const inner = 1 - sst(0.35, 0.8, Math.hypot(x - cx, y - cy) / 58); col = mixc(ramp(RAMP_O, Sv), ramp(RAMP_P, Sv * 0.8 + (id === 6 ? 0.3 : 0.05)), inner * 0.85); }
+    col = mixc(col, [130, 220, 240], c01(rim * 1.3) * 0.8);
+    cCol[k * 3] = col[0]; cCol[k * 3 + 1] = col[1]; cCol[k * 3 + 2] = col[2];
+  }
+}
+const cAt = (x, y) => { const px = Math.round(x) - CB.x0, py = Math.round(y) - CB.y0; if (px < 0 || py < 0 || px >= CW || py >= CH) return -1; return py * CW + px; };
+const cColAt = k => [cCol[k * 3], cCol[k * 3 + 1], cCol[k * 3 + 2]];
+function catPt() { for (let t = 0; t < 200; t++) { const x = rr(CB.x0, CB.x1), y = rr(CB.y0, CB.y1), k = cAt(x, y); if (k >= 0 && cId[k] >= 0) return [x, y, k]; } return null; }
+const catDir = (x, y) => { const k = cAt(x, y); if (k < 0 || cId[k] < 0) return [1, 0]; return catFlow(cId[k], x, y); };
+{
+  for (let i = 0; i < 5200; i++) { const q = catPt(); if (!q) continue; const [x, y, k] = q; const p = trace(x, y, rr(26, 50), catDir, { step: 6 }); ribbon(p, rr(18, 30), cColAt(k), 0.85, { mw: 0.6 }); }
+  commit(SMUDGE, { blur: 4, op: 0.92 });
+  for (let i = 0; i < 9000; i++) { const q = catPt(); if (!q) continue; const [x, y, k] = q; const p = trace(x, y, rr(20, 44), catDir, { step: 5, curl: 0.15 }); pstroke(p, rr(7, 14), jit(cColAt(k), 0.06), rr(0.55, 0.9), { streaks: 1 }); }
+  commit(PASTEL, { soft: 0.14 });
+  for (let i = 0; i < 7000; i++) { const q = catPt(); if (!q) continue; const [x, y, k] = q; const dark = (1 - cS[k]) * 0.6 + cStr[k] * (1 - cS[k] * 0.7) * 0.9; if (R() > dark - 0.2) continue; const p = trace(x, y, rr(12, 30), catDir, { step: 4, curl: 0.2 }); ribbon(p, rr(3.5, 8), cStr[k] > 0.4 ? [40, 14, 16] : [26, 14, 26], rr(0.4, 0.8) * Math.min(1, dark), { wn: 0.3 }); }
+  commit(CHAR, { op: 0.8 });
+  const hues = { dark: [[98, 34, 28], [66, 30, 60], [126, 44, 24]], mid: [[218, 94, 34], [196, 70, 32], [232, 136, 46], [176, 64, 38]], light: [[255, 198, 96], [252, 216, 140], [255, 172, 70], [255, 234, 182]] };
+  const furPass = (n, sel, wR, aR, lenR) => { for (let i = 0; i < n; i++) { const q = catPt(); if (!q) continue; const [x, y, k] = q; const c0 = sel(k); if (!c0) continue; const c = jit(c0, 0.07); const p = trace(x, y, rr(lenR[0], lenR[1]), catDir, { step: 4, curl: 0.28 }); ribbon(p, rr(wR[0], wR[1]), c, rr(aR[0], aR[1]), { mw: 0.15, ta: rr(0.05, 0.2), tr: rr(0.4, 0.7) }); } };
+  furPass(18000, k => { const d = 1 - cS[k] + cStr[k] * 1.25; if (R() > d) return null; return mixc(cColAt(k), hues.dark[Math.floor(R() * 3)], rr(0.3, 0.7)); }, [1.6, 3], [0.6, 0.95], [10, 26]);
+  commit(PENCIL, { op: 0.8 });
+  furPass(30000, k => mixc(jit(cColAt(k), 0.08), hues.mid[Math.floor(R() * 4)], rr(0.0, 0.35) * (1 - cCream[k])), [1.6, 3.2], [0.55, 0.95], [10, 28]);
+  commit(PENCIL, { op: 0.8 });
+  furPass(18000, k => { if (cS[k] < 0.5 + R() * 0.2) return null; return mixc(cColAt(k), hues.light[Math.floor(R() * 4)], rr(0.3, 0.75)); }, [1.6, 3], [0.6, 1], [9, 24]);
+  commit(PENCIL, { op: 0.85 });
+  for (let i = 0; i < 170000; i++) {
+    const px = Math.floor(R() * CW), py = Math.floor(R() * CH), k = py * CW + px; if (cId[k] < 0) continue;
+    const kx = px + 4 < CW ? cId[k + 4] : -1, kx2 = px - 4 >= 0 ? cId[k - 4] : -1, ky = py - 4 >= 0 ? cId[k - 4 * CW] : -1, ky2 = py + 4 < CH ? cId[k + 4 * CW] : -1;
+    if (kx >= 0 && kx2 >= 0 && ky >= 0 && ky2 >= 0) continue; if (R() < 0.45) continue;
+    const x = px + CB.x0, y = py + CB.y0; const fd = catFlow(cId[k], x, y); const out = [(kx < 0 ? 1 : 0) - (kx2 < 0 ? 1 : 0), (ky2 < 0 ? 1 : 0) - (ky < 0 ? 1 : 0)]; const ol = Math.hypot(out[0], out[1]) || 1;
+    let dx = fd[0] * 0.55 + out[0] / ol * 0.6, dy = fd[1] * 0.55 + out[1] / ol * 0.6; const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
+    const len = rr(8, 24); const p = []; for (let s = 0; s <= 5; s++) p.push([x - dx * len * 0.45 + dx * len * s / 5 + gs() * 0.4 + s * s * 0.12 * fd[0], y - dy * len * 0.45 + dy * len * s / 5 + gs() * 0.4 + s * s * 0.12 * fd[1]]);
+    const c = cRim[k] > 0.3 && R() < 0.6 ? mixc([140, 222, 238], [228, 248, 255], R()) : jit(cColAt(k), 0.1);
+    ribbon(p, rr(1.4, 2.6), c, rr(0.55, 0.95), { mw: 0.1, ta: 0.1, tr: 0.7 });
+  }
+  commit(PENCIL, { op: 0.85 });
+  for (let i = 0; i < 9000; i++) { const q = catPt(); if (!q) continue; const [x, y, k] = q; const r = cRim[k], s = cS[k]; if (r > 0.35 && R() < r * 0.8) { const p = trace(x, y, rr(14, 34), catDir, { step: 4, curl: 0.15 }); ribbon(p, rr(1.6, 3.2), mixc([120, 212, 234], [232, 250, 255], R() * r), rr(0.5, 0.95), { mw: 0.15, tr: 0.6 }); } else if (s > 0.74 && R() < (s - 0.66) * 2) { const p = trace(x, y, rr(10, 26), catDir, { step: 4, curl: 0.2 }); ribbon(p, rr(1.6, 3), mixc([255, 214, 130], [255, 244, 214], R()), rr(0.6, 1), { mw: 0.15, tr: 0.6 }); } }
+  commit(PASTEL, { soft: 0.1 });
+  // inner ear hair, pale, fanning to the tips
+  for (const [E, P] of [[EARL, EARLP], [EARR, EARRP]]) for (let i = 0; i < 70; i++) { const u = R(); const bx = lerp(E.b1[0], E.b2[0], u), by = lerp(E.b1[1], E.b2[1], u) - 6; const tx = lerp(bx, E.t[0], rr(0.35, 0.8)), ty = lerp(by, E.t[1], rr(0.35, 0.8)); if (!inPoly(lerp(bx, tx, 0.5), lerp(by, ty, 0.5), P)) continue; ribbon(wline(bx, by, tx, ty, { bend: gs() * 0.1 }), rr(1.4, 2.4), mixc([240, 220, 200], [255, 236, 196], lampL(tx, ty)), rr(0.5, 0.9), { ta: 0.1, tr: 0.6 }); }
+  commit(PENCIL, { op: 0.85 });
+  // contours: found in the shadows, lost in the light
+  const dkC = [48, 20, 18];
+  const contour = (pts, idWant, wBase) => { let run = []; const flush = () => { if (run.length > 3) { let i = 0; while (i < run.length - 3) { const n = Math.floor(rr(5, 18)); const seg = run.slice(i, i + n); const m = seg[seg.length >> 1]; const k = cAt(m[0], m[1]); const sv = k >= 0 ? cS[k] : 0.5; if (R() < 0.75 - sv * 0.6) ribbon(seg, wBase * rr(0.7, 1.3) * (1.3 - sv), sv > 0.6 ? [150, 60, 24] : dkC, rr(0.55, 0.95) * (1.1 - sv * 0.6), { mw: 0.2 }); i += n + Math.floor(rr(0, 4)); } } run = []; };
+    for (const p of pts) { const k = cAt(p[0], p[1]); if (k >= 0 && idWant.includes(cId[k])) run.push(p); else flush(); } flush(); };
+  const ellOut = (E, sc2) => arcPts(E.cx, E.cy, E.rx * sc2, E.ry * sc2, 0, 6.283, 220, E.rot, 0.012);
+  contour(ellOut(HEAD, 0.975), [1], 4.5);
+  contour(ellOut(HAU, 0.97), [0], 4);
+  contour(ellOut(TOR, 0.975), [0], 4);
+  for (const C of [PAW, TAIL]) for (const sd of [-1, 1]) { const pts = []; for (let t = 0; t <= 1; t += 0.006) { const L2 = t * C.len; let sg = C.seg[0]; for (const s of C.seg) if (L2 >= s[3]) sg = s; const u = c01((L2 - sg[3]) / sg[2]); const x = lerp(sg[0][0], sg[1][0], u), y = lerp(sg[0][1], sg[1][1], u); const dx = (sg[1][0] - sg[0][0]) / sg[2], dy = (sg[1][1] - sg[0][1]) / sg[2]; const r = (C.r0 + (C.r1 - C.r0) * t) * 0.95; pts.push([x - dy * r * sd, y + dx * r * sd]); } contour(pts, C === PAW ? [3] : [4], 4); }
+  contour(EARLP.map(p => [p[0] + 2, p[1] + 2]), [5], 3.5); contour(EARRP.map(p => [p[0] - 2, p[1] + 2]), [6], 3.5);
+  commit(PENCIL, { op: 0.9 });
+  // the face: closed eyes, nose, toes, whiskers
+  for (const [E, inner] of [[EYEL, 1], [EYER, -1]]) {
+    const lit = cS[cAt(E[0], E[1])] || 0.5;
+    ribbon(arcPts(E[0], E[1] - 10, 34, 15, 0.25, Math.PI - 0.25, 16, 0.2, 0.02), 8, [30, 10, 12], 0.97, { mw: 0.25, ta: 0.25, tr: 0.3 });
+    ribbon(arcPts(E[0], E[1] - 18, 36, 12, 0.6, Math.PI - 0.6, 10, 0.2, 0.03), 3, mixc([120, 50, 30], [255, 200, 120], lit), 0.6, { mw: 0.3 });
+    ribbon(arcPts(E[0], E[1] - 2, 28, 10, 0.5, Math.PI - 0.5, 10, 0.2, 0.03), 2.6, mixc([230, 190, 150], [255, 236, 200], lit), 0.55, { mw: 0.3 });
+    const ic = [E[0] + inner * 30 * Math.cos(0.2), E[1] + inner * 30 * Math.sin(0.2) - 4]; ribbon(wline(ic[0], ic[1], ic[0] + inner * 10 - 4, ic[1] + 26, { bend: 0.1 }), 3.2, [60, 24, 18], 0.7, { ta: 0.1, tr: 0.7 });
+    ribbon(wline(E[0] - inner * 32, E[1] - 6, E[0] - inner * 50, E[1] - 18, { bend: 0.1 }), 2.8, [56, 22, 18], 0.6, { ta: 0.1, tr: 0.8 });
+  }
+  { const nx = NOSE[0] + 4, ny = 1452 + DY - 25; polyPath([[nx - 17, ny - 10], [nx + 17, ny - 5], [nx + 3, ny + 9]]); Lx.fillStyle = 'rgba(206,112,112,0.95)'; Lx.fill(); grow(nx - 20, ny - 14, nx + 20, ny + 12); ribbon([[nx - 15, ny - 11], [nx + 1, ny - 9], [nx + 17, ny - 6]], 2.4, [255, 196, 170], 0.8, { mw: 0.3 }); ribbon([[nx - 14, ny - 6], [nx + 3, ny + 9], [nx + 15, ny - 3]], 2.6, [80, 30, 30], 0.75, { mw: 0.3 }); ribbon(wline(nx - 10, ny - 56, nx - 3, ny - 16, { bend: 0.05 }), 8, [252, 210, 146], 0.45, { mw: 0.4 }); }
+  const tip = PAW.pts[2], pa = Math.atan2(PAW.pts[2][1] - PAW.pts[1][1], PAW.pts[2][0] - PAW.pts[1][0]);
+  for (const off of [-0.5, 0, 0.5]) { const cx = tip[0] + Math.cos(pa) * 26 - Math.sin(pa) * off * 40, cy = tip[1] + Math.sin(pa) * 26 + Math.cos(pa) * off * 40; ribbon(wline(cx - Math.cos(pa) * 24, cy - Math.sin(pa) * 24, cx + Math.cos(pa) * 8, cy + Math.sin(pa) * 8, { bend: 0.15 }), 3, [92, 52, 40], 0.75, { ta: 0.2, tr: 0.5 }); }
+  commit(PENCIL, { op: 0.92 });
+  const whisk = (x0, y0, ang, len, c, a) => { const pts = []; for (let i = 0; i <= 16; i++) { const u = i / 16; const aa = ang + u * 0.35 * Math.sign(Math.cos(ang)); pts.push([x0 + Math.cos(ang) * len * u + Math.cos(aa) * 0, y0 + Math.sin(ang) * len * u + u * u * len * 0.18]); } ribbon(pts, 2.6, c, a, { mw: 0.15, ta: 0.05, tr: 0.75 }); };
+  for (let i = 0; i < 5; i++) whisk(1918 + gs() * 4, 1478 + i * 7 + DY - 10, -0.5 + i * 0.16 + gs() * 0.04, rr(150, 210), [255, 244, 214], 0.95);
+  for (let i = 0; i < 4; i++) whisk(1676 + gs() * 4, 1515 + i * 8 + DY - 10, Math.PI + 0.35 - i * 0.16 + gs() * 0.04, rr(120, 170), [214, 224, 226], 0.75);
+  for (let i = 0; i < 2; i++) whisk(EYER[0] + 20, EYER[1] - 40, -1.0 + i * 0.25, rr(70, 100), [255, 236, 200], 0.7);
+  commit(PASTEL, { soft: 0.08 });
+}
+
+reseed(111866);
+/* ================= 14. the oil lamp ================= */
+function profR(tab, y) { if (y <= tab[0][0]) return tab[0][1]; for (let i = 1; i < tab.length; i++) if (y <= tab[i][0]) { const t = (y - tab[i - 1][0]) / (tab[i][0] - tab[i - 1][0]); return lerp(tab[i - 1][1], tab[i][1], t * t * (3 - 2 * t)); } return tab[tab.length - 1][1]; }
+const CHIM = [[1000, 54], [1016, 49], [1090, 45], [1150, 49], [1200, 66], [1250, 88], [1312, 98], [1360, 92], [1392, 76], [1402, 72]];
+const FONT = [[1446, 62], [1462, 100], [1500, 132], [1540, 142], [1576, 130], [1598, 102], [1606, 86]];
+const FOOT = [[1604, 78], [1614, 102], [1630, 122], [1642, 128]];
+const profPoly = (tab, cx) => { const P = []; const y0 = tab[0][0], y1 = tab[tab.length - 1][0]; for (let y = y0; y <= y1; y += 4) P.push([cx + profR(tab, y) + gs() * 0.5, y]); for (let y = y1; y >= y0; y -= 4) P.push([cx - profR(tab, y) + gs() * 0.5, y]); return P; };
+const curveRows = (tab, y0, y1, step, sag, fn) => { for (let y = y0; y <= y1; y += step * rr(0.7, 1.3)) { const r = profR(tab, y); if (r < 4) continue; const pts = []; const a0 = rr(-0.08, 0.1), a1 = rr(0.9, 1.08); for (let i = 0; i <= 16; i++) { const u = lerp(a0, a1, i / 16); const xx = LAX - r + 2 * r * u; pts.push([xx + gs() * 0.4, y + sag * Math.sin(Math.PI * c01(u)) + gs() * 0.4]); } fn(pts, y, r); } };
+{
+  const footP = profPoly(FOOT, LAX), fontP = profPoly(FONT, LAX), chimP = profPoly(CHIM, LAX);
+  ribbon([[LAX - 170, 1646], [LAX + 170, 1646]], 30, [30, 16, 24], 0.85, { mw: 0.7 });
+  commit(SMUDGE, { blur: 10, op: 0.85 });
+  // the font: glass full of lamp oil, glowing amber where the flame shines down through it
+  clipTo(fontP, () => { for (let i = 0; i < 4; i++) curveRows(FONT, 1448, 1606, 5, 14, (pts, y, r) => { const oil = y > 1488; ribbon(pts.map(p => [p[0], p[1]]), rr(6, 10), oil ? mixc([118, 46, 14], [255, 168, 56], c01(1 - (y - 1500) / 140) * 0.8 + 0.2) : mixc([70, 54, 58], [190, 150, 110], 0.4), oil ? rr(0.6, 0.9) : rr(0.3, 0.55), { mw: 0.5, ta: 0.25, tr: 0.25, sw: 0.5 }); }); });
+  commit(PASTEL, { soft: 0.16 });
+  clipTo(fontP, () => { ribbon(arcPts(LAX + 10, 1560, 70, 30, 0, 6.3, 20, 0, 0.1), 50, [255, 214, 120], 0.7, { mw: 1, flat: true }); for (let x = LAX - 120; x < LAX + 130; x += 16) ribbon(wline(x, 1606, x + gs() * 4, 1606 - rr(60, 110), { wob: 1 }), rr(10, 18), [80, 30, 10], 0.25 * c01(Math.abs(x - LAX) / 130), { mw: 0.6 }); });
+  commit(SMUDGE, { blur: 9, op: 0.7 });
+  clipTo(fontP, () => { for (const sd of [-1, 1]) { const pts = []; for (let y = 1452; y < 1604; y += 6) pts.push([LAX + sd * (profR(FONT, y) - 14), y]); ribbon(pts, 34, sd < 0 ? [120, 50, 16] : [70, 26, 10], 0.75, { mw: 0.8, ta: 0.1, tr: 0.1 }); } const pts = []; for (let y = 1452; y < 1494; y += 4) pts.push([LAX + gs(), y]); ribbon([[LAX - 120, 1470], [LAX + 120, 1470]], 46, [60, 40, 44], 0.45, { mw: 0.8 }); });
+  commit(SMUDGE, { blur: 10, op: 0.75 });
+  // brass foot, collar and burner
+  clipTo(footP, () => curveRows(FOOT, 1602, 1644, 3, 6, (pts, y) => ribbon(pts, 5, mixc([86, 52, 20], [236, 172, 80], c01(0.9 - (y - 1604) / 50)), 0.9, { mw: 0.5 })));
+  const collar = [[LAX - 72, 1400], [LAX + 72, 1400], [LAX + 78, 1428], [LAX + 68, 1450], [LAX - 68, 1450], [LAX - 78, 1428]];
+  hatch((x, y) => inPoly(x, y, collar), bbOf(collar), Math.PI / 2, 4, [10, 40], 6, (x, y) => { const u = (x - LAX) / 78; return mixc([84, 50, 20], [248, 196, 104], c01(1 - Math.abs(u + 0.25) * 1.25)); }, [0.85, 1], { pastel: true, streaks: 1 });
+  commit(PASTEL, { soft: 0.12 });
+  // the chimney glows from inside
+  clipTo(chimP, () => { const g = Lx.createRadialGradient(LAX, 1320, 10, LAX, 1300, 300); g.addColorStop(0, 'rgba(255,226,160,0.95)'); g.addColorStop(0.35, 'rgba(255,190,110,0.6)'); g.addColorStop(1, 'rgba(220,140,80,0.12)'); Lx.fillStyle = g; Lx.fillRect(LAX - 110, 990, 220, 420); grow(LAX - 110, 990, LAX + 110, 1410); });
+  commit(SMUDGE, { blur: 8, op: 0.85 });
+  // flame
+  ribbon([[LAX, 1392], [LAX + 2, 1310], [LAX - 2, 1240]], 150, [255, 160, 60], 0.7, { mw: 0.8 });
+  commit(SMUDGE, { blur: 26, op: 0.85 });
+  const flame = []; for (let i = 0; i <= 30; i++) { const t = i / 30; const ang = t * Math.PI * 2; const yy = lerp(1390, 1252, (1 - Math.cos(ang)) / 2); const h = (1390 - yy) / 138; const r = 30 * Math.sin(Math.PI * Math.pow(c01(h), 0.55)) * (1 - h * 0.25); flame.push([LAX + Math.sin(ang) * r + h * h * 6, yy]); }
+  polyPath(flame); Lx.fillStyle = 'rgba(255,186,70,0.95)'; Lx.fill(); grow(LAX - 40, 1245, LAX + 40, 1395);
+  ribbon([[LAX, 1386], [LAX + 1, 1340], [LAX + 1, 1300], [LAX + 4, 1262]], 40, [255, 248, 222], 1, { mw: 0.45, ta: 0.25, tr: 0.55 }); ribbon([[LAX, 1376], [LAX + 1, 1330], [LAX + 2, 1296]], 18, [255, 255, 248], 1, { mw: 0.5, ta: 0.3, tr: 0.5 });
+  commit(PASTEL, { soft: 0.08, op: 1 });
+  ribbon([[LAX - 14, 1386], [LAX + 14, 1386]], 9, [90, 120, 230], 0.75, { mw: 0.6 });
+  commit(PENCIL, { op: 0.8 });
+  for (let x = LAX - 70; x < LAX + 72; x += rr(8, 13)) ribbon(wline(x, 1402, x + gs() * 1.5, 1446, { wob: 0.5 }), 2.4, x < LAX + 10 ? [255, 214, 134] : [60, 36, 18], 0.8, { mw: 0.5 });
+  ribbon(arcPts(LAX + 96, 1424, 17, 17, 0, 6.3, 14, 0, 0.06), 10, [150, 100, 40], 0.95, { mw: 0.8 });
+  ribbon(arcPts(LAX + 96, 1424, 17, 17, 3.6, 5.4, 6, 0, 0.06), 4, [255, 222, 150], 0.9, {});
+  ribbon(wline(LAX + 70, 1424, LAX + 84, 1424, {}), 9, [100, 66, 30], 0.9, {});
+  // glass edges and long highlights
+  const edge = (tab, sd, c, a, w) => { const pts = []; for (let y = tab[0][0]; y <= tab[tab.length - 1][0]; y += 5) pts.push([LAX + sd * profR(tab, y), y]); let i = 0; while (i < pts.length - 3) { const n = Math.floor(rr(10, 30)); ribbon(pts.slice(i, i + n + 1), w * rr(0.8, 1.2), c, a * rr(0.75, 1), { mw: 0.35 }); i += n + (R() < 0.3 ? 2 : 0); } };
+  edge(CHIM, -1, [255, 232, 180], 0.95, 4); edge(CHIM, 1, [236, 180, 120], 0.85, 3.5);
+  edge(FONT, -1, [255, 226, 166], 0.95, 4.5); edge(FONT, 1, [70, 34, 22], 0.9, 5);
+  edge(FOOT, -1, [255, 214, 140], 0.9, 3); edge(FOOT, 1, [50, 30, 16], 0.9, 4);
+  for (const [sd, k] of [[-0.62, 1], [0.64, 0.6], [-0.32, 0.45]]) { const pts = []; for (let y = 1022; y < 1392; y += 8) pts.push([LAX + sd * profR(CHIM, y) + gs() * 0.6, y]); const a = Math.floor(rr(0, 6)), b = pts.length - Math.floor(rr(0, 8)); ribbon(pts.slice(a, b), 7 * k + 2, [255, 250, 234], 0.9 * k, { mw: 0.3, ta: 0.15, tr: 0.25 }); }
+  ribbon(arcPts(LAX, 1002, 54, 10, 0, 6.3, 24, 0, 0.04), 3.5, [255, 226, 176], 0.85, {});
+  ribbon(arcPts(LAX, 1448, 64, 11, 0.15, Math.PI - 0.15, 16, 0, 0.04), 4, [255, 220, 156], 0.85, {});
+  ribbon(arcPts(LAX - 18, 1506, 104, 56, 3.45, 4.95, 14, 0, 0.04), 9, [255, 250, 230], 0.95, { ta: 0.2, tr: 0.35 });
+  ribbon(arcPts(LAX + 20, 1508, 100, 54, 4.7, 5.5, 8, 0, 0.04), 5, [255, 236, 196], 0.7, { ta: 0.2, tr: 0.35 });
+  ribbon(arcPts(LAX, 1596, 70, 16, 0.4, 2.7, 12, 0, 0.05), 8, [255, 226, 150], 0.9, { mw: 0.5 });
+  ribbon(wline(LAX - 124, 1614, LAX - 40, 1610, {}), 5, [255, 226, 160], 0.95, {});
+  ribbon(wline(LAX - 136, 1556, LAX - 128, 1512, { bend: 0.1 }), 4, [150, 220, 236], 0.7, {});
+  for (const [k, a, w] of [[-0.6, 1, 12], [-0.42, 0.7, 5], [0.62, 0.55, 6]]) { const pts = []; for (let y = 1468; y < 1592; y += 6) pts.push([LAX + k * profR(FONT, y) + gs() * 0.5, y]); ribbon(pts.slice(Math.floor(rr(0, 3)), pts.length - Math.floor(rr(1, 5))), w, [255, 248, 226], a, { mw: 0.3, ta: 0.2, tr: 0.3 }); }
+  ribbon(arcPts(LAX, 1490, profR(FONT, 1490) - 4, 12, 0.1, Math.PI - 0.1, 16, 0, 0.03), 4, [255, 222, 140], 0.85, { mw: 0.4 });
+  ribbon(arcPts(LAX - 50, 1478, 10, 6, 0, 6.3, 8, 0, 0.1), 7, [255, 255, 250], 0.95, { flat: true });
+  commit(PASTEL, { soft: 0.1 });
+  ribbon(arcPts(LAX, 1004, 54, 10, 0, 6.3, 20, 0, 0.05), 16, [40, 30, 30], 0.35, { mw: 0.8 });
+  commit(SMUDGE, { blur: 4, op: 0.5 });
+}
+
+reseed(119785);
+/* ================= 15. the chipped enamel mug ================= */
+const MX = 2968, MT = 1547, MB = 1736, MR = 96, MRY = 22;
+{
+  const body = []; for (let y = MT; y <= MB; y += 6) body.push([MX - MR + gs() * 0.5, y]); for (let a = Math.PI; a >= 0; a -= 0.1) body.push([MX + Math.cos(a) * MR, MB + Math.sin(a) * MRY]); for (let y = MB; y >= MT; y -= 6) body.push([MX + MR + gs() * 0.5, y]); for (let a = 0; a <= Math.PI; a += 0.1) body.push([MX + Math.cos(a) * MR, MT + Math.sin(a) * MRY]);
+  const enamel = (x, y) => { const u = (x - MX) / MR; const l = c01(0.62 - u * 0.75) * (0.8 + 0.2 * lampL(x, y) * 2); return ramp([[60, 56, 80], [104, 98, 120], [170, 158, 156], [224, 210, 186], [246, 236, 212], [255, 250, 236]], l + (u > 0.82 ? 0.12 : 0)); };
+  hatch((x, y) => inPoly(x, y, body), bbOf(body), Math.PI / 2, 5, [30, 120], 8, (x, y) => jit(enamel(x, y), 0.04), [0.7, 1], { pastel: true, streaks: 1, angJ: 0.02 });
+  commit(PASTEL, { soft: 0.12 });
+  for (let y = MT + 30; y < MB; y += rr(8, 16)) { const a0 = rr(0.2, 0.8), a1 = rr(1.6, 2.4); ribbon(arcPts(MX, y, MR - 2, MRY, -a1 + Math.PI / 2 - 1.57, -a0 + Math.PI / 2 - 1.57 + 0.6, 10, 0, 0.03).map(p => [p[0], p[1]]), 2, [70, 64, 92], 0.4, { mw: 0.2 }); }
+  commit(PENCIL, { op: 0.6 });
+  // inside, coffee, rim
+  ribbon(arcPts(MX, MT, MR - 8, MRY - 5, 0, 6.3, 26, 0, 0.02), 16, [34, 22, 20], 0.95, { mw: 1, flat: true });
+  ribbon(arcPts(MX, MT + 2, MR - 22, MRY - 10, 0, 6.3, 20, 0, 0.02), 10, [44, 26, 18], 0.95, { mw: 1, flat: true });
+  ribbon(arcPts(MX, MT + 4, MR - 40, 6, 0, 6.3, 14, 0, 0.02), 6, [36, 22, 18], 0.95, { mw: 1, flat: true });
+  commit(PASTEL, { soft: 0.1 });
+  ribbon(arcPts(MX, MT, MR, MRY, 0, 6.3, 40, 0, 0.01), 9, [30, 56, 128], 0.95, { mw: 0.8, flat: true });
+  ribbon(arcPts(MX, MT, MR, MRY, 2.4, 3.6, 14, 0, 0.01), 4, [170, 196, 250], 0.85, { mw: 0.4 });
+  ribbon(arcPts(MX - 8, MT + 3, 30, 5, 0.5, 2.5, 8, 0, 0.05), 4, [255, 214, 140], 0.85, {});
+  // handle
+  const hd = [[MX + MR - 4, MT + 40], [MX + MR + 34, MT + 34], [MX + MR + 62, MT + 62], [MX + MR + 60, MT + 112], [MX + MR + 34, MT + 142], [MX + MR - 4, MT + 150]];
+  ribbon(hd, 26, [96, 90, 116], 0.95, { mw: 0.85, ta: 0.05, tr: 0.05, flat: true });
+  ribbon(offsetPts(hd, -10), 5, [30, 56, 128], 0.85, { mw: 0.6, ta: 0.05, tr: 0.05 });
+  ribbon(hd.slice(0, 3).map(p => [p[0], p[1] - 9]), 4, [220, 210, 196], 0.7, {});
+  // chips: black steel showing through the enamel
+  for (const [cx, cy, r] of [[MX - 66, MT + 46, 5], [MX + 48, MB - 34, 8]]) { const P = arcPts(cx, cy, r * 1.3, r * 0.7, 0, 6.3, 9, rr(-0.6, 0.6), 0.4); ribbon(P, r * 0.9, [20, 20, 26], 0.95, { mw: 1, flat: true }); ribbon(P.slice(0, 5), 2, [90, 50, 30], 0.7, {}); }
+  ribbon(arcPts(MX + 40, MT + 8, 18, 6, 0.2, 2.2, 8, 0, 0.2), 6, [18, 18, 24], 0.95, { flat: true });
+  ribbon(wline(MX - MR + 2, MT + 20, MX - MR + 3, MB - 6, { wob: 1 }), 4, [255, 240, 210], 0.6, { ta: 0.3, tr: 0.3 });
+  commit(PENCIL, { op: 0.92 });
+  // steam, barely there
+  for (let s = 0; s < 4; s++) { const pts = []; let x = MX + gs() * 25, y = MT - 4; const ph = rr(0, 6); for (let i = 0; i < 40; i++) { pts.push([x, y]); y -= rr(7, 10); x += Math.sin(i * 0.22 + ph) * 4 + 0.6; } ribbon(pts, rr(8, 16), [220, 214, 206], rr(0.2, 0.3), { ta: 0.1, tr: 0.6 }); }
+  commit(SMUDGE, { blur: 6, op: 0.7 });
+  for (let s = 0; s < 3; s++) { const pts = []; let x = MX + gs() * 20, y = MT - 10; const ph = rr(0, 6); for (let i = 0; i < 34; i++) { pts.push([x, y]); y -= rr(7, 10); x += Math.sin(i * 0.25 + ph) * 4.5 + 0.5; } ribbon(pts, rr(2, 4), [236, 226, 210], rr(0.2, 0.35), { ta: 0.2, tr: 0.6 }); }
+  commit(PASTEL, { soft: 0.2 });
+}
+
+reseed(127704);
+/* ================= 16. lamp bloom, glints, edges ================= */
+{
+  let g = Lx.createRadialGradient(LP[0], LP[1], 0, LP[0], LP[1], 1050);
+  g.addColorStop(0, 'rgba(255,200,110,0.55)'); g.addColorStop(0.25, 'rgba(255,190,100,0.28)'); g.addColorStop(0.6, 'rgba(255,170,90,0.08)'); g.addColorStop(1, 'rgba(255,170,90,0)');
+  Lx.fillStyle = g; Lx.fillRect(LP[0] - 1050, LP[1] - 1050, 2100, 2100); grow(LP[0] - 1050, LP[1] - 1050, LP[0] + 1050, LP[1] + 1050);
+  commit(SMUDGE, { blur: 20, op: 0.55 });
+  g = Lx.createRadialGradient(LP[0], LP[1], 0, LP[0], LP[1], 260);
+  g.addColorStop(0, 'rgba(255,236,180,0.85)'); g.addColorStop(0.4, 'rgba(255,220,150,0.4)'); g.addColorStop(1, 'rgba(255,210,140,0)');
+  Lx.fillStyle = g; Lx.fillRect(LP[0] - 260, LP[1] - 260, 520, 520); grow(LP[0] - 260, LP[1] - 260, LP[0] + 260, LP[1] + 260);
+  commit(SMUDGE, { blur: 10, op: 0.6 });
+  for (const [dx, dy, len, w] of [[1, 0, 300, 5], [-1, 0, 300, 5], [0, -1, 190, 4], [0, 1, 150, 4], [0.7, -0.7, 70, 3], [-0.7, -0.7, 70, 3]]) ribbon(wline(LP[0], LP[1] - 4, LP[0] + dx * len, LP[1] - 4 + dy * len, { wob: 0.6, bend: 0.01 }), w, [255, 250, 230], 0.85, { mw: 0.05, ta: 0.02, tr: 0.95 });
+  for (const [x, y, s] of [[MX - 70, MT - 2, 26], [LAX - 60, 1500, 22], [EYER[0] + 70, EYER[1] - 30, 0]]) { if (!s) continue; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) ribbon(wline(x, y, x + dx * s, y + dy * s, {}), 3, [255, 252, 236], 0.85, { mw: 0.05, ta: 0.02, tr: 0.95 }); }
+  commit(PASTEL, { soft: 0.08, op: 1 });
+  // the outer edges of the sheet: charcoal hatching running out toward the margins
+  const vig = (x, y) => { const dx = (x - W / 2) / (W / 2), dy = (y - H * 0.52) / (H / 2); return dx * dx * 0.8 + dy * dy * 0.9; };
+  for (const ang of [0.55, -0.4]) hatch((x, y) => vig(x, y) > 0.8 && !inPoly(x, y, openPoly), [0, 0, W, H], ang, 9, [60, 240], 8, () => [10, 10, 18], [0.25, 0.6], { flat: true, dens: 0.45, angJ: 0.12 });
+  commit(CHAR, { op: 0.6 });
+}
+
+reseed(135623);
+/* ================= 17. the hand that made it: pentimenti, lifts, test marks ================= */
+{
+  // a first try at the near ear, drawn a little too far left, then mostly rubbed out
+  const ghost = EARLP.map(p => [p[0] - 36 + gs() * 0.8, p[1] - 22 + gs() * 0.8]);
+  ribbon(ghost.slice(0, 18), 3.4, [60, 26, 20], 0.8, { mw: 0.3 }); ribbon(ghost.slice(14), 3, [60, 26, 20], 0.7, { mw: 0.3 });
+  commit(PENCIL, { op: 0.85 });
+  ribbon(ghost.slice(2, 26), 22, [0, 0, 0], 0.75, { mw: 0.7 });
+  commit(ERASE, { op: 0.75 });
+  // kneaded-eraser lifts dragged through the storm clouds near the strike
+  for (let i = 0; i < 6; i++) { const x = LG[0] + gs() * 260, y = LG[1] + gs() * 90 + 40; const d = skyDir(x, y); const len = rr(60, 150); ribbon(wline(x, y, x + d[0] * len, y + d[1] * len, { bend: 0.1, wob: 2 }), rr(8, 16), [0, 0, 0], rr(0.5, 0.8), { mw: 0.5 }); }
+  commit(ERASE, { op: 0.55 });
+  // colour tests on the bottom margin before committing to the fur and the lamp
+  const tests = [[255, 150, 56], [74, 150, 140], [255, 214, 140], [236, 240, 236], [126, 82, 170]];
+  tests.forEach((c, i) => { const x = 3420 + i * 66 + gs() * 6, y = 2080 + gs() * 8; for (let k = 0; k < 4; k++) ribbon(wline(x + k * 5, y + rr(-4, 4), x + rr(30, 44) + k * 5, y - rr(16, 30), { bend: 0.1 }), rr(5, 9), c, rr(0.5, 0.85), {}); });
+  commit(PASTEL, { soft: 0.14 });
+  // a thumb drag across the lit sill edge, and dust that fell off the sticks
+  ribbon(wline(2180, 1712, 2330, 1724, { wob: 4 }), 40, [240, 190, 120], 0.35, { mw: 0.7 });
+  commit(SMUDGE, { blur: 8, op: 0.5 });
+  for (let i = 0; i < 900; i++) { const x = rr(0, W), y = rr(FYB + 60, H); const r = rr(1, 3.5); ribbon([[x, y], [x + r * 1.5, y + r * 0.4]], r, R() < 0.5 ? [255, 160, 70] : (R() < 0.5 ? [90, 150, 150] : [220, 214, 200]), rr(0.3, 0.8), { flat: true }); }
+  for (let i = 0; i < 500; i++) { const x = rr(0, W), y = rr(0, FYB); if (inPoly(x, y, openPoly)) continue; const r = rr(1, 3); ribbon([[x, y], [x + r * 1.5, y + r * 0.4]], r, R() < 0.5 ? [200, 120, 70] : [110, 100, 150], rr(0.3, 0.7), { flat: true }); }
+  commit(PASTEL, { soft: 0.14 });
+}
+/* ---- the canvas out ---- */
+{
+  const id = actx.createImageData(W, H), d = id.data;
+  for (let i = 0; i < N; i++) {
+    const j = i * 3, k = i * 4; const rel = 1 + (tooth[i] - 0.5) * 0.14 * (1 - 0.6 * Math.min(1, fill[i]));
+    d[k] = img[j] * rel; d[k + 1] = img[j + 1] * rel; d[k + 2] = img[j + 2] * rel; d[k + 3] = 255;
+  }
+  actx.putImageData(id, 0, 0);
+}
+})();
+</script>
+</body></html>

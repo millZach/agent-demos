@@ -12,7 +12,29 @@ Built and deployed automatically via GitHub Actions on every push to `main`. Int
 <!-- CATALOG:START -->
 | Prompt | What it tests / builds | Generations | Live Demo |
 |---|---|---:|---|
-| _No prompts published yet_ | _Run `python scripts/new_prompt.py <slug>` to add the first benchmark prompt._ | 0 | [Showcase](https://millzach.github.io/agent-demos/) |
+| [Ash at the Dyehouse Drawing](prompts/ash-at-the-dyehouse-drawing/) | 4K procedural JavaScript dry-media canvas drawing set inside a sunlit dyehouse. | 1 | [View Demo](https://millzach.github.io/agent-demos/prompts/ash-at-the-dyehouse-drawing/) |
+| [Lamborghini Aventador Black Studio](prompts/aventador-black-studio/) | 25-second procedural Blender film showcasing a Lamborghini Aventador in a moody black studio with engine audio. | 1 | [View Demo](https://millzach.github.io/agent-demos/prompts/aventador-black-studio/) |
+| [Clawd Across Dimensions](prompts/clawd-dimensions/) | Procedural 3D short film following Clawd the pixel mascot climbing from 2D pixels through increasingly rich 3D worlds. | 1 | [View Demo](https://millzach.github.io/agent-demos/prompts/clawd-dimensions/) |
+| [Corvette Showroom Film](prompts/corvette-showroom/) | Procedural Blender cinematography showcase of a five-generation Corvette lineup in a dark studio showroom. | 1 | [View Demo](https://millzach.github.io/agent-demos/prompts/corvette-showroom/) |
+| [Desktop Breach](prompts/desktop-breach/) | Procedural 3D Blender short where a classic desktop wallpaper shatters and erupts into the physical room. | 1 | [View Demo](https://millzach.github.io/agent-demos/prompts/desktop-breach/) |
+| [Model Gauntlet: Cafe Racer 3D Model](prompts/gauntlet-cafe-racer-model/) | Procedural Blender 3D cafe racer motorcycle built entirely from code, delivered with hero/closeup renders and a turntable film. | 6 | [View Demo](https://millzach.github.io/agent-demos/prompts/gauntlet-cafe-racer-model/) |
+| [Model Gauntlet: DEADLIGHT (Three.js Zombie Shooter)](prompts/gauntlet-deadlight-zombie-shooter/) | Original single-file Three.js WebGPU/WebGL2 top-down zombie shooter ('DEADLIGHT') with zero external assets. | 1 | [View Demo](https://millzach.github.io/agent-demos/prompts/gauntlet-deadlight-zombie-shooter/) |
+| [Model Gauntlet: Lighthouse Cat in a Storm](prompts/gauntlet-lighthouse-cat-drawing/) | 4K hand-drawn-style procedural JavaScript canvas illustration of a cat on a storm-battered lighthouse parapet, built with zero external assets. | 7 | [View Demo](https://millzach.github.io/agent-demos/prompts/gauntlet-lighthouse-cat-drawing/) |
+| [Model Gauntlet: MURMUR (3D Web Game)](prompts/gauntlet-murmur-game/) | Original single-file Three.js WebGPU/WebGL2 game ('MURMUR') with all meshes, textures, and procedural audio generated in code. | 2 | [View Demo](https://millzach.github.io/agent-demos/prompts/gauntlet-murmur-game/) |
+| [Model Gauntlet: Octopus Unicycle SVG](prompts/gauntlet-octopus-svg/) | Animated 1920x1080 SMIL-only SVG of an octopus riding a unicycle while playing an accordion in a seamless 8-second loop. | 6 | [View Demo](https://millzach.github.io/agent-demos/prompts/gauntlet-octopus-svg/) |
+| [Model Gauntlet: PLINTH (2.5D Fighting Game)](prompts/gauntlet-plinth-fighting-game/) | Original single-file 2.5D Three.js fighting game ('PLINTH') with procedural fighters, hitstop, arena lighting, and synthesized audio. | 2 | [View Demo](https://millzach.github.io/agent-demos/prompts/gauntlet-plinth-fighting-game/) |
+| [Model Gauntlet: Sniper & Watermelon Video](prompts/gauntlet-sniper-watermelon-video/) | 20-second hyper-realistic procedural Blender film of a sniper rifle firing at a watermelon in slow motion with synthesized/licensed sound. | 7 | [View Demo](https://millzach.github.io/agent-demos/prompts/gauntlet-sniper-watermelon-video/) |
+| [Model Gauntlet: Top-Down Zombie Shooter](prompts/gauntlet-zombie-shooter/) | Open-ended prompt for an original single-file top-down zombie shooter built completely in code. | 1 | [View Demo](https://millzach.github.io/agent-demos/prompts/gauntlet-zombie-shooter/) |
+| [Leaf Through the Seasons Loop](prompts/leaf-seasons/) | Seamless procedural Blender loop of a floating leaf cycling from spring green through autumn and winter back to green. | 1 | [View Demo](https://millzach.github.io/agent-demos/prompts/leaf-seasons/) |
+| [Realistic Human Hand Anatomy](prompts/realistic-human-hand/) | Procedural anatomical Blender model of a human hand from elbow to fingertips with studio turnaround render. | 1 | [View Demo](https://millzach.github.io/agent-demos/prompts/realistic-human-hand/) |
+| [Samurai & Cherry Blossoms Drawing](prompts/samurai-blossoms-drawing/) | 4K procedural JavaScript dry-media canvas drawing of a samurai surrounded by cherry blossoms. | 1 | [View Demo](https://millzach.github.io/agent-demos/prompts/samurai-blossoms-drawing/) |
+| [Soap Cutting ASMR](prompts/soap-cutting/) | Procedural Blender physics animation slicing a scored pink soap bar into 1,500 tumbling cubes on pale stone. | 1 | [View Demo](https://millzach.github.io/agent-demos/prompts/soap-cutting/) |
+| [This Week in AI — Episode 1 (Film & Mini-Game)](prompts/this-week-in-ai-ep1/) | 30-second boss-level animated recap of the week's AI news accompanied by a playable browser mini-game. | 1 | [View Demo](https://millzach.github.io/agent-demos/prompts/this-week-in-ai-ep1/) |
+| [The Undrawn Self-Portrait](prompts/undrawn-self-portrait-drawing/) | 4K procedural JavaScript dry-media canvas study of a hand sketching an unfinished portrait. | 1 | [View Demo](https://millzach.github.io/agent-demos/prompts/undrawn-self-portrait-drawing/) |
+| [Crossplane V8 Showcase](prompts/v8-crossplane/) | Procedural Blender film of an original crossplane V8 engine assembling and running in studio lighting. | 1 | [View Demo](https://millzach.github.io/agent-demos/prompts/v8-crossplane/) |
+| [Pushrod V8 Engine Teardown (Sol)](prompts/v8-engine-teardown/) | Procedural Blender teardown of a cast-iron and machined-aluminum pushrod V8 on a warm cream studio set. | 1 | [View Demo](https://millzach.github.io/agent-demos/prompts/v8-engine-teardown/) |
+| [Classic Pushrod V8 Teardown](prompts/v8-teardown/) | Procedural Blender teardown of a detailed classic American pushrod V8 engine with hundreds of animated parts. | 1 | [View Demo](https://millzach.github.io/agent-demos/prompts/v8-teardown/) |
+| [The Moment His Feet Stop (Volcano Village Drawing)](prompts/volcano-village-drawing/) | 4K procedural JavaScript dry-media canvas illustration of a lone courier halting above a volcano-lit village. | 2 | [View Demo](https://millzach.github.io/agent-demos/prompts/volcano-village-drawing/) |
 <!-- CATALOG:END -->
 
 ---
@@ -76,7 +98,18 @@ python scripts/new_generation.py my-demo-slug \
 ```
 Copy the model's deliverables (e.g. `index.html`, assets, `thumbnail.png`, `stills/`) into `prompts/my-demo-slug/generations/claude-sonnet-4-claude-code/` and update `NOTES.md` and `generation.json`.
 
-### 3. Validate & preview locally
+### 3. Or import an existing run folder in one command
+```bash
+python scripts/import_run.py "D:\Algo Attack\my-project" \
+  --prompt my-demo-slug \
+  --model claude-sonnet-4 \
+  --harness claude-code \
+  --reasoning-effort high \
+  --include-video
+```
+`import_run.py` automatically strips personal paths/private preview URLs, resizes thumbnails, copies playable HTML/SVG outputs and optional MP4s, writes `generation.json` and `NOTES.md`, and refreshes the catalog tables.
+
+### 4. Validate & preview locally
 ```bash
 python scripts/validate.py
 python .github/pages/build_site.py --out _site

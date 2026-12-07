@@ -1,0 +1,16 @@
+{
+  "label": "Claude Opus 5.5 (Gauntlet)",
+  "model": "claude-opus-5-5",
+  "harness": "claude-code",
+  "reasoning_effort": "default",
+  "date": "2026-11-18",
+  "category": "interactive-web",
+  "build_time_minutes": null,
+  "hardware": "",
+  "entry_html": "drawing.html",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [],
+  "media": [],
+  "source_links": [],
+  "notes": "Self-contained 3840x2160 procedural JavaScript canvas drawing with seeded RNG."
+}

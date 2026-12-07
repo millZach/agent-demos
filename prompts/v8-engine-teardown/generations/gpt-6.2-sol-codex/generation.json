@@ -1,0 +1,23 @@
+{
+  "label": "GPT-6.2 Sol (xhigh)",
+  "model": "gpt-6.2-sol",
+  "harness": "codex",
+  "reasoning_effort": "xhigh",
+  "date": "2026-11-17",
+  "category": "video-blender",
+  "build_time_minutes": null,
+  "hardware": "",
+  "entry_html": "",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "stills/contact-sheet.jpg"
+  ],
+  "media": [
+    {
+      "label": "Final MP4",
+      "path": "final.mp4"
+    }
+  ],
+  "source_links": [],
+  "notes": "Procedural Blender teardown of a cast-iron and machined-aluminum pushrod V8 on a warm cream studio set."
+}

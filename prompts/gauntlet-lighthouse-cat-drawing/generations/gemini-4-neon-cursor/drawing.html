@@ -1,0 +1,3071 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lighthouse Watch — Dry Media on Pastel Paper</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #141820; display: flex; align-items: center; justify-content: center; min-height: 100vh; overflow: hidden; }
+  canvas { max-width: 100vw; max-height: 100vh; width: auto; height: auto; box-shadow: 0 20px 80px rgba(0,0,0,0.75); }
+</style>
+</head>
+<body>
+<canvas id="art" width="3840" height="2160"></canvas>
+<script id="draw">
+(function () {
+"use strict";
+// ===== 00-core.js =====
+// Core deterministic math, seeded PRNG, noise, splines, color & scene layout
+
+const W = 3840;
+const H = 2160;
+
+function createRng(seed) {
+  let s = (seed >>> 0) || 1;
+  function rand() {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+  return {
+    rand,
+    range(a, b) { return a + (b - a) * rand(); },
+    int(a, b) { return Math.floor(a + (b - a + 1) * rand()); },
+    chance(p) { return rand() < p; },
+    pick(arr) { return arr[Math.floor(rand() * arr.length)]; },
+    gauss() {
+      const u = Math.max(1e-7, rand());
+      const v = rand();
+      return Math.sqrt(-2 * Math.log(u)) * Math.cos(6.2831853 * v);
+    },
+    fork(salt) { return createRng((s ^ Math.imul(salt | 0, 0x9e3779b1)) >>> 0); }
+  };
+}
+
+function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
+function lerp(a, b, t) { return a + (b - a) * t; }
+function smoothstep(e0, e1, x) {
+  const t = clamp((x - e0) / (e1 - e0 || 1e-6), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+function dist(x0, y0, x1, y1) { return Math.hypot(x1 - x0, y1 - y0); }
+
+function hash2(ix, iy, seed) {
+  let h = (Math.imul(ix | 0, 374761393) + Math.imul(iy | 0, 668265263) + Math.imul(seed | 0, 1442695041)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+function noise2D(x, y, seed) {
+  const ix = Math.floor(x);
+  const iy = Math.floor(y);
+  const fx = x - ix;
+  const fy = y - iy;
+  const ux = fx * fx * (3 - 2 * fx);
+  const uy = fy * fy * (3 - 2 * fy);
+  const a = hash2(ix, iy, seed);
+  const b = hash2(ix + 1, iy, seed);
+  const c = hash2(ix, iy + 1, seed);
+  const d = hash2(ix + 1, iy + 1, seed);
+  return lerp(lerp(a, b, ux), lerp(c, d, ux), uy);
+}
+
+function fbm2D(x, y, octaves, seed) {
+  let val = 0, amp = 0.5, freq = 1, norm = 0;
+  for (let i = 0; i < octaves; i++) {
+    val += amp * noise2D(x * freq, y * freq, seed + i * 97);
+    norm += amp;
+    amp *= 0.5;
+    freq *= 2.03;
+  }
+  return val / norm;
+}
+
+function mixRGB(c0, c1, t) {
+  return [
+    lerp(c0[0], c1[0], t),
+    lerp(c0[1], c1[1], t),
+    lerp(c0[2], c1[2], t),
+  ];
+}
+
+function jitterRGB(c, amt, rng) {
+  return [
+    clamp(c[0] + rng.range(-amt, amt), 0, 255),
+    clamp(c[1] + rng.range(-amt, amt), 0, 255),
+    clamp(c[2] + rng.range(-amt, amt), 0, 255),
+  ];
+}
+
+function sampleCatmullRom(pts, segsPerSpan) {
+  if (pts.length < 2) return pts.slice();
+  const out = [];
+  const n = pts.length;
+  for (let i = 0; i < n - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)];
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    const p3 = pts[Math.min(n - 1, i + 2)];
+    for (let s = 0; s < segsPerSpan; s++) {
+      const t = s / segsPerSpan;
+      const t2 = t * t;
+      const t3 = t2 * t;
+      const x = 0.5 * ((2 * p1[0]) + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3);
+      const y = 0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3);
+      out.push([x, y]);
+    }
+  }
+  out.push(pts[n - 1]);
+  return out;
+}
+
+function cubicPts(p0, p1, p2, p3, steps) {
+  const out = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const mt = 1 - t;
+    const x = mt * mt * mt * p0[0] + 3 * mt * mt * t * p1[0] + 3 * mt * t * t * p2[0] + t * t * t * p3[0];
+    const y = mt * mt * mt * p0[1] + 3 * mt * mt * t * p1[1] + 3 * mt * t * t * p2[1] + t * t * t * p3[1];
+    out.push([x, y]);
+  }
+  return out;
+}
+
+function wobbleLine(x0, y0, x1, y1, steps, amp, rng) {
+  const pts = [];
+  const dx = x1 - x0;
+  const dy = y1 - y0;
+  const len = Math.hypot(dx, dy) || 1;
+  const nx = -dy / len;
+  const ny = dx / len;
+  const phase = rng.range(0, 6.283);
+  const bow = rng.range(-amp * 0.65, amp * 0.65);
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const arch = Math.sin(t * Math.PI) * bow;
+    const trem = Math.sin(t * 9.5 + phase) * amp * 0.35 + rng.range(-amp * 0.3, amp * 0.3);
+    const off = (arch + trem) * Math.sin(Math.min(1, t * 4) * Math.PI * 0.5);
+    pts.push([lerp(x0, x1, t) + nx * off, lerp(y0, y1, t) + ny * off]);
+  }
+  return pts;
+}
+
+function arcPts(cx, cy, rx, ry, a0, a1, steps, wobble, rng) {
+  const pts = [];
+  const ph = rng ? rng.range(0, 6.28) : 0;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const a = lerp(a0, a1, t);
+    const w = wobble && rng ? (Math.sin(t * 11 + ph) * wobble * 0.6 + rng.range(-wobble * 0.4, wobble * 0.4)) : 0;
+    pts.push([cx + Math.cos(a) * (rx + w), cy + Math.sin(a) * (ry + w)]);
+  }
+  return pts;
+}
+
+function pointInPoly(x, y, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const xi = poly[i][0], yi = poly[i][1];
+    const xj = poly[j][0], yj = poly[j][1];
+    const inter = ((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / ((yj - yi) || 1e-9) + xi);
+    if (inter) inside = !inside;
+  }
+  return inside;
+}
+
+// Shared Scene Layout (3840x2160) so storm, beam, window, sill, lamp, cat, mug align seamlessly
+const LAYOUT = {
+  winLeft: 470,
+  winRight: 3370,
+  winBottom: 1520,
+  // Gently arched curved-tower watch-room window top
+  winTopY(x) {
+    const nx = (x - 1920) / 1450;
+    return 170 + nx * nx * 130;
+  },
+  inWindow(x, y, pad = 0) {
+    return x >= this.winLeft - pad && x <= this.winRight + pad &&
+           y >= this.winTopY(x) - pad && y <= this.winBottom + pad;
+  },
+  // Two thick wooden mullions dividing 3 bays (left, wide center, right)
+  mullionL: 1235,
+  mullionR: 2595,
+  mullionW: 62,
+  transomY(x) {
+    const nx = (x - 1920) / 1450;
+    return 660 + nx * nx * 52;
+  },
+  horizonY: 1095,
+  // Lighthouse beam originates from the upper-left lantern gallery right above our watch room
+  beamOrigin: [240, 120],
+  beamAngle: 0.205, // sweeping diagonally right and slightly down across the stormy sky
+  // Focal hero coordinates
+  lamp: { cx: 935, baseY: 1845, flameX: 935, flameY: 1410 },
+  cat:  { cx: 1935, cy: 1685, headX: 1665, headY: 1645, pawX: 1660, pawY: 1715 },
+  mug:  { cx: 2820, baseY: 1895, topY: 1645, rx: 125 },
+  sillFrontY(x) {
+    const nx = (x - 1920) / 1920;
+    return 2045 + nx * nx * 38;
+  }
+};
+
+// Shared 90s Anime OVA inspired Dry-Media Color Palette
+const PAL = {
+  // Paper & charcoal
+  paperDark:    [30, 38, 53],
+  charcoalDeep: [11, 13, 19],
+  charcoalMid:  [26, 30, 41],
+  charcoalWarm: [34, 27, 29],
+  // Storm sky (Prussian / indigo / bruised slate-violet / lightning cyan)
+  skyAbyss:     [16, 23, 40],
+  skyPrussian:  [25, 42, 68],
+  skySlate:     [47, 65, 92],
+  skyViolet:    [56, 51, 84],
+  cloudMid:     [68, 86, 114],
+  cloudCyan:    [138, 198, 218],
+  cloudIce:     [208, 236, 248],
+  lightningCore:[248, 253, 255],
+  lightningHalo:[152, 224, 248],
+  lightningLav: [182, 178, 240],
+  // Great lighthouse beam
+  beamCore:     [255, 249, 222],
+  beamGold:     [248, 214, 132],
+  beamAmber:    [224, 165, 86],
+  // Black-green storm ocean & foam
+  seaAbyss:     [10, 24, 26],
+  seaViridian:  [18, 52, 54],
+  seaEmerald:   [32, 92, 88],
+  seaTealLit:   [72, 152, 146],
+  seaFoamIce:   [198, 230, 234],
+  seaFoamWhite: [244, 248, 250],
+  rockDark:     [15, 20, 27],
+  rockWet:      [44, 62, 74],
+  // Warm interior & oil lamp (90s anime golden bloom + rose halation)
+  flameWhite:   [255, 253, 242],
+  lampButter:   [255, 230, 145],
+  lampGold:     [248, 182, 68],
+  lampOrange:   [232, 126, 46],
+  lampRose:     [184, 88, 92],
+  lampPlum:     [86, 48, 78],
+  brassDark:    [58, 38, 22],
+  brassMid:     [148, 104, 46],
+  brassBright:  [238, 198, 112],
+  // Old painted wood (faded seafoam-slate peeling over raw weathered wood)
+  paintSage:    [112, 134, 136],
+  paintCream:   [182, 178, 162],
+  paintShadow:  [48, 60, 72],
+  woodRaw:      [98, 72, 54],
+  woodDark:     [46, 33, 27],
+  // Stone masonry & deep sill
+  stoneDark:    [34, 40, 54],
+  stoneMid:     [64, 70, 84],
+  stoneWarm:    [122, 102, 86],
+  stoneGold:    [186, 146, 98],
+  // Cozy folded wool blanket (warm terracotta, ochre, heather plum, walnut, cream)
+  woolRust:     [152, 66, 44],
+  woolTerrac:   [196, 102, 58],
+  woolOchre:    [214, 158, 82],
+  woolWalnut:   [72, 42, 34],
+  woolPlum:     [82, 46, 62],
+  woolCream:    [224, 204, 172],
+  // Orange tabby cat
+  catCream:     [248, 226, 184],
+  catApricot:   [245, 178, 96],
+  catMarmalade: [228, 128, 48],
+  catCopper:    [194, 88, 34],
+  catSienna:    [136, 54, 24],
+  catUmber:     [68, 30, 22],
+  catShadowCool:[78, 62, 92],
+  catNosePink:  [226, 138, 126],
+  // Chipped enamel mug
+  mugCream:     [218, 212, 194],
+  mugBlue:      [148, 176, 182],
+  mugRimNavy:   [26, 42, 74],
+  mugIron:      [24, 22, 24],
+  mugRust:      [134, 58, 34],
+  // Conté / chalk accents
+  conteSang:    [162, 82, 58],
+  whiteChalk:   [246, 244, 238],
+  warmChalk:    [255, 244, 214],
+};
+
+
+// ===== 01-media.js =====
+// Physical Dry-Media & Toothed Blue-Grey Pastel Paper Rasterizer (Round 3 — Pure Organic Felt Tooth)
+// Zero mathematical grid lines: true irregular cold-press pastel paper grain & physical pigment-tooth interaction.
+
+class DryCanvas {
+  constructor(w, h, seed) {
+    this.w = w;
+    this.h = h;
+    this.rng = createRng(seed);
+    const n = w * h;
+    this.img = new Uint8ClampedArray(n * 4);
+    this.paperBase = new Uint8Array(n * 3);
+    this.tooth = new Uint8Array(n);
+    this.load = new Uint8Array(n);
+    this.clipFn = null;
+    this._initPaper(seed);
+  }
+
+  // Smooth periodic value noise tile (bilinearly interpolated organic bumps, zero sine-wave grids!)
+  _makeOrganicTile(tileSize, gridCells, seed) {
+    const grid = new Float32Array(gridCells * gridCells);
+    for (let gy = 0; gy < gridCells; gy++) {
+      for (let gx = 0; gx < gridCells; gx++) {
+        grid[gy * gridCells + gx] = hash2(gx, gy, seed);
+      }
+    }
+    const tile = new Float32Array(tileSize * tileSize);
+    const scale = gridCells / tileSize;
+    for (let y = 0; y < tileSize; y++) {
+      const fy = y * scale;
+      const iy0 = Math.floor(fy) % gridCells;
+      const iy1 = (iy0 + 1) % gridCells;
+      const ty = fy - Math.floor(fy);
+      const uy = ty * ty * (3 - 2 * ty);
+      const r0 = iy0 * gridCells, r1 = iy1 * gridCells;
+      const outRow = y * tileSize;
+      for (let x = 0; x < tileSize; x++) {
+        const fx = x * scale;
+        const ix0 = Math.floor(fx) % gridCells;
+        const ix1 = (ix0 + 1) % gridCells;
+        const tx = fx - Math.floor(fx);
+        const ux = tx * tx * (3 - 2 * tx);
+        const a = grid[r0 + ix0], b = grid[r0 + ix1];
+        const c = grid[r1 + ix0], d = grid[r1 + ix1];
+        tile[outRow + x] = lerp(lerp(a, b, ux), lerp(c, d, ux), uy);
+      }
+    }
+    return tile;
+  }
+
+  _initPaper(seed) {
+    const { w, h, img, tooth, paperBase } = this;
+    // Four coprime periodic organic noise tiles -> zero visible tiling & zero regular grid lines across 3840x2160!
+    const S1 = 509, S2 = 383, S3 = 251, S4 = 613;
+    const finePebble = this._makeOrganicTile(S1, 145, seed + 11); // ~3.5px crisp cold-press felt bumps
+    const microPebble = this._makeOrganicTile(S3, 125, seed + 37); // ~2.0px fine sandy grit
+    const medFiber = this._makeOrganicTile(S2, 34, seed + 73);    // ~11px cotton paper pulp clumps
+    const broadCloud = this._makeOrganicTile(S4, 11, seed + 109); // ~55px gentle handmade sheet density variation
+
+    // Build organic cold-press paper heightfield
+    for (let y = 0; y < h; y++) {
+      const y1 = (y % S1) * S1;
+      const y2 = (y % S2) * S2;
+      const y3 = (y % S3) * S3;
+      const y4 = (y % S4) * S4;
+      const rowOff = y * w;
+      for (let x = 0; x < w; x++) {
+        const g1 = finePebble[y1 + (x % S1)];
+        const g2 = medFiber[y2 + (x % S2)];
+        const g3 = microPebble[y3 + (x % S3)];
+        const g4 = broadCloud[y4 + (x % S4)];
+        const micro = hash2(x, y, seed + 409);
+        // True isotropic handmade pastel paper felt tooth (just like hand-06-soft-pastel & hand-10-carbon-white-chalk!)
+        let tv = g1 * 0.44 + g3 * 0.28 + g2 * 0.14 + g4 * 0.06 + micro * 0.14;
+        tv = clamp((tv - 0.14) * 1.32, 0, 1);
+        tooth[rowOff + x] = (tv * 255) | 0;
+      }
+    }
+
+    // Add tiny subtle random handmade paper cotton fibers (short pale/dark organic hairlines embedded in the sheet)
+    const fRng = createRng(seed + 911);
+    for (let f = 0; f < 1800; f++) {
+      const fx = fRng.range(0, w), fy = fRng.range(0, h);
+      const ang = fRng.range(0, Math.PI * 2);
+      const flen = fRng.range(4, 15);
+      const delta = fRng.chance(0.55) ? 18 : -16;
+      const steps = Math.ceil(flen);
+      for (let s = 0; s <= steps; s++) {
+        const px = Math.round(fx + Math.cos(ang) * s);
+        const py = Math.round(fy + Math.sin(ang) * s);
+        if (px >= 0 && px < w && py >= 0 && py < h) {
+          const idx = py * w + px;
+          tooth[idx] = clamp(tooth[idx] + delta, 0, 255);
+        }
+      }
+    }
+
+    // Render dark blue-grey pastel paper (Canson Mi-Teintes twilight slate-indigo) with subtle raking micro-emboss
+    for (let y = 0; y < h; y++) {
+      const ny = (y / h - 0.5) * 2;
+      const rowOff = y * w;
+      const prevRow = Math.max(0, y - 1) * w;
+      const y4 = (y % S4) * S4;
+      for (let x = 0; x < w; x++) {
+        const idx = rowOff + x;
+        const nx = (x / w - 0.5) * 2;
+        const tNow = tooth[idx];
+        const tPrev = tooth[prevRow + Math.max(0, x - 1)];
+        const emboss = (tNow - tPrev) * 0.062;
+        const mottle = (broadCloud[y4 + (x % S4)] - 0.5) * 12;
+        const vig = 1.0 - (nx * nx * 0.09 + ny * ny * 0.07);
+        const speckH = hash2(x >> 1, y >> 1, seed + 881);
+        const speck = speckH > 0.993 ? 8 : speckH < 0.008 ? -6 : 0;
+
+        const r = clamp((30 + mottle * 0.7 + emboss + speck) * vig, 14, 68);
+        const g = clamp((39 + mottle * 0.85 + emboss * 1.05 + speck * 0.85) * vig, 18, 80);
+        const b = clamp((54 + mottle * 1.05 + emboss * 1.15 + speck * 0.65) * vig, 25, 98);
+
+        const p3 = idx * 3;
+        paperBase[p3] = r; paperBase[p3 + 1] = g; paperBase[p3 + 2] = b;
+        const p4 = idx * 4;
+        img[p4] = r; img[p4 + 1] = g; img[p4 + 2] = b; img[p4 + 3] = 255;
+      }
+    }
+  }
+
+  dabTooth(cx, cy, rx, ry, angle, r, g, b, alpha, pressure, mode, grainSoft, shapeSeed) {
+    if (alpha <= 0.002 || rx < 0.35 || ry < 0.35) return;
+    const { w, h, img, tooth, load, clipFn } = this;
+    const ca = Math.cos(angle);
+    const sa = Math.sin(angle);
+    const ex = Math.abs(rx * ca) + Math.abs(ry * sa) + 1.5;
+    const ey = Math.abs(rx * sa) + Math.abs(ry * ca) + 1.5;
+    const x0 = Math.max(0, Math.floor(cx - ex));
+    const x1 = Math.min(w - 1, Math.ceil(cx + ex));
+    const y0 = Math.max(0, Math.floor(cy - ey));
+    const y1 = Math.min(h - 1, Math.ceil(cy + ey));
+    if (x0 > x1 || y0 > y1) return;
+
+    const invRx = 1 / rx;
+    const invRy = 1 / ry;
+    const soft = grainSoft || 0.24;
+    const inv2Soft = 1 / (2 * soft);
+    const ph1 = (shapeSeed || 0) * 6.283;
+    const ph2 = ph1 * 1.7 + 1.1;
+
+    for (let y = y0; y <= y1; y++) {
+      const dy = y - cy;
+      const rowOff = y * w;
+      for (let x = x0; x <= x1; x++) {
+        const dx = x - cx;
+        const lx = (dx * ca + dy * sa) * invRx;
+        const ly = (-dx * sa + dy * ca) * invRy;
+        const r2 = lx * lx + ly * ly;
+        if (r2 >= 1.16) continue;
+
+        const edgeJitter = 0.07 * Math.sin(lx * 3.1 + ph1) + 0.06 * Math.cos(ly * 3.7 + ph2);
+        const d2 = r2 + edgeJitter;
+        if (d2 >= 1.0) continue;
+
+        let clipMul = 1.0;
+        if (clipFn) {
+          clipMul = clipFn(x, y);
+          if (clipMul <= 0.005) continue;
+        }
+
+        const falloff = 1.0 - d2;
+        const edgeProf = Math.min(1.0, falloff * 1.45);
+        const localP = pressure * (0.38 + 0.62 * edgeProf) * clipMul;
+
+        const idx = rowOff + x;
+        const th = tooth[idx] * 0.0039215686;
+        const existingLoad = load[idx] * 0.0039215686;
+        const thresh = 1.0 - localP * (mode === 4 ? 1.32 : 1.18) + existingLoad * 0.05;
+        let catchT = (th - (thresh - soft)) * inv2Soft;
+        if (catchT <= 0) continue;
+        if (catchT > 1) catchT = 1;
+        catchT = catchT * catchT * (3 - 2 * catchT);
+
+        let a = alpha * catchT * (0.35 + 0.65 * edgeProf) * clipMul;
+        if (a <= 0.003) continue;
+        if (a > 0.96) a = 0.96;
+
+        const p4 = idx * 4;
+        const dr = img[p4];
+        const dg = img[p4 + 1];
+        const db = img[p4 + 2];
+
+        if (mode === 0 || mode === 4) {
+          img[p4]     = dr + (r - dr) * a;
+          img[p4 + 1] = dg + (g - dg) * a;
+          img[p4 + 2] = db + (b - db) * a;
+        } else if (mode === 1) {
+          const tr = Math.min(dr, r + (dr - r) * 0.12);
+          const tg = Math.min(dg, g + (dg - g) * 0.12);
+          const tb = Math.min(db, b + (db - b) * 0.12);
+          img[p4]     = dr + (tr - dr) * a;
+          img[p4 + 1] = dg + (tg - dg) * a;
+          img[p4 + 2] = db + (tb - db) * a;
+        } else if (mode === 2) {
+          const sr = 255 - ((255 - dr) * (255 - r)) * 0.0039215686;
+          const sg = 255 - ((255 - dg) * (255 - g)) * 0.0039215686;
+          const sb = 255 - ((255 - db) * (255 - b)) * 0.0039215686;
+          img[p4]     = dr + (sr - dr) * a;
+          img[p4 + 1] = dg + (sg - dg) * a;
+          img[p4 + 2] = db + (sb - db) * a;
+        } else {
+          const mr = dr * 0.35 + r * 0.65;
+          const mg = dg * 0.35 + g * 0.65;
+          const mb = db * 0.35 + b * 0.65;
+          img[p4]     = dr + (mr - dr) * a;
+          img[p4 + 1] = dg + (mg - dg) * a;
+          img[p4 + 2] = db + (mb - db) * a;
+        }
+
+        const nl = load[idx] + a * 26;
+        load[idx] = nl > 255 ? 255 : nl;
+      }
+    }
+  }
+
+  drawStroke(pts, opts) {
+    if (!pts || pts.length < 2) return;
+    const rng = opts.rng || this.rng;
+    const tool = opts.tool || "pastel";
+    const col = opts.color || PAL.whiteChalk;
+    const baseW = opts.width || (tool === "pastel" ? 32 : tool === "pencil" ? 3.2 : tool === "charcoal" ? 6 : tool === "chalk" ? 6 : 2.6);
+    const alpha = opts.alpha !== undefined ? opts.alpha : (tool === "pastel" ? 0.38 : tool === "pencil" ? 0.54 : tool === "charcoal" ? 0.58 : tool === "chalk" ? 0.72 : 0.34);
+    const basePress = opts.pressure !== undefined ? opts.pressure : (tool === "pastel" ? 0.62 : tool === "pencil" ? 0.68 : tool === "charcoal" ? 0.66 : tool === "chalk" ? 0.74 : 0.45);
+    const mode = opts.mode !== undefined ? opts.mode : (tool === "charcoal" ? 1 : 0);
+    const wobble = opts.wobble !== undefined ? opts.wobble : (tool === "pencil" ? 0.85 : tool === "pastel" ? 2.2 : 1.4);
+    const taperIn = opts.taperIn !== undefined ? opts.taperIn : 0.14;
+    const taperOut = opts.taperOut !== undefined ? opts.taperOut : 0.20;
+    const colorVar = opts.colorVar !== undefined ? opts.colorVar : (tool === "pastel" ? 8 : 5);
+    const aspect = opts.aspect !== undefined ? opts.aspect : (tool === "pastel" ? 0.48 : tool === "charcoal" ? 0.72 : 0.88);
+    const grainSoft = opts.grainSoft !== undefined ? opts.grainSoft : (tool === "pastel" ? 0.24 : tool === "chalk" ? 0.16 : tool === "pencil" ? 0.19 : 0.22);
+    const stickAngle = opts.stickAngle;
+    const skipRate = opts.skipRate !== undefined ? opts.skipRate : (tool === "charcoal" ? 0.06 : tool === "chalk" ? 0.05 : 0.015);
+
+    const lens = [0];
+    let totalLen = 0;
+    for (let i = 1; i < pts.length; i++) {
+      totalLen += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      lens.push(totalLen);
+    }
+    if (totalLen < 0.5) return;
+
+    const approxRx = Math.max(1.0, baseW * 0.5 * aspect);
+    const stepPx = opts.step || clamp(approxRx * 0.62, 1.3, tool === "pastel" ? 11.5 : 4.2);
+    const numSteps = Math.max(2, Math.ceil(totalLen / stepPx));
+    const pPhase = rng.range(0, 6.283);
+    const pFreq = rng.range(2.0, 4.8);
+    const wPhase = rng.range(0, 6.283);
+    const wFreq = rng.range(3.2, 8.2);
+    const strokeCol = jitterRGB(col, colorVar, rng);
+
+    let segIdx = 0;
+    for (let i = 0; i <= numSteps; i++) {
+      const t = i / numSteps;
+      const targetD = t * totalLen;
+      while (segIdx < lens.length - 2 && lens[segIdx + 1] < targetD) segIdx++;
+      const segLen = (lens[segIdx + 1] - lens[segIdx]) || 1;
+      const lt = clamp((targetD - lens[segIdx]) / segLen, 0, 1);
+
+      const pA = pts[segIdx];
+      const pB = pts[segIdx + 1];
+      const bx = lerp(pA[0], pB[0], lt);
+      const by = lerp(pA[1], pB[1], lt);
+      const ang = Math.atan2(pB[1] - pA[1], pB[0] - pA[0]);
+
+      const nx = -Math.sin(ang);
+      const ny = Math.cos(ang);
+      const wOff = (Math.sin(t * wFreq + wPhase) * 0.65 + rng.range(-0.35, 0.35)) * wobble;
+      const x = bx + nx * wOff;
+      const y = by + ny * wOff;
+
+      let env = 1.0;
+      if (taperIn > 0 && t < taperIn) env *= smoothstep(0, taperIn, t);
+      if (taperOut > 0 && t > 1 - taperOut) env *= smoothstep(0, taperOut, 1 - t);
+      const wave = 0.86 + 0.14 * Math.sin(t * pFreq + pPhase) + rng.range(-0.06, 0.06);
+      const press = clamp(basePress * env * wave, 0.05, 1.0);
+
+      if (skipRate > 0 && press < 0.42 && rng.chance(skipRate)) continue;
+
+      const curW = baseW * (0.58 + 0.48 * env) * rng.range(0.93, 1.07);
+      const ry = curW * 0.5;
+      const rx = Math.max(0.85, ry * aspect);
+      const dabAng = stickAngle !== undefined ? stickAngle + rng.range(-0.1, 0.1) : ang + rng.range(-0.12, 0.12);
+
+      const cr = clamp(strokeCol[0] + rng.range(-3.5, 3.5), 0, 255);
+      const cg = clamp(strokeCol[1] + rng.range(-3.5, 3.5), 0, 255);
+      const cb = clamp(strokeCol[2] + rng.range(-3.5, 3.5), 0, 255);
+
+      this.dabTooth(x, y, rx, ry, dabAng, cr, cg, cb, alpha * (0.45 + 0.55 * env), press, mode, grainSoft, rng.rand());
+
+      if ((tool === "charcoal" || tool === "pastel" || tool === "chalk") && opts.dust !== false && rng.chance(tool === "charcoal" ? 0.14 : 0.07)) {
+        const dOff = rng.range(-curW * 0.62, curW * 0.62);
+        const dx = x + nx * dOff + rng.range(-3, 3);
+        const dy = y + ny * dOff + rng.range(-3, 3);
+        this.dabTooth(dx, dy, rng.range(1.0, 2.5), rng.range(1.0, 2.5), rng.range(0, 3.14), cr, cg, cb, alpha * 0.30, press * 0.42, mode, 0.16, rng.rand());
+      }
+    }
+  }
+
+  smudgeStroke(pts, opts = {}) {
+    if (!pts || pts.length < 2) return;
+    const { w, h, img, tooth, clipFn } = this;
+    const radius = opts.radius || 32;
+    const strength = opts.strength !== undefined ? opts.strength : 0.50;
+    const stepPx = opts.step || Math.max(3.5, radius * 0.28);
+
+    const lens = [0];
+    let totalLen = 0;
+    for (let i = 1; i < pts.length; i++) {
+      totalLen += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      lens.push(totalLen);
+    }
+    if (totalLen < 1) return;
+
+    const numSteps = Math.max(2, Math.ceil(totalLen / stepPx));
+    let pickR = -1, pickG = 0, pickB = 0;
+    let segIdx = 0;
+
+    for (let i = 0; i <= numSteps; i++) {
+      const t = i / numSteps;
+      const targetD = t * totalLen;
+      while (segIdx < lens.length - 2 && lens[segIdx + 1] < targetD) segIdx++;
+      const segLen = (lens[segIdx + 1] - lens[segIdx]) || 1;
+      const lt = clamp((targetD - lens[segIdx]) / segLen, 0, 1);
+      const cx = lerp(pts[segIdx][0], pts[segIdx + 1][0], lt);
+      const cy = lerp(pts[segIdx][1], pts[segIdx + 1][1], lt);
+
+      const env = Math.sin(Math.min(1, t * 4) * Math.PI * 0.5) * Math.sin(Math.min(1, (1 - t) * 4) * Math.PI * 0.5);
+      const rad = radius * (0.76 + 0.24 * env);
+      const r2Max = rad * rad;
+      const x0 = Math.max(0, Math.floor(cx - rad));
+      const x1 = Math.min(w - 1, Math.ceil(cx + rad));
+      const y0 = Math.max(0, Math.floor(cy - rad));
+      const y1 = Math.min(h - 1, Math.ceil(cy + rad));
+
+      let sr = 0, sg = 0, sb = 0, sw = 0;
+      for (let y = y0; y <= y1; y += 2) {
+        const dy = y - cy;
+        const row = y * w;
+        for (let x = x0; x <= x1; x += 2) {
+          const dx = x - cx;
+          const d2 = dx * dx + dy * dy;
+          if (d2 >= r2Max) continue;
+          const wt = 1 - d2 / r2Max;
+          const p4 = (row + x) * 4;
+          sr += img[p4] * wt; sg += img[p4 + 1] * wt; sb += img[p4 + 2] * wt; sw += wt;
+        }
+      }
+      if (sw <= 0) continue;
+      sr /= sw; sg /= sw; sb /= sw;
+      if (pickR < 0) { pickR = sr; pickG = sg; pickB = sb; continue; }
+
+      const effStr = strength * (0.35 + 0.65 * env);
+      for (let y = y0; y <= y1; y++) {
+        const dy = y - cy;
+        const row = y * w;
+        for (let x = x0; x <= x1; x++) {
+          const dx = x - cx;
+          const d2 = dx * dx + dy * dy;
+          if (d2 >= r2Max) continue;
+          let cm = 1;
+          if (clipFn) { cm = clipFn(x, y); if (cm <= 0.01) continue; }
+          const fall = 1 - d2 / r2Max;
+          const idx = row + x;
+          const th = 0.62 + 0.38 * (tooth[idx] * 0.0039215686);
+          const a = effStr * fall * fall * th * cm;
+          const p4 = idx * 4;
+          img[p4]     = img[p4]     + (pickR - img[p4])     * a;
+          img[p4 + 1] = img[p4 + 1] + (pickG - img[p4 + 1]) * a;
+          img[p4 + 2] = img[p4 + 2] + (pickB - img[p4 + 2]) * a;
+        }
+      }
+      pickR = lerp(pickR, sr, 0.34);
+      pickG = lerp(pickG, sg, 0.34);
+      pickB = lerp(pickB, sb, 0.34);
+    }
+  }
+
+  eraseStroke(pts, opts = {}) {
+    if (!pts || pts.length < 2) return;
+    const { w, h, img, tooth, paperBase, load } = this;
+    const radius = opts.radius || 18;
+    const strength = opts.strength !== undefined ? opts.strength : 0.52;
+    const stepPx = Math.max(2, radius * 0.3);
+
+    const lens = [0];
+    let totalLen = 0;
+    for (let i = 1; i < pts.length; i++) {
+      totalLen += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      lens.push(totalLen);
+    }
+    if (totalLen < 1) return;
+    const numSteps = Math.max(2, Math.ceil(totalLen / stepPx));
+    let segIdx = 0;
+
+    for (let i = 0; i <= numSteps; i++) {
+      const t = i / numSteps;
+      const targetD = t * totalLen;
+      while (segIdx < lens.length - 2 && lens[segIdx + 1] < targetD) segIdx++;
+      const segLen = (lens[segIdx + 1] - lens[segIdx]) || 1;
+      const lt = clamp((targetD - lens[segIdx]) / segLen, 0, 1);
+      const cx = lerp(pts[segIdx][0], pts[segIdx + 1][0], lt);
+      const cy = lerp(pts[segIdx][1], pts[segIdx + 1][1], lt);
+
+      const r2Max = radius * radius;
+      const x0 = Math.max(0, Math.floor(cx - radius));
+      const x1 = Math.min(w - 1, Math.ceil(cx + radius));
+      const y0 = Math.max(0, Math.floor(cy - radius));
+      const y1 = Math.min(h - 1, Math.ceil(cy + radius));
+
+      for (let y = y0; y <= y1; y++) {
+        const dy = y - cy;
+        const row = y * w;
+        for (let x = x0; x <= x1; x++) {
+          const dx = x - cx;
+          const d2 = dx * dx + dy * dy;
+          if (d2 >= r2Max) continue;
+          const idx = row + x;
+          const th = tooth[idx] * 0.0039215686;
+          const lift = smoothstep(0.22, 0.82, th);
+          const a = strength * (1 - d2 / r2Max) * lift;
+          if (a <= 0.004) continue;
+          const p3 = idx * 3;
+          const p4 = idx * 4;
+          img[p4]     = img[p4]     + (paperBase[p3]     - img[p4])     * a;
+          img[p4 + 1] = img[p4 + 1] + (paperBase[p3 + 1] - img[p4 + 1]) * a;
+          img[p4 + 2] = img[p4 + 2] + (paperBase[p3 + 2] - img[p4 + 2]) * a;
+          load[idx] = Math.max(0, load[idx] - a * 50);
+        }
+      }
+    }
+  }
+
+  scumble(cx, cy, rx, ry, opts = {}) {
+    const rng = opts.rng || this.rng;
+    const width = opts.width || Math.max(22, Math.min(68, ry * 0.55));
+    const passes = opts.passes || Math.max(7, Math.ceil((ry * 2.2) / (width * 0.52)));
+    const baseAng = opts.angle !== undefined ? opts.angle : rng.range(-0.4, 0.4);
+    const ca = Math.cos(baseAng), sa = Math.sin(baseAng);
+    for (let i = 0; i < passes; i++) {
+      const u = (i / Math.max(1, passes - 1) - 0.5) * 1.9 + rng.range(-0.12, 0.12);
+      const span = Math.sqrt(Math.max(0.10, 1 - u * u * 0.86)) * rng.range(0.78, 1.08);
+      const yOff = u * ry * 0.88;
+      const xA = -span * rx;
+      const xB = span * rx;
+      const midBow = rng.range(-ry * 0.12, ry * 0.12);
+      const p0 = [cx + xA * ca - yOff * sa, cy + xA * sa + yOff * ca];
+      const p2 = [cx + xB * ca - yOff * sa, cy + xB * sa + yOff * ca];
+      const p1 = [lerp(p0[0], p2[0], 0.5) - midBow * sa, lerp(p0[1], p2[1], 0.5) + midBow * ca];
+      this.drawStroke(sampleCatmullRom([p0, p1, p2], 5), {
+        ...opts, width, rng, tool: opts.tool || "pastel"
+      });
+    }
+  }
+
+  hatchPoly(poly, opts = {}) {
+    const rng = opts.rng || this.rng;
+    const angle = opts.angle !== undefined ? opts.angle : -0.45;
+    const width = opts.width || 24;
+    const spacing = opts.spacing || Math.max(3, width * 0.48);
+    const overshoot = opts.overshoot !== undefined ? opts.overshoot : 4;
+    const ca = Math.cos(angle), sa = Math.sin(angle);
+
+    let uMin = 1e9, uMax = -1e9, vMin = 1e9, vMax = -1e9;
+    for (let i = 0; i < poly.length; i++) {
+      const px = poly[i][0], py = poly[i][1];
+      const u = px * ca + py * sa;
+      const v = -px * sa + py * ca;
+      if (u < uMin) uMin = u; if (u > uMax) uMax = u;
+      if (v < vMin) vMin = v; if (v > vMax) vMax = v;
+    }
+
+    const scanStep = Math.max(3, Math.min(12, (uMax - uMin) / 60));
+    const maxSegLen = opts.colorFn ? (opts.chunkLen || 120) : 9999;
+
+    for (let v = vMin - spacing * 0.2; v <= vMax + spacing * 0.2; v += spacing * rng.range(0.78, 1.18)) {
+      const vj = v + rng.range(-spacing * 0.22, spacing * 0.22);
+      let inRun = false, runStart = 0;
+      const runs = [];
+      for (let u = uMin - scanStep; u <= uMax + scanStep; u += scanStep) {
+        const wx = u * ca - vj * sa;
+        const wy = u * sa + vj * ca;
+        const inside = pointInPoly(wx, wy, poly);
+        if (inside && !inRun) { inRun = true; runStart = u; }
+        else if (!inside && inRun) { inRun = false; runs.push([runStart, u]); }
+      }
+      if (inRun) runs.push([runStart, uMax]);
+
+      for (const [ua, ub] of runs) {
+        if (ub - ua < 4) continue;
+        const a0 = ua + rng.range(-overshoot, overshoot * 0.45);
+        const b0 = ub + rng.range(-overshoot * 0.45, overshoot);
+        const totalRun = b0 - a0;
+        const chunks = Math.max(1, Math.ceil(totalRun / maxSegLen));
+        for (let c = 0; c < chunks; c++) {
+          const ca0 = lerp(a0, b0, c / chunks) - (c > 0 ? 18 : 0);
+          const cb0 = lerp(a0, b0, (c + 1) / chunks) + (c < chunks - 1 ? 18 : 0);
+          const angJ = angle + rng.range(-0.045, 0.045);
+          const cJ = Math.cos(angJ), sJ = Math.sin(angJ);
+          const x0 = ca0 * ca - vj * sa, y0 = ca0 * sa + vj * ca;
+          const len = cb0 - ca0;
+          const x1 = x0 + cJ * len, y1 = y0 + sJ * len;
+          const pts = wobbleLine(x0, y0, x1, y1, Math.max(3, Math.floor(len / 48)), opts.wobble || 1.8, rng);
+          const col = opts.colorFn ? opts.colorFn((x0 + x1) * 0.5, (y0 + y1) * 0.5, rng) : opts.color;
+          this.drawStroke(pts, {
+            ...opts, width, color: col, rng,
+            taperIn: c === 0 ? (opts.taperIn !== undefined ? opts.taperIn : 0.14) : 0.25,
+            taperOut: c === chunks - 1 ? (opts.taperOut !== undefined ? opts.taperOut : 0.18) : 0.25,
+          });
+        }
+      }
+    }
+  }
+
+  fillPastelPoly(poly, opts = {}) {
+    const a1 = opts.angle !== undefined ? opts.angle : -0.35;
+    const a2 = opts.angle2 !== undefined ? opts.angle2 : a1 + 0.72;
+    const w1 = opts.width || 34;
+    this.hatchPoly(poly, { ...opts, tool: "pastel", width: w1, spacing: w1 * 0.44, angle: a1 });
+    this.hatchPoly(poly, {
+      ...opts, tool: "pastel", width: w1 * 0.85, spacing: w1 * 0.46, angle: a2,
+      alpha: (opts.alpha || 0.65) * 0.78
+    });
+  }
+
+  flushToCanvas(ctx) {
+    const id = new ImageData(this.img, this.w, this.h);
+    ctx.putImageData(id, 0, 0);
+  }
+}
+
+
+// ===== 02-storm-sky.js =====
+// Exterior Storm Sky, Sculpted 90s Anime Cumulonimbus Thunderheads, Lighthouse Beam & Lightning (Round 3)
+
+function drawStormSky(dc, baseRng) {
+  const rng = baseRng.fork(201);
+
+  dc.clipFn = (x, y) => {
+    const pad = 22;
+    if (x < LAYOUT.winLeft - pad || x > LAYOUT.winRight + pad) return 0;
+    const ty = LAYOUT.winTopY(x) - pad;
+    if (y < ty || y > LAYOUT.winBottom + pad) return 0;
+    return 1;
+  };
+
+  // 1. Deep Luminous 90s Anime Nocturnal Storm Sky Underpainting
+  const skyPoly = [];
+  for (let i = 0; i <= 16; i++) {
+    const x = lerp(LAYOUT.winLeft - 20, LAYOUT.winRight + 20, i / 16);
+    skyPoly.push([x, LAYOUT.winTopY(x) - 20]);
+  }
+  skyPoly.push([LAYOUT.winRight + 20, LAYOUT.horizonY + 25]);
+  skyPoly.push([LAYOUT.winLeft - 20, LAYOUT.horizonY + 25]);
+
+  dc.hatchPoly(skyPoly, {
+    tool: "pastel", width: 92, spacing: 42, angle: -0.18, alpha: 0.70, pressure: 0.70, chunkLen: 320,
+    colorFn: (x, y, r) => {
+      const tY = clamp((y - 160) / (LAYOUT.horizonY - 160), 0, 1);
+      const stormPull = smoothstep(2000, 3250, x);
+      let col;
+      if (tY < 0.34) col = mixRGB(PAL.skyAbyss, PAL.skyPrussian, r.range(0.18, 0.82));
+      else if (tY < 0.74) col = r.chance(0.48) ? mixRGB(PAL.skyPrussian, PAL.skyViolet, r.range(0.28, 0.84)) : mixRGB(PAL.skyPrussian, PAL.skySlate, r.range(0.22, 0.78));
+      else col = mixRGB(PAL.skySlate, PAL.seaViridian, r.range(0.20, 0.60));
+      if (stormPull > 0.08) col = mixRGB(col, PAL.cloudMid, stormPull * 0.44);
+      return col;
+    }, rng
+  });
+
+  // 2. SCULPTED TOWERING 90s ANIME CUMULONIMBUS THUNDERHEADS (Volumetric billowing clouds, zero wavy squiggles!)
+  function drawCumulusMass(cx, cy, rx, ry, lightDir, cyanLit, warmLit) {
+    // Deep brooding Prussian-charcoal cloud belly shadow
+    dc.scumble(cx - lightDir * rx * 0.14, cy + ry * 0.28, rx * 0.96, ry * 0.62, {
+      tool: "pastel", color: mixRGB(PAL.skyAbyss, PAL.charcoalDeep, 0.62),
+      width: 72, alpha: 0.56, pressure: 0.68, angle: -0.16, rng
+    });
+    // Stacked billowing cauliflower lobes (3 vertical tiers creating true 3D thunderhead depth!)
+    const lobeCount = 7;
+    for (let l = 0; l < lobeCount; l++) {
+      const u = (l / (lobeCount - 1) - 0.5) * 1.65;
+      const arch = Math.cos(u * 1.15);
+      const lx = cx + u * rx * 0.65 + rng.range(-36, 36);
+      const ly = cy - arch * ry * 0.38 + rng.range(-24, 24);
+      const lrx = rx * rng.range(0.26, 0.42);
+      const lry = ry * rng.range(0.38, 0.56);
+      // Mid-shadow bruised violet-slate body of lobe
+      dc.scumble(lx, ly + lry * 0.18, lrx, lry * 0.88, {
+        tool: "pastel", color: mixRGB(PAL.skyViolet, PAL.skySlate, rng.range(0.32, 0.78)),
+        width: 54, alpha: 0.48, pressure: 0.64, angle: -0.18 + rng.range(-0.2, 0.2), rng
+      });
+      // Soft mid-lit upper puff volume
+      dc.scumble(lx + lightDir * lrx * 0.18, ly - lry * 0.12, lrx * 0.78, lry * 0.66, {
+        tool: "pastel", color: mixRGB(PAL.cloudMid, PAL.skySlate, 0.35),
+        width: 44, alpha: 0.36 + cyanLit * 0.18, pressure: 0.56, angle: -0.12, rng
+      });
+      // Dramatic sunlit/lightning-lit cloud crest soft pastel puff (NO harsh single squiggly white lines!)
+      if (cyanLit > 0.25) {
+        dc.scumble(lx + lightDir * lrx * 0.30, ly - lry * 0.28, lrx * 0.62, lry * 0.42, {
+          tool: "pastel", color: mixRGB(PAL.cloudCyan, PAL.cloudIce, cyanLit * 0.78),
+          width: 34, alpha: 0.22 + cyanLit * 0.26, pressure: 0.52 + cyanLit * 0.18, mode: 2, angle: -0.22, rng
+        });
+      }
+      if (warmLit > 0.2) {
+        dc.scumble(lx - lrx * 0.12, ly + lry * 0.14, lrx * 0.65, lry * 0.38, {
+          tool: "pastel", color: mixRGB(PAL.beamAmber, PAL.beamGold, 0.58),
+          width: 34, alpha: 0.14 + warmLit * 0.18, pressure: 0.48, mode: 2, angle: 0.12, rng
+        });
+      }
+    }
+  }
+
+  // Build towering theatrical storm architecture across the 3 window panes
+  drawCumulusMass(860,  430, 460, 195,  1, 0.18, 0.58);
+  drawCumulusMass(1640, 440, 560, 225,  1, 0.34, 0.66);
+  drawCumulusMass(2260, 510, 560, 265,  1, 0.68, 0.40);
+  drawCumulusMass(2940, 420, 540, 280, -1, 0.96, 0.12);
+  drawCumulusMass(3140, 770, 460, 235, -1, 0.92, 0.06);
+  // Lower brooding gale-torn storm squalls hanging low above the raging sea
+  drawCumulusMass(900,  890, 520, 165,  1, 0.26, 0.20);
+  drawCumulusMass(1820, 865, 620, 190,  1, 0.50, 0.24);
+  drawCumulusMass(2560, 880, 500, 185, -1, 0.82, 0.08);
+
+  // Expressive finger-smudging sweeping diagonally through the clouds to create real pastel atmosphere!
+  for (let i = 0; i < 40; i++) {
+    const sx = rng.range(520, 3260), sy = rng.range(200, 1020);
+    const len = rng.range(180, 400);
+    const ang = rng.range(-0.32, 0.06);
+    dc.smudgeStroke(wobbleLine(sx, sy, sx + Math.cos(ang) * len, sy + Math.sin(ang) * len, 6, 12, rng), {
+      radius: rng.range(38, 66), strength: rng.range(0.40, 0.58)
+    });
+  }
+
+  // 3. ELECTRIC LIGHTNING CLOUD BLOOM (rich electric cyan & bruised lavender glow so blazing white bolt pops!)
+  const boltTop = [3050, 210], boltBot = [2925, 1088];
+  for (let g = 0; g < 11; g++) {
+    const t = g / 10;
+    const gx = lerp(boltTop[0], boltBot[0], t) + rng.range(-78, 78);
+    const gy = lerp(boltTop[1], boltBot[1], t) + rng.range(-36, 36);
+    dc.scumble(gx, gy, rng.range(160, 290), rng.range(95, 175), {
+      tool: "pastel", color: g % 2 === 0 ? PAL.lightningLav : mixRGB(PAL.cloudCyan, PAL.lightningHalo, 0.55),
+      width: 78, alpha: rng.range(0.14, 0.22), pressure: 0.56, mode: 2, angle: -0.22, rng
+    });
+  }
+  dc.scumble(2660, 725, 255, 155, {
+    tool: "pastel", color: PAL.cloudCyan, width: 72, alpha: 0.18, pressure: 0.54, mode: 2, rng
+  });
+  // Gently finger-smudge the outer lightning cloud glow so it breathes like real dusty pastel atmosphere
+  for (let s = 0; s < 10; s++) {
+    const sy = lerp(260, 1020, s / 9);
+    dc.smudgeStroke(wobbleLine(2720, sy, 3240, sy - rng.range(-35, 35), 5, 10, rng), { radius: 44, strength: 0.42 });
+  }
+
+  // 4. THE GREAT SWEEPING LIGHTHOUSE BEAM (Soft, dreamy atmospheric Fresnel dispersion — zero harsh lower edge!)
+  const [bx0, by0] = LAYOUT.beamOrigin;
+  const bAng = LAYOUT.beamAngle;
+
+  // Wide subtle outer golden-amber atmospheric mist sheath so the beam edge dissolves dreamily into storm clouds!
+  for (let i = 0; i < 16; i++) {
+    const u = (i / 15 - 0.5) * 2;
+    const rayAng = bAng + u * 0.21 + rng.range(-0.008, 0.008);
+    const pts = wobbleLine(
+      bx0 + Math.cos(rayAng) * 190, by0 + Math.sin(rayAng) * 190,
+      bx0 + Math.cos(rayAng) * rng.range(2650, 3550), by0 + Math.sin(rayAng) * rng.range(2650, 3550),
+      10, 7, rng
+    );
+    const fade = Math.exp(-u * u * 2.2);
+    dc.drawStroke(pts, {
+      tool: "pastel", color: PAL.beamAmber, width: 145,
+      alpha: 0.085 * fade, pressure: 0.48, mode: 2, taperIn: 0.04, taperOut: 0.58, wobble: 3, rng
+    });
+  }
+
+  for (let pass = 0; pass < 3; pass++) {
+    const halfSpread = pass === 0 ? 0.155 : pass === 1 ? 0.098 : 0.048;
+    const rays = pass === 0 ? 22 : pass === 1 ? 18 : 12;
+    const wRay = pass === 0 ? 118 : pass === 1 ? 78 : 48;
+    const col = pass === 0 ? PAL.beamAmber : pass === 1 ? PAL.beamGold : PAL.beamCore;
+    const baseA = pass === 0 ? 0.12 : pass === 1 ? 0.20 : 0.27;
+
+    for (let i = 0; i < rays; i++) {
+      const u = (i / Math.max(1, rays - 1) - 0.5) * 2;
+      const rayAng = bAng + u * halfSpread + rng.range(-0.006, 0.006);
+      const startD = rng.range(180, 310);
+      const endD = rng.range(2750, 3600);
+      const pts = wobbleLine(
+        bx0 + Math.cos(rayAng) * startD, by0 + Math.sin(rayAng) * startD,
+        bx0 + Math.cos(rayAng) * endD, by0 + Math.sin(rayAng) * endD,
+        12, 6, rng
+      );
+      const coreFade = Math.exp(-u * u * 2.1);
+      dc.drawStroke(pts, {
+        tool: "pastel", color: col, width: wRay,
+        alpha: baseA * (0.40 + 0.60 * coreFade),
+        pressure: 0.46 + coreFade * 0.28,
+        mode: 2, taperIn: 0.04, taperOut: 0.56, wobble: 3, rng
+      });
+    }
+  }
+
+  // Extra generous finger-smudging along BOTH beam boundaries AND far-right trailing mist!
+  for (let s = 0; s < 28; s++) {
+    const u = lerp(-0.175, 0.175, s / 27);
+    const rayAng = bAng + u;
+    const dA = rng.range(300, 1750);
+    const dB = dA + rng.range(600, 1450);
+    dc.smudgeStroke(wobbleLine(
+      bx0 + Math.cos(rayAng) * dA, by0 + Math.sin(rayAng) * dA,
+      bx0 + Math.cos(rayAng) * dB, by0 + Math.sin(rayAng) * dB,
+      6, 9, rng
+    ), { radius: rng.range(56, 88), strength: 0.48 });
+  }
+
+  // Delicate shimmering rain streaks lit bright golden-cream INSIDE the great lighthouse beam
+  for (let r = 0; r < 110; r++) {
+    const distAlong = rng.range(320, 3150);
+    const ang = bAng + rng.range(-0.12, 0.12);
+    const cx = bx0 + Math.cos(ang) * distAlong;
+    const cy = by0 + Math.sin(ang) * distAlong;
+    if (!LAYOUT.inWindow(cx, cy)) continue;
+    const len = rng.range(55, 175);
+    const rainAng = 2.08 + rng.range(-0.05, 0.05);
+    dc.drawStroke(wobbleLine(cx, cy, cx + Math.cos(rainAng) * len, cy + Math.sin(rainAng) * len, 4, 1.4, rng), {
+      tool: "chalk", color: PAL.warmChalk, width: rng.range(2.2, 4.8),
+      alpha: rng.range(0.16, 0.32) * (1 - distAlong / 4000),
+      pressure: rng.range(0.40, 0.62), mode: 2, taperIn: 0.25, taperOut: 0.32, rng
+    });
+  }
+
+  // 5. JAGGED FORKED LIGHTNING BOLT (crisp hand-drawn white chalk & electric cyan-lavender forks!)
+  function buildLightningChain(p0, p1, depth, displace, lRng) {
+    let pts = [p0, p1];
+    let disp = displace;
+    for (let d = 0; d < depth; d++) {
+      const next = [pts[0]];
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i], b = pts[i + 1];
+        const mx = (a[0] + b[0]) * 0.5, my = (a[1] + b[1]) * 0.5;
+        const dx = b[0] - a[0], dy = b[1] - a[1];
+        const ln = Math.hypot(dx, dy) || 1;
+        const off = lRng.range(-disp, disp);
+        next.push([mx + (-dy / ln) * off, my + (dx / ln) * off]);
+        next.push(b);
+      }
+      pts = next;
+      disp *= 0.56;
+    }
+    return pts;
+  }
+
+  const mainBolt = buildLightningChain([3055, 208], [2932, 1088], 5, 90, rng);
+  const forkA = buildLightningChain(mainBolt[Math.floor(mainBolt.length * 0.34)], [2505, 868], 4, 62, rng);
+  const forkA2 = buildLightningChain(forkA[Math.floor(forkA.length * 0.48)], [2385, 995], 3, 32, rng);
+  const forkB = buildLightningChain(mainBolt[Math.floor(mainBolt.length * 0.46)], [3255, 945], 4, 54, rng);
+  const forkC = buildLightningChain(mainBolt[Math.floor(mainBolt.length * 0.22)], [2805, 560], 3, 34, rng);
+
+  for (const b of [
+    { pts: mainBolt, w: 18, coreW: 7.4, bright: 1.0 },
+    { pts: forkA,    w: 12, coreW: 4.5, bright: 0.88 },
+    { pts: forkB,    w: 10, coreW: 3.8, bright: 0.82 },
+    { pts: forkA2,   w: 7,  coreW: 2.6, bright: 0.68 },
+    { pts: forkC,    w: 6.5, coreW: 2.5, bright: 0.64 },
+  ]) {
+    dc.drawStroke(b.pts, {
+      tool: "pastel", color: PAL.lightningHalo, width: b.w * 3.0,
+      alpha: 0.34 * b.bright, pressure: 0.64, mode: 2, wobble: 2.0, taperIn: 0.03, taperOut: 0.2, rng
+    });
+    dc.drawStroke(b.pts, {
+      tool: "chalk", color: PAL.cloudIce, width: b.w * 1.0,
+      alpha: 0.80 * b.bright, pressure: 0.86, mode: 0, wobble: 1.0, taperIn: 0.02, taperOut: 0.16, rng
+    });
+    dc.drawStroke(b.pts, {
+      tool: "chalk", color: PAL.lightningCore, width: b.coreW,
+      alpha: 0.96 * b.bright, pressure: 0.96, mode: 4, wobble: 0.6, taperIn: 0.02, taperOut: 0.14, rng
+    });
+  }
+
+  // 6. Subtle silhouette of upper exterior lantern-gallery iron catwalk rail outside upper-left pane
+  const galY0 = 250, galY1 = 192;
+  dc.drawStroke(wobbleLine(475, galY0, 1235, galY1, 10, 2.0, rng), {
+    tool: "charcoal", color: PAL.charcoalDeep, width: 16, alpha: 0.78, pressure: 0.82, rng
+  });
+  dc.drawStroke(wobbleLine(480, galY0 + 6, 1230, galY1 + 5, 10, 1.6, rng), {
+    tool: "chalk", color: PAL.beamGold, width: 4.5, alpha: 0.56, pressure: 0.66, mode: 2, rng
+  });
+  for (let gx = 560; gx <= 1160; gx += 145) {
+    const gy = lerp(galY0, galY1, (gx - 475) / (1235 - 475));
+    dc.drawStroke(wobbleLine(gx, gy - 68, gx + 4, gy + 5, 5, 1.4, rng), {
+      tool: "charcoal", color: PAL.charcoalDeep, width: 7.5, alpha: 0.70, pressure: 0.78, rng
+    });
+  }
+
+  dc.clipFn = null;
+}
+
+
+// ===== 03-sea-and-rocks.js =====
+// Furious Black-Green Storm Sea, Jagged Basalt Headland, Monumental Organic Wave Explosions & Storm Rain (Round 3)
+
+function drawSeaAndRocks(dc, baseRng) {
+  const rng = baseRng.fork(301);
+
+  dc.clipFn = (x, y) => {
+    const pad = 22;
+    if (x < LAYOUT.winLeft - pad || x > LAYOUT.winRight + pad) return 0;
+    const ty = LAYOUT.winTopY(x) - pad;
+    if (y < ty || y > LAYOUT.winBottom + pad) return 0;
+    return 1;
+  };
+
+  const hY = LAYOUT.horizonY;
+
+  // 1. Vast Furious Black-Green Storm Ocean (high-tower perspective receding toward the horizon!)
+  const seaPoly = [[450, hY - 8], [3390, hY - 8], [3390, LAYOUT.winBottom + 24], [450, LAYOUT.winBottom + 24]];
+  dc.hatchPoly(seaPoly, {
+    tool: "pastel", width: 60, spacing: 26, angle: -0.03, alpha: 0.78, pressure: 0.76, chunkLen: 240,
+    colorFn: (x, y, r) => {
+      const t = clamp((y - hY) / (LAYOUT.winBottom - hY), 0, 1);
+      const lightningX = smoothstep(2000, 3220, x);
+      let col = mixRGB(PAL.seaAbyss, PAL.seaViridian, r.range(0.24, 0.84) * (0.60 + 0.40 * t));
+      if (r.chance(0.45)) col = mixRGB(col, PAL.seaEmerald, r.range(0.18, 0.68));
+      if (lightningX > 0.08) col = mixRGB(col, PAL.seaTealLit, lightningX * r.range(0.22, 0.56));
+      return col;
+    }, rng
+  });
+
+  // Undulating deep wave swells (tighter near horizon, huge churning walls of black-green water below!)
+  for (let i = 0; i < 62; i++) {
+    const t = Math.pow(rng.range(0.05, 0.98), 1.15);
+    const y = lerp(hY + 10, LAYOUT.winBottom - 10, t);
+    const x0 = rng.range(460, 3050);
+    const len = lerp(120, 560, t);
+    const swellH = lerp(6, 38, t);
+    const troughPts = sampleCatmullRom([
+      [x0, y + 5], [x0 + len * 0.38, y - swellH * 0.45], [x0 + len * 0.72, y + swellH * 0.30], [x0 + len, y]
+    ], 5);
+    dc.drawStroke(troughPts, {
+      tool: "charcoal", color: PAL.charcoalDeep, width: lerp(12, 40, t),
+      alpha: rng.range(0.38, 0.64), pressure: rng.range(0.56, 0.80), wobble: 2.5, rng
+    });
+    const crestPts = troughPts.map(([px, py]) => [px + 8, py - lerp(6, 22, t)]);
+    const onRight = smoothstep(1900, 3200, x0);
+    const underBeam = Math.exp(-Math.pow((x0 - 2050) / 850, 2)) * (1 - t * 0.65);
+    const crestCol = underBeam > 0.44 && rng.chance(0.40)
+      ? mixRGB(PAL.seaTealLit, PAL.beamGold, 0.48)
+      : mixRGB(PAL.seaEmerald, PAL.seaTealLit, 0.32 + onRight * 0.58);
+    dc.drawStroke(crestPts, {
+      tool: "pastel", color: crestCol, width: lerp(10, 32, t),
+      alpha: rng.range(0.30, 0.54), pressure: rng.range(0.50, 0.72), mode: 2, wobble: 2.2, rng
+    });
+  }
+
+  // Horizon lightning & beam shimmer across the distant churning sea
+  dc.drawStroke(wobbleLine(1450, hY + 2, 2650, hY + 2, 14, 2.2, rng), {
+    tool: "pastel", color: mixRGB(PAL.seaTealLit, PAL.beamGold, 0.42), width: 16, alpha: 0.34, pressure: 0.52, mode: 2, rng
+  });
+  dc.drawStroke(wobbleLine(2620, hY + 1, 3360, hY + 1, 10, 1.8, rng), {
+    tool: "chalk", color: PAL.cloudIce, width: 9, alpha: 0.54, pressure: 0.68, mode: 2, rng
+  });
+
+  // Delicate lacy organic spindrift foam webs (fine sinuous colored-pencil & chalk threads — NO thick blunt dashes!)
+  for (let i = 0; i < 115; i++) {
+    const t = Math.pow(rng.range(0.06, 0.98), 1.15);
+    const y = lerp(hY + 8, LAYOUT.winBottom - 10, t);
+    const x0 = rng.range(470, 3260);
+    const len = lerp(45, 220, t);
+    const pts = sampleCatmullRom([
+      [x0, y],
+      [x0 + len * 0.35, y + rng.range(-12, 12) * t],
+      [x0 + len * 0.7, y + rng.range(-14, 10) * t],
+      [x0 + len, y + rng.range(-10, 12) * t]
+    ], 4);
+    dc.drawStroke(pts, {
+      tool: "pencil", color: rng.chance(0.55) ? PAL.seaFoamIce : PAL.seaFoamWhite,
+      width: lerp(1.6, 4.6, t), alpha: rng.range(0.24, 0.58), pressure: rng.range(0.45, 0.74), skipRate: 0.16, rng
+    });
+  }
+
+  // 2. CRAGGY JAGGED COASTAL BASALT HEADLAND & REEF ROCKS FAR BELOW
+  const leftRockPolys = [
+    [[475, 1545], [520, 1385], [630, 1328], [735, 1368], [840, 1322], [955, 1396], [1085, 1468], [1165, 1545]],
+    [[580, 1545], [672, 1412], [785, 1372], [898, 1445], [985, 1545]]
+  ];
+  const rightRockPolys = [
+    [[2320, 1545], [2415, 1445], [2525, 1385], [2630, 1418], [2735, 1305], [2865, 1248], [2975, 1318], [3095, 1222], [3225, 1278], [3385, 1218], [3385, 1545]],
+    [[2580, 1545], [2690, 1402], [2820, 1332], [2955, 1385], [3105, 1308], [3255, 1365], [3385, 1315], [3385, 1545]]
+  ];
+
+  function renderBasaltRock(poly, litSide) {
+    dc.hatchPoly(poly, {
+      tool: "charcoal", color: PAL.rockDark, width: 32, spacing: 14,
+      angle: litSide > 0 ? -0.95 : -1.15, alpha: 0.86, pressure: 0.88, overshoot: 4, rng
+    });
+    dc.hatchPoly(poly, {
+      tool: "pastel", color: PAL.charcoalMid, width: 24, spacing: 14,
+      angle: 0.35, alpha: 0.48, pressure: 0.66, overshoot: 3, rng
+    });
+    for (let i = 1; i < poly.length - 2; i++) {
+      const a = poly[i], b = poly[i + 1];
+      dc.drawStroke(wobbleLine(a[0], a[1], b[0], b[1], 6, 2.8, rng), {
+        tool: "charcoal", color: PAL.charcoalDeep, width: 8.5, alpha: 0.86, pressure: 0.88, rng
+      });
+      const gleamCol = litSide > 0 ? PAL.cloudCyan : PAL.rockWet;
+      dc.drawStroke(wobbleLine(a[0] + 2, a[1] + 2, b[0] - 2, b[1] + 3, 5, 1.8, rng), {
+        tool: "chalk", color: gleamCol, width: litSide > 0 ? 5.8 : 3.8,
+        alpha: litSide > 0 ? 0.56 : 0.30, pressure: 0.68, mode: 2, rng
+      });
+      const mx = (a[0] + b[0]) * 0.5, my = (a[1] + b[1]) * 0.5;
+      dc.drawStroke(wobbleLine(mx, my + 8, mx + rng.range(-35, 25), my + rng.range(70, 145), 5, 2.5, rng), {
+        tool: "pencil", color: PAL.rockWet, width: 4.2, alpha: 0.46, pressure: 0.64, rng
+      });
+    }
+  }
+  for (const p of leftRockPolys) renderBasaltRock(p, -1);
+  for (const p of rightRockPolys) renderBasaltRock(p, 1);
+
+  // 3. MONUMENTAL, ASYMMETRIC, CLOUDY-EXPLOSIVE SEA SPRAY (NO repetitive spiky white grass bushes!)
+  // Sculpted like 90s anime / Hokusai / pastel sea foam: billowing misty cloud masses + shattered ragged foam jets!
+  function drawMonumentalWaveImpact(originX, originY, peakH, widthSpan, intensity) {
+    // Translucent turquoise-emerald surging wave face rolling up the rock!
+    const wallPoly = sampleCatmullRom([
+      [originX - widthSpan * 0.72, originY + 55],
+      [originX - widthSpan * 0.35, originY - peakH * 0.16],
+      [originX + widthSpan * 0.15, originY - peakH * 0.28],
+      [originX + widthSpan * 0.48, originY + 42],
+      [originX - widthSpan * 0.72, originY + 55]
+    ], 4);
+    dc.fillPastelPoly(wallPoly, {
+      width: 38, angle: -0.35, color: PAL.seaTealLit, alpha: 0.52 * intensity, pressure: 0.68, rng
+    });
+
+    // Billowing cloudy foam lobes bursting upward & shearing downwind to the left (organic asymmetric cloud mass!)
+    const puffClusters = [
+      { dx: -widthSpan * 0.06, dy: -peakH * 0.24, rx: widthSpan * 0.34, ry: peakH * 0.28, col: PAL.seaFoamIce, a: 0.56 },
+      { dx:  widthSpan * 0.08, dy: -peakH * 0.46, rx: widthSpan * 0.24, ry: peakH * 0.30, col: PAL.seaFoamWhite, a: 0.70 },
+      { dx: -widthSpan * 0.26, dy: -peakH * 0.58, rx: widthSpan * 0.32, ry: peakH * 0.24, col: PAL.seaFoamIce, a: 0.50 },
+      { dx: -widthSpan * 0.52, dy: -peakH * 0.42, rx: widthSpan * 0.34, ry: peakH * 0.20, col: PAL.cloudIce, a: 0.34 },
+      { dx:  widthSpan * 0.02, dy: -peakH * 0.16, rx: widthSpan * 0.40, ry: peakH * 0.18, col: PAL.seaFoamWhite, a: 0.80 },
+      { dx: -widthSpan * 0.14, dy: -peakH * 0.08, rx: widthSpan * 0.28, ry: peakH * 0.14, col: PAL.seaTealLit, a: 0.44 },
+    ];
+    for (const c of puffClusters) {
+      dc.scumble(originX + c.dx, originY + c.dy, c.rx, c.ry, {
+        tool: "pastel", color: c.col, width: rng.range(36, 58),
+        alpha: c.a * intensity, pressure: rng.range(0.62, 0.84), angle: -0.45 + rng.range(-0.3, 0.3), rng
+      });
+    }
+
+    // Soft finger-smudges whipping the sea spray mist aggressively downwind (left & slightly up!)
+    for (let m = 0; m < 10; m++) {
+      const my = originY - rng.range(peakH * 0.12, peakH * 0.86);
+      const mx = originX + rng.range(-widthSpan * 0.15, widthSpan * 0.22);
+      dc.smudgeStroke(wobbleLine(mx, my, mx - widthSpan * rng.range(0.65, 1.35), my - rng.range(-15, 58), 5, 12, rng), {
+        radius: rng.range(28, 52), strength: 0.44
+      });
+    }
+
+    // Crisp dry-chalk shattered foam edges & fine airborne sea-spray droplets (varied lengths & angles!)
+    for (let j = 0; j < Math.floor(18 * intensity); j++) {
+      const sx = originX + rng.range(-widthSpan * 0.38, widthSpan * 0.28);
+      const sy = originY - rng.range(peakH * 0.08, peakH * 0.52);
+      const jH = peakH * rng.range(0.22, 0.68);
+      const wBend = -jH * rng.range(0.45, 1.05);
+      const pts = sampleCatmullRom([
+        [sx, sy],
+        [sx + wBend * 0.3, sy - jH * 0.65],
+        [sx + wBend, sy - jH * 0.92]
+      ], 4);
+      dc.drawStroke(pts, {
+        tool: "chalk", color: j % 3 === 0 ? PAL.seaFoamIce : PAL.seaFoamWhite,
+        width: rng.range(4.5, 13.5) * intensity, alpha: rng.range(0.42, 0.84) * intensity,
+        pressure: rng.range(0.56, 0.90), taperIn: 0.12, taperOut: 0.62, skipRate: 0.18, wobble: 4.5, rng
+      });
+    }
+
+    // Hundreds of sparkling mist & sea-foam flecks blasted high into the night wind
+    for (let f = 0; f < Math.floor(185 * intensity); f++) {
+      const ang = rng.range(-2.85, -0.55);
+      const distF = Math.pow(rng.rand(), 0.72) * peakH * 1.38;
+      const fx = originX + Math.cos(ang) * distF * 0.92 - distF * 0.36;
+      const fy = originY + Math.sin(ang) * distF;
+      const r = rng.range(1.4, 4.8);
+      dc.dabTooth(fx, fy, r, r * rng.range(0.6, 1.3), rng.range(0, 3.14),
+        244, 249, 253, rng.range(0.36, 0.86), rng.range(0.56, 0.92), 0, 0.16, rng.rand());
+    }
+  }
+
+  // ONE towering, dramatic primary breaker exploding up against the jagged right headland under the lightning!
+  drawMonumentalWaveImpact(2895, 1315, 365, 420, 1.15);
+  // Secondary cascading shoulder crash lower down on the right reef
+  drawMonumentalWaveImpact(3210, 1280, 225, 245, 0.85);
+  // Distant lower foamy roller crashing against the far-left dark rocky reef!
+  drawMonumentalWaveImpact(745,  1378, 195, 260, 0.76);
+
+  // Organic lacy surf collars wrapping irregularly around the wet rock edges (NO horizontal white sticks!)
+  for (let i = 0; i < 42; i++) {
+    const sx = rng.chance(0.68) ? rng.range(2340, 3340) : rng.range(490, 1080);
+    const sy = rng.range(1385, 1515);
+    const len = rng.range(38, 135);
+    const pts = sampleCatmullRom([
+      [sx, sy],
+      [sx + len * 0.45, sy + rng.range(-14, 10)],
+      [sx + len, sy + rng.range(-10, 14)]
+    ], 4);
+    dc.drawStroke(pts, {
+      tool: "chalk", color: rng.chance(0.5) ? PAL.seaFoamIce : PAL.seaFoamWhite,
+      width: rng.range(4.5, 12.5), alpha: rng.range(0.34, 0.72), pressure: rng.range(0.55, 0.86), skipRate: 0.16, rng
+    });
+  }
+
+  // 4. EXTERIOR DRIVING DIAGONAL STORM RAIN SHEETS (fierce wind-whipped storm outside the glass!)
+  const rainAngle = 2.10; // fierce ~30° slant down-and-left!
+  const rCos = Math.cos(rainAngle), rSin = Math.sin(rainAngle);
+
+  // Broad misty rain squall sheets sweeping diagonally across sky & sea
+  for (let v = 0; v < 54; v++) {
+    const sx = rng.range(540, 3440), sy = rng.range(175, 1140);
+    const len = rng.range(260, 620);
+    const nearLight = smoothstep(2200, 3250, sx);
+    dc.drawStroke(wobbleLine(sx, sy, sx + rCos * len, sy + rSin * len, 6, 4, rng), {
+      tool: "pastel", color: nearLight > 0.3 ? PAL.cloudIce : PAL.cloudMid,
+      width: rng.range(24, 48), alpha: rng.range(0.06, 0.13) + nearLight * 0.05,
+      pressure: 0.36, mode: 2, taperIn: 0.25, taperOut: 0.35, rng
+    });
+  }
+
+  // Crisp slashing exterior rain streaks (bright cyan near lightning, shimmering gold inside beam!)
+  for (let i = 0; i < 420; i++) {
+    const sx = rng.range(500, 3400), sy = rng.range(175, 1475);
+    const len = rng.range(70, 240);
+    const a = rainAngle + rng.range(-0.04, 0.04);
+    const nearLight = smoothstep(2200, 3250, sx);
+    const bdx = sx - LAYOUT.beamOrigin[0], bdy = sy - LAYOUT.beamOrigin[1];
+    const inBeam = Math.abs(Math.atan2(bdy, bdx) - LAYOUT.beamAngle) < 0.13 && sy < 1060;
+
+    let col = PAL.cloudMid, alpha = rng.range(0.14, 0.30);
+    if (inBeam) { col = PAL.warmChalk; alpha = rng.range(0.24, 0.48); }
+    else if (nearLight > 0.32) { col = PAL.cloudIce; alpha = rng.range(0.22, 0.48); }
+
+    dc.drawStroke(wobbleLine(sx, sy, sx + Math.cos(a) * len, sy + Math.sin(a) * len, 3, 1.0, rng), {
+      tool: "chalk", color: col, width: rng.range(1.8, 3.8),
+      alpha, pressure: rng.range(0.42, 0.74), mode: 2, taperIn: 0.22, taperOut: 0.32, rng
+    });
+  }
+
+  dc.clipFn = null;
+}
+
+
+// ===== 04-architecture-and-glass.js =====
+// Wet Window Glass, Continuous Arched Stone Lighthouse Room, Natural Peeling Painted Wood & Deep Sill (Round 3)
+
+function drawWindowGlassRain(dc, baseRng) {
+  const rng = baseRng.fork(401);
+  dc.clipFn = (x, y) => LAYOUT.inWindow(x, y, 4) ? 1 : 0;
+
+  // 1. Warm golden interior reflection of the oil lamp shimmering softly on the wet left glass pane
+  dc.scumble(960, 1340, 240, 195, {
+    tool: "pastel", color: PAL.lampGold, width: 66, alpha: 0.16, pressure: 0.44, mode: 2, angle: -0.18, rng
+  });
+  dc.scumble(938, 1388, 95, 110, {
+    tool: "chalk", color: PAL.lampButter, width: 36, alpha: 0.20, pressure: 0.50, mode: 2, rng
+  });
+
+  // 2. Soft smudged cold condensation mist along bottom corners & lower sash glass
+  const panes = [
+    [LAYOUT.winLeft + 10, LAYOUT.mullionL - 30],
+    [LAYOUT.mullionL + 30, LAYOUT.mullionR - 30],
+    [LAYOUT.mullionR + 30, LAYOUT.winRight - 10],
+  ];
+  for (let pi = 0; pi < panes.length; pi++) {
+    const [px0, px1] = panes[pi];
+    const mistCol = pi === 0 ? mixRGB(PAL.cloudMid, PAL.lampGold, 0.36) : mixRGB(PAL.cloudMid, PAL.cloudIce, 0.24);
+    for (let m = 0; m < 8; m++) {
+      const mx = lerp(px0 + 45, px1 - 45, m / 7) + rng.range(-28, 28);
+      const my = LAYOUT.winBottom - rng.range(16, 62);
+      dc.scumble(mx, my, rng.range(78, 150), rng.range(28, 56), {
+        tool: "pastel", color: mistCol, width: 42, alpha: 0.14, pressure: 0.38, mode: 2, rng
+      });
+    }
+    for (const cx of [px0 + 44, px1 - 44]) {
+      dc.scumble(cx, LAYOUT.winBottom - 56, 72, 74, {
+        tool: "pastel", color: mistCol, width: 38, alpha: 0.18, pressure: 0.42, mode: 2, rng
+      });
+    }
+  }
+
+  // 3. Rain streaking sideways & winding down directly ON the cold window panes!
+  for (let i = 0; i < 235; i++) {
+    const sx = rng.range(LAYOUT.winLeft + 16, LAYOUT.winRight - 16);
+    const sy = rng.range(LAYOUT.winTopY(sx) + 16, LAYOUT.winBottom - 40);
+    const len = rng.range(90, 385);
+    const steps = Math.max(4, Math.floor(len / 34));
+    const pts = [[sx, sy]];
+    let cx = sx, cy = sy;
+    const baseSlope = rng.range(-0.68, -0.38); // gale wind pushes water strongly sideways down-left!
+    for (let s = 1; s <= steps; s++) {
+      const dy = len / steps;
+      cx += dy * (baseSlope + rng.range(-0.18, 0.16));
+      cy += dy;
+      pts.push([cx, cy]);
+    }
+
+    const dLamp = dist(sx, sy, LAYOUT.lamp.flameX, LAYOUT.lamp.flameY);
+    const nearLamp = smoothstep(1080, 180, dLamp);
+    const nearLight = smoothstep(2200, 3250, sx);
+    const hiCol = nearLamp > 0.22
+      ? mixRGB(PAL.cloudIce, PAL.lampButter, nearLamp * 0.86)
+      : nearLight > 0.28 ? PAL.lightningCore : PAL.seaFoamIce;
+
+    dc.drawStroke(pts.map(([px, py]) => [px + 2.4, py + 1.5]), {
+      tool: "charcoal", color: PAL.skyAbyss, width: rng.range(2.2, 4.4),
+      alpha: rng.range(0.16, 0.32), pressure: 0.48, wobble: 0.7, dust: false, rng
+    });
+    dc.drawStroke(pts, {
+      tool: "chalk", color: hiCol, width: rng.range(2.0, 4.4),
+      alpha: rng.range(0.30, 0.68) + nearLamp * 0.20,
+      pressure: rng.range(0.48, 0.82), mode: 2, wobble: 0.6, dust: false, rng
+    });
+
+    if (rng.chance(0.58)) {
+      const end = pts[pts.length - 1];
+      const br = rng.range(2.6, 5.8);
+      dc.dabTooth(end[0] + 1.8, end[1] + 2, br * 1.08, br * 1.38, -0.28, 14, 20, 32, 0.44, 0.70, 1, 0.18, rng.rand());
+      dc.dabTooth(end[0] - 0.8, end[1] - 0.8, br * 0.75, br * 0.96, -0.28, hiCol[0], hiCol[1], hiCol[2], 0.84, 0.90, 2, 0.14, rng.rand());
+    }
+  }
+
+  // 4. Sparkling clinging raindrops beading across all glass panes (warm gold near lamp, crisp cyan near storm!)
+  for (let d = 0; d < 320; d++) {
+    const dx = rng.range(LAYOUT.winLeft + 14, LAYOUT.winRight - 14);
+    const dy = rng.range(LAYOUT.winTopY(dx) + 18, LAYOUT.winBottom - 16);
+    const dLamp = dist(dx, dy, LAYOUT.lamp.flameX, LAYOUT.lamp.flameY);
+    const nearLamp = smoothstep(1180, 170, dLamp);
+    const nearLight = smoothstep(2180, 3300, dx);
+    const br = rng.range(1.8, 5.4);
+    const col = nearLamp > 0.18
+      ? mixRGB(PAL.warmChalk, PAL.lampGold, rng.range(0.25, 0.78))
+      : nearLight > 0.25 ? PAL.lightningCore : PAL.cloudIce;
+    dc.dabTooth(dx + 1.4, dy + 1.6, br * 1.1, br * 1.35, 0.2, 14, 20, 32, 0.38, 0.64, 1, 0.16, rng.rand());
+    dc.dabTooth(dx - 0.6, dy - 0.6, br * 0.68, br * 0.80, 0.2, col[0], col[1], col[2], 0.60 + nearLamp * 0.35 + nearLight * 0.2, 0.88, 2, 0.14, rng.rand());
+  }
+
+  dc.clipFn = null;
+}
+
+function drawLighthouseInteriorAndFrame(dc, baseRng) {
+  const rng = baseRng.fork(402);
+
+  // =========================================================================
+  // 1. CURVED STONE LIGHTHOUSE INTERIOR WALLS & CONTINUOUS ARCHED EMBRASURE
+  // =========================================================================
+  dc.clipFn = (x, y) => {
+    if (y > LAYOUT.winBottom + 12) return 0;
+    if (x > LAYOUT.winLeft + 4 && x < LAYOUT.winRight - 4 && y > LAYOUT.winTopY(x) + 4) return 0;
+    return 1;
+  };
+
+  // Solid broad atmospheric stonework across left wall, right wall & upper curved arch
+  const leftWallPoly = [[0, 0], [492, 0], [492, LAYOUT.winBottom + 16], [0, LAYOUT.winBottom + 16]];
+  dc.fillPastelPoly(leftWallPoly, {
+    width: 82, angle: -0.18, angle2: 1.38, alpha: 0.76, pressure: 0.74, chunkLen: 200,
+    colorFn: (x, y) => {
+      const dLamp = dist(x, y, LAYOUT.lamp.flameX, LAYOUT.lamp.flameY);
+      const warm = smoothstep(1260, 360, dLamp);
+      const edgeDark = smoothstep(260, 0, x);
+      let col = mixRGB(PAL.stoneDark, PAL.stoneWarm, warm * 0.76);
+      if (edgeDark > 0.08) col = mixRGB(col, PAL.charcoalDeep, edgeDark * 0.80);
+      return col;
+    }, rng
+  });
+
+  const rightWallPoly = [[3348, 0], [W, 0], [W, LAYOUT.winBottom + 16], [3348, LAYOUT.winBottom + 16]];
+  dc.fillPastelPoly(rightWallPoly, {
+    width: 82, angle: 0.18, angle2: -1.38, alpha: 0.76, pressure: 0.74, chunkLen: 200,
+    colorFn: (x, y) => {
+      const cool = smoothstep(3580, 3360, x) * smoothstep(1500, 400, y);
+      const edgeDark = smoothstep(3560, W, x);
+      let col = mixRGB(PAL.stoneDark, PAL.skySlate, cool * 0.56);
+      if (edgeDark > 0.08) col = mixRGB(col, PAL.charcoalDeep, edgeDark * 0.82);
+      return col;
+    }, rng
+  });
+
+  const archTopPoly = [[0, 0], [W, 0], [W, 330], [0, 330]];
+  dc.fillPastelPoly(archTopPoly, {
+    width: 78, angle: 0.04, angle2: -0.45, alpha: 0.76, pressure: 0.74, chunkLen: 240,
+    colorFn: (x, y) => {
+      const topDark = smoothstep(235, 0, y);
+      let col = x < 1650 ? mixRGB(PAL.stoneDark, PAL.charcoalWarm, 0.46) : mixRGB(PAL.stoneDark, PAL.skyAbyss, 0.56);
+      return mixRGB(col, PAL.charcoalDeep, topDark * 0.72);
+    }, rng
+  });
+
+  // Organic irregular hand-hewn stone courses (varied block sizes & weathered limewash mottling!)
+  function drawStoneWallCourses(xStart, xEnd, side) {
+    let y = 78;
+    for (let r = 0; r < 14 && y < LAYOUT.winBottom; r++) {
+      const courseH = rng.range(92, 134);
+      const curveDip = side < 0 ? 16 : -16;
+      const jointPts = sampleCatmullRom([[xStart, y], [(xStart + xEnd) * 0.5, y + curveDip * 0.35], [xEnd, y + curveDip]], 5);
+      dc.drawStroke(jointPts, {
+        tool: "charcoal", color: PAL.charcoalDeep, width: rng.range(4.2, 7.5), alpha: 0.54, pressure: 0.68, wobble: 2.5, rng
+      });
+      const dLamp = dist((xStart + xEnd) * 0.5, y, LAYOUT.lamp.flameX, LAYOUT.lamp.flameY);
+      const hiCol = side < 0
+        ? mixRGB(PAL.stoneMid, PAL.stoneGold, smoothstep(1300, 400, dLamp) * 0.84)
+        : mixRGB(PAL.stoneMid, PAL.cloudCyan, 0.28);
+      dc.drawStroke(jointPts.map(([px, py]) => [px, py + 7]), {
+        tool: "pastel", color: hiCol, width: rng.range(10, 18), alpha: side < 0 ? 0.24 : 0.14, pressure: 0.46, rng
+      });
+      let vx = xStart + rng.range(48, 125);
+      while (vx < xEnd - 48) {
+        dc.drawStroke(wobbleLine(vx, y, vx + rng.range(-6, 6), y + courseH, 4, 2.5, rng), {
+          tool: "charcoal", color: PAL.charcoalDeep, width: rng.range(3.8, 6.5), alpha: 0.50, pressure: 0.64, rng
+        });
+        vx += rng.range(135, 225);
+      }
+      y += courseH;
+    }
+  }
+  drawStoneWallCourses(8, 445, -1);
+  drawStoneWallCourses(3395, 3832, 1);
+
+  // CONTINUOUS ARCHED SPLAYED STONE EMBRASURE (curves smoothly around left jamb -> arch soffit -> right jamb — NO sticking-up flaps!)
+  const embOuter = [], embInner = [];
+  // Left bevel edge curving up smoothly into the top arch!
+  embOuter.push([338, LAYOUT.winBottom + 12]);
+  embOuter.push([358, 920]);
+  embOuter.push([374, 305]);
+  for (let i = 0; i <= 20; i++) {
+    const x = lerp(420, 3420, i / 20);
+    const nx = (x - 1920) / 1500;
+    const archY = 82 + nx * nx * 168;
+    embOuter.push([x, archY]);
+  }
+  embOuter.push([3466, 305]);
+  embOuter.push([3482, 920]);
+  embOuter.push([3502, LAYOUT.winBottom + 12]);
+
+  embInner.push([3370, LAYOUT.winBottom + 12]);
+  embInner.push([3370, LAYOUT.winTopY(3370)]);
+  for (let i = 20; i >= 0; i--) {
+    const x = lerp(470, 3370, i / 20);
+    embInner.push([x, LAYOUT.winTopY(x)]);
+  }
+  embInner.push([470, LAYOUT.winBottom + 12]);
+
+  const embPoly = embOuter.concat(embInner);
+  dc.fillPastelPoly(embPoly, {
+    width: 38, angle: 0.08, angle2: 1.52, alpha: 0.78, pressure: 0.76, chunkLen: 150,
+    colorFn: (x, y) => {
+      const dLamp = dist(x, y, LAYOUT.lamp.flameX, LAYOUT.lamp.flameY);
+      const warm = smoothstep(1380, 310, dLamp);
+      const rightSide = smoothstep(2600, 3450, x);
+      let col = mixRGB(PAL.stoneDark, PAL.stoneMid, 0.55);
+      if (warm > 0.06) col = mixRGB(col, mixRGB(PAL.stoneGold, PAL.lampGold, 0.62), warm * 0.86);
+      if (rightSide > 0.1) col = mixRGB(col, PAL.cloudCyan, rightSide * 0.36 * smoothstep(1550, 350, y));
+      return col;
+    }, rng
+  });
+
+  // Soft arched stone edge bevel & radial arch voussoir stone joints
+  dc.drawStroke(sampleCatmullRom(embOuter, 3), {
+    tool: "charcoal", color: PAL.charcoalDeep, width: 6.5, alpha: 0.68, pressure: 0.74, wobble: 2.0, rng
+  });
+  for (let i = 1; i < 15; i++) {
+    const x = lerp(475, 3365, i / 15);
+    const yBot = LAYOUT.winTopY(x);
+    const slope = (x - 1920) / 1450 * 0.16;
+    dc.drawStroke(wobbleLine(x, yBot, x + slope * 95, Math.max(0, yBot - 95), 4, 2.0, rng), {
+      tool: "charcoal", color: PAL.charcoalDeep, width: rng.range(4.2, 6.8), alpha: 0.56, pressure: 0.68, rng
+    });
+  }
+
+  // Painterly Left-Wall Maritime Accents (low-key atmospheric antique brass barometer & coiled rope in warm shadow!)
+  const baroX = 168, baroY = 745, baroR = 66;
+  dc.scumble(baroX + 8, baroY + 10, baroR + 12, baroR + 12, {
+    tool: "charcoal", color: PAL.charcoalDeep, width: 28, alpha: 0.62, pressure: 0.74, rng
+  });
+  dc.scumble(baroX, baroY, baroR * 0.85, baroR * 0.85, {
+    tool: "pastel", color: mixRGB(PAL.stoneWarm, PAL.woolCream, 0.38), width: 24, alpha: 0.74, pressure: 0.66, rng
+  });
+  dc.drawStroke(arcPts(baroX, baroY, baroR, baroR * 1.02, 0, Math.PI * 2.08, 22, 2.0, rng), {
+    tool: "pencil", color: PAL.brassMid, width: 11, alpha: 0.84, pressure: 0.78, rng
+  });
+  dc.drawStroke(arcPts(baroX, baroY, baroR - 2, baroR * 0.99, -0.8, 1.4, 12, 1.4, rng), {
+    tool: "chalk", color: PAL.brassBright, width: 5.2, alpha: 0.66, pressure: 0.72, mode: 2, rng
+  });
+  for (let t = 0; t < 12; t++) {
+    const a = (t / 12) * Math.PI * 2;
+    dc.drawStroke([[baroX + Math.cos(a) * 46, baroY + Math.sin(a) * 46], [baroX + Math.cos(a) * 55, baroY + Math.sin(a) * 55]], {
+      tool: "charcoal", color: PAL.charcoalDeep, width: 2.2, alpha: 0.58, pressure: 0.66, rng
+    });
+  }
+  dc.drawStroke(wobbleLine(baroX, baroY, baroX - 38, baroY - 20, 4, 1.0, rng), {
+    tool: "charcoal", color: PAL.charcoalDeep, width: 3.6, alpha: 0.86, pressure: 0.82, rng
+  });
+
+  // Coiled mariner's hemp rope hanging from iron peg below barometer (softly lit by lamp on right!)
+  dc.drawStroke(wobbleLine(170, 922, 212, 948, 4, 1.4, rng), {
+    tool: "charcoal", color: PAL.charcoalDeep, width: 11, alpha: 0.82, pressure: 0.82, rng
+  });
+  for (let loop = 0; loop < 5; loop++) {
+    const lx = 160 + loop * 10, ry = 146 + loop * 14, rx = 42 + loop * 7;
+    const ropePts = arcPts(lx, 1110 + loop * 10, rx, ry, -1.65, 4.75, 22, 3.8, rng);
+    dc.drawStroke(ropePts.map(([px, py]) => [px + 5, py + 6]), {
+      tool: "charcoal", color: PAL.charcoalDeep, width: 15, alpha: 0.58, pressure: 0.70, rng
+    });
+    dc.drawStroke(ropePts, {
+      tool: "pencil", color: mixRGB(PAL.woodDark, PAL.stoneWarm, 0.35 + loop * 0.08),
+      width: 10.5, alpha: 0.72, pressure: 0.72, rng
+    });
+    dc.drawStroke(arcPts(lx + 4, 1110 + loop * 10, rx, ry, -0.65, 0.9, 10, 2.0, rng), {
+      tool: "chalk", color: PAL.lampGold, width: 3.5, alpha: 0.42, pressure: 0.58, mode: 2, rng
+    });
+  }
+
+  // Right curved wall: low-key wooden logbook shelf dimly catching cyan storm reflection
+  dc.drawStroke(wobbleLine(3525, 1188, 3835, 1216, 8, 2.0, rng), {
+    tool: "charcoal", color: PAL.charcoalDeep, width: 26, alpha: 0.82, pressure: 0.82, rng
+  });
+  dc.drawStroke(wobbleLine(3525, 1177, 3835, 1205, 8, 1.6, rng), {
+    tool: "pastel", color: mixRGB(PAL.woodDark, PAL.skySlate, 0.42), width: 16, alpha: 0.62, pressure: 0.66, rng
+  });
+  for (let b = 0; b < 3; b++) {
+    const by = 1152 - b * 29;
+    dc.drawStroke(wobbleLine(3560 + b * 12, by, 3790 - b * 8, by + 8, 6, 1.5, rng), {
+      tool: "pastel", color: b === 1 ? mixRGB(PAL.woolRust, PAL.charcoalWarm, 0.45) : PAL.woodDark,
+      width: 24, alpha: 0.72, pressure: 0.72, rng
+    });
+  }
+
+  dc.clipFn = null;
+
+  // =========================================================================
+  // 2. SOLID OLD PAINTED WOODEN WINDOW FRAME WITH NATURAL RAGGED PEELING PAINT!
+  // =========================================================================
+  // Authentic weathered wood: faded coastal duck-egg blue & aged cream flaking organically
+  // in irregular jagged strips & thin curled flakes (ZERO coffee-bean brown ovals!)
+  function drawPaintedTimber(poly, grainAngle, lightMode, peelZones) {
+    // Solid opaque painted timber base
+    dc.fillPastelPoly(poly, {
+      width: 28, angle: grainAngle, angle2: grainAngle + 0.52,
+      alpha: 0.88, pressure: 0.88, chunkLen: 140, overshoot: 1.5,
+      colorFn: (x, y, r) => {
+        const dLamp = dist(x, y, LAYOUT.lamp.flameX, LAYOUT.lamp.flameY);
+        const warm = smoothstep(1340, 220, dLamp);
+        let col = mixRGB(PAL.paintShadow, PAL.paintSage, r.range(0.42, 0.86));
+        if (lightMode === "warm" || warm > 0.08) col = mixRGB(col, PAL.lampGold, warm * 0.56);
+        if (x > 2350) col = mixRGB(col, PAL.cloudCyan, 0.24);
+        return col;
+      }, rng
+    });
+    // Fine aged paint brushstrokes & weathered wood grain in colored pencil
+    dc.hatchPoly(poly, {
+      tool: "pencil", width: 5.2, spacing: 7.5, angle: grainAngle + rng.range(-0.025, 0.025),
+      alpha: 0.56, pressure: 0.74, overshoot: 1.5, chunkLen: 160,
+      colorFn: (x, y) => {
+        const warm = smoothstep(1220, 250, dist(x, y, LAYOUT.lamp.flameX, LAYOUT.lamp.flameY));
+        return mixRGB(PAL.paintCream, PAL.lampButter, warm * 0.58);
+      }, rng
+    });
+
+    // NATURAL RAGGED PEELING PAINT ZONES (splintered weathered wood streaks + delicate curled paint flakes!)
+    for (const pz of peelZones) {
+      const [px, py, len, thick, pAng] = pz;
+      const ca = Math.cos(pAng), sa = Math.sin(pAng);
+      const nx = -sa, ny = ca;
+      const warmHere = smoothstep(1350, 240, dist(px, py, LAYOUT.lamp.flameX, LAYOUT.lamp.flameY));
+
+      // Build an irregular jagged torn-paint ribbon (long along wood grain, ragged splintered width!)
+      const segs = 7;
+      const topSide = [], botSide = [];
+      for (let s = 0; s <= segs; s++) {
+        const u = (s / segs - 0.5) * 2; // -1 .. +1
+        const taper = Math.sin((s / segs) * Math.PI);
+        const wTop = thick * taper * rng.range(0.35, 1.15);
+        const wBot = thick * taper * rng.range(0.30, 1.10);
+        const cx = px + ca * u * len * 0.5;
+        const cy = py + sa * u * len * 0.5;
+        topSide.push([cx + nx * wTop, cy + ny * wTop]);
+        botSide.unshift([cx - nx * wBot, cy - ny * wBot]);
+      }
+      const tearPoly = topSide.concat(botSide);
+
+      // Bare weathered silvery-taupe / damp-oak raw timber grain showing through the torn paint!
+      const rawWoodCol = warmHere > 0.25
+        ? mixRGB(PAL.woodRaw, PAL.stoneGold, warmHere * 0.35)
+        : mixRGB(PAL.woodDark, PAL.stoneMid, 0.42);
+      dc.fillPastelPoly(tearPoly, {
+        width: 9, angle: grainAngle, color: rawWoodCol, alpha: 0.84, pressure: 0.82, overshoot: 0.8, rng
+      });
+      // Fine weathered wood splinter streaks inside bare strip
+      for (let g = -1; g <= 1; g++) {
+        const off = g * thick * 0.36;
+        dc.drawStroke(wobbleLine(
+          px - ca * len * 0.42 + nx * off, py - sa * len * 0.42 + ny * off,
+          px + ca * len * 0.42 + nx * off, py + sa * len * 0.42 + ny * off, 4, 1.0, rng
+        ), { tool: "pencil", color: PAL.woodDark, width: 2.0, alpha: 0.62, pressure: 0.74, dust: false, rng });
+      }
+
+      // Soft dark cast shadow ONLY on ONE side (underneath the lifted curled edge — NOT a black ring all around!)
+      dc.drawStroke(topSide.slice(1, -1).map(([x, y]) => [x + nx * 1.5, y + ny * 1.5]), {
+        tool: "charcoal", color: PAL.charcoalDeep, width: 3.4, alpha: 0.68, pressure: 0.76, wobble: 0.7, dust: false, rng
+      });
+      // Thin curled-up flake of faded pale paint lifting away along that jagged edge!
+      const flakeCol = warmHere > 0.22 ? mixRGB(PAL.paintCream, PAL.warmChalk, 0.65) : mixRGB(PAL.paintSage, PAL.paintCream, 0.72);
+      dc.drawStroke(topSide.slice(1, -1).map(([x, y]) => [x + nx * 4.2, y + ny * 4.2]), {
+        tool: "chalk", color: flakeCol, width: rng.range(3.6, 6.4), alpha: 0.84, pressure: 0.82, wobble: 0.9, dust: false, rng
+      });
+      // 2-3 tiny irregular paint crackles & micro-blisters scattered naturally near the tear!
+      for (let c = 0; c < 3; c++) {
+        const cx = px + ca * rng.range(-len * 0.6, len * 0.6) + nx * rng.range(-thick * 1.1, thick * 1.1);
+        const cy = py + sa * rng.range(-len * 0.6, len * 0.6) + ny * rng.range(-thick * 1.1, thick * 1.1);
+        const clen = rng.range(12, 30);
+        dc.drawStroke(wobbleLine(cx, cy, cx + ca * clen, cy + sa * clen, 3, 1.1, rng), {
+          tool: "charcoal", color: PAL.woodDark, width: 2.0, alpha: 0.56, pressure: 0.68, dust: false, rng
+        });
+        dc.drawStroke(wobbleLine(cx + nx * 2.5, cy + ny * 2.5, cx + ca * clen * 0.8 + nx * 2.5, cy + sa * clen * 0.8 + ny * 2.5, 2, 0.9, rng), {
+          tool: "chalk", color: flakeCol, width: 2.6, alpha: 0.70, pressure: 0.74, dust: false, rng
+        });
+      }
+    }
+
+    // Subtle hand-drawn shaded wood edge (soft variable pressure, NEVER harsh cartoon marker box!)
+    dc.drawStroke(poly.concat([poly[0]]), {
+      tool: "charcoal", color: PAL.charcoalWarm, width: 3.8, alpha: 0.64, pressure: 0.70, wobble: 1.4, rng
+    });
+  }
+
+  // Natural asymmetric peeling concentrated where rain condensation & sea air rot wood most:
+  // bottom rail, lower mullions, lower jambs, and a couple weathered joints!
+  drawPaintedTimber(
+    [[464, LAYOUT.winTopY(464) - 8], [536, LAYOUT.winTopY(536)], [536, LAYOUT.winBottom + 16], [462, LAYOUT.winBottom + 18]],
+    Math.PI * 0.5, "warm",
+    [[502, 1140, 125, 13, Math.PI * 0.5], [492, 1385, 165, 16, Math.PI * 0.5], [508, 720, 90, 10, Math.PI * 0.5]]
+  );
+  drawPaintedTimber(
+    [[3304, LAYOUT.winTopY(3304)], [3376, LAYOUT.winTopY(3376) - 8], [3378, LAYOUT.winBottom + 18], [3304, LAYOUT.winBottom + 16]],
+    Math.PI * 0.5, "cool",
+    [[3336, 1255, 140, 14, Math.PI * 0.5], [3348, 1435, 105, 12, Math.PI * 0.5], [3332, 760, 82, 9, Math.PI * 0.5]]
+  );
+
+  const topArchOuter = [], topArchInner = [];
+  for (let i = 0; i <= 20; i++) {
+    const x = lerp(464, 3376, i / 20);
+    const y = LAYOUT.winTopY(x);
+    topArchOuter.push([x, y - 10]);
+    topArchInner.unshift([x, y + 52]);
+  }
+  drawPaintedTimber(topArchOuter.concat(topArchInner), 0.02, "mixed", [
+    [1365, 206, 120, 11, -0.04], [2740, 232, 105, 10, 0.06]
+  ]);
+
+  const trTop = [], trBot = [];
+  for (let i = 0; i <= 18; i++) {
+    const x = lerp(522, 3318, i / 18);
+    const y = LAYOUT.transomY(x);
+    trTop.push([x, y - 22]);
+    trBot.unshift([x, y + 24]);
+  }
+  drawPaintedTimber(trTop.concat(trBot), 0.02, "mixed", [
+    [1160, 672, 110, 9, -0.03], [2665, 674, 130, 10, 0.04]
+  ]);
+
+  const mw = LAYOUT.mullionW * 0.5;
+  drawPaintedTimber(
+    [[LAYOUT.mullionL - mw, LAYOUT.winTopY(LAYOUT.mullionL) + 26], [LAYOUT.mullionL + mw, LAYOUT.winTopY(LAYOUT.mullionL) + 26],
+     [LAYOUT.mullionL + mw, LAYOUT.winBottom + 16], [LAYOUT.mullionL - mw, LAYOUT.winBottom + 16]],
+    Math.PI * 0.5, "warm",
+    [[LAYOUT.mullionL + 4, 1210, 155, 14, Math.PI * 0.5], [LAYOUT.mullionL - 5, 1420, 115, 13, Math.PI * 0.5], [LAYOUT.mullionL + 3, 810, 95, 10, Math.PI * 0.5]]
+  );
+  drawPaintedTimber(
+    [[LAYOUT.mullionR - mw, LAYOUT.winTopY(LAYOUT.mullionR) + 26], [LAYOUT.mullionR + mw, LAYOUT.winTopY(LAYOUT.mullionR) + 26],
+     [LAYOUT.mullionR + mw, LAYOUT.winBottom + 16], [LAYOUT.mullionR - mw, LAYOUT.winBottom + 16]],
+    Math.PI * 0.5, "cool",
+    [[LAYOUT.mullionR - 4, 1280, 165, 15, Math.PI * 0.5], [LAYOUT.mullionR + 5, 1445, 95, 12, Math.PI * 0.5], [LAYOUT.mullionR - 3, 785, 88, 9, Math.PI * 0.5]]
+  );
+
+  // Bottom sash rail — most heavily weathered & peeling right above the cold stone sill!
+  drawPaintedTimber(
+    [[460, 1492], [3380, 1492], [3386, 1552], [454, 1552]],
+    0.01, "mixed",
+    [
+      [685, 1522, 165, 14, 0.02], [1165, 1526, 185, 15, -0.02], [1480, 1518, 120, 11, 0.01],
+      [2685, 1524, 175, 14, 0.02], [3125, 1520, 155, 13, -0.02]
+    ]
+  );
+
+  // Dramatic warm golden rim-lights on left-facing wood bevels + crisp cyan rim-lights on right-facing wood bevels!
+  dc.drawStroke(wobbleLine(534, 660, 534, 1500, 14, 1.5, rng), {
+    tool: "chalk", color: PAL.lampButter, width: 7.5, alpha: 0.72, pressure: 0.78, mode: 2, rng
+  });
+  dc.drawStroke(wobbleLine(LAYOUT.mullionL - mw + 2, 700, LAYOUT.mullionL - mw + 2, 1498, 14, 1.5, rng), {
+    tool: "chalk", color: PAL.lampButter, width: 8.5, alpha: 0.78, pressure: 0.82, mode: 2, rng
+  });
+  dc.drawStroke(wobbleLine(LAYOUT.mullionR - mw + 2, 680, LAYOUT.mullionR - mw + 2, 1498, 12, 1.5, rng), {
+    tool: "chalk", color: PAL.lampGold, width: 4.5, alpha: 0.42, pressure: 0.60, mode: 2, rng
+  });
+  dc.drawStroke(wobbleLine(LAYOUT.mullionR + mw - 2, 300, LAYOUT.mullionR + mw - 2, 1495, 14, 1.5, rng), {
+    tool: "chalk", color: PAL.cloudIce, width: 6.0, alpha: 0.62, pressure: 0.72, mode: 2, rng
+  });
+  dc.drawStroke(wobbleLine(3306, 300, 3306, 1495, 14, 1.5, rng), {
+    tool: "chalk", color: PAL.cloudIce, width: 6.0, alpha: 0.56, pressure: 0.68, mode: 2, rng
+  });
+
+  // Old forged iron casement latch on left-center mullion + subtle mortise joinery pegs at transom joints!
+  for (const mx of [LAYOUT.mullionL, LAYOUT.mullionR]) {
+    const ty = LAYOUT.transomY(mx);
+    dc.drawStroke(wobbleLine(mx - 28, ty - 22, mx + 28, ty - 22, 3, 0.8, rng), {
+      tool: "charcoal", color: PAL.charcoalWarm, width: 3.2, alpha: 0.64, pressure: 0.74, rng
+    });
+    dc.drawStroke(wobbleLine(mx - 28, ty + 24, mx + 28, ty + 24, 3, 0.8, rng), {
+      tool: "charcoal", color: PAL.charcoalWarm, width: 3.2, alpha: 0.64, pressure: 0.74, rng
+    });
+    // Tiny weathered wooden dowels / iron nail heads at the sash joint
+    dc.dabTooth(mx - 12, ty, 3.6, 3.6, 0, 22, 18, 20, 0.76, 0.82, 1, 0.16, rng.rand());
+    dc.dabTooth(mx + 12, ty + 2, 3.6, 3.6, 0, 22, 18, 20, 0.76, 0.82, 1, 0.16, rng.rand());
+  }
+  const lx = LAYOUT.mullionL + 4, ly = 1130;
+  dc.drawStroke(wobbleLine(lx, ly - 56, lx, ly + 56, 6, 1.2, rng), {
+    tool: "charcoal", color: PAL.charcoalDeep, width: 15, alpha: 0.88, pressure: 0.86, rng
+  });
+  const latchPts = sampleCatmullRom([[lx + 4, ly - 10], [lx + 40, ly + 8], [lx + 46, ly + 52], [lx + 24, ly + 70]], 5);
+  dc.drawStroke(latchPts, {
+    tool: "charcoal", color: PAL.charcoalDeep, width: 11, alpha: 0.88, pressure: 0.86, rng
+  });
+  dc.drawStroke(latchPts.map(([px, py]) => [px - 2, py - 2]), {
+    tool: "chalk", color: PAL.lampGold, width: 3.6, alpha: 0.60, pressure: 0.68, mode: 2, rng
+  });
+
+  // =========================================================================
+  // 3. DEEP WEATHERED STONE WINDOWSILL (Rich warm lamp pool -> cool night slate!)
+  // =========================================================================
+  const sillTopPoly = [[0, 1545], [W, 1545], [W, 2095], [0, 2095]];
+  dc.fillPastelPoly(sillTopPoly, {
+    width: 74, angle: 0.02, angle2: -0.22, alpha: 0.80, pressure: 0.78, chunkLen: 210,
+    colorFn: (x, y, r) => {
+      const t = clamp((y - 1545) / 520, 0, 1);
+      const dLamp = dist(x, y, LAYOUT.lamp.cx + 40, LAYOUT.lamp.baseY - 80);
+      const warm = smoothstep(1820, 160, dLamp);
+      const coolR = smoothstep(2350, 3550, x) * (1 - t * 0.40);
+      const farSides = smoothstep(320, 0, x) + smoothstep(W - 320, W, x);
+      let col = mixRGB(PAL.stoneDark, PAL.stoneMid, r.range(0.35, 0.78));
+      col = mixRGB(col, mixRGB(PAL.stoneWarm, PAL.lampGold, warm * 0.56), warm * 0.94);
+      if (coolR > 0.08) col = mixRGB(col, PAL.skySlate, coolR * 0.58);
+      if (farSides > 0.05) col = mixRGB(col, PAL.charcoalDeep, clamp(farSides, 0, 1) * 0.68);
+      return col;
+    }, rng
+  });
+
+  for (let s = 0; s < 14; s++) {
+    const sy = lerp(1605, 2010, s / 13);
+    dc.smudgeStroke(wobbleLine(380, sy, 1650, sy + rng.range(-16, 16), 6, 8, rng), { radius: 44, strength: 0.36 });
+  }
+
+  // Deep shadow crease right beneath bottom wooden sash rail
+  dc.drawStroke(wobbleLine(355, 1554, 3485, 1554, 18, 2.0, rng), {
+    tool: "charcoal", color: PAL.charcoalDeep, width: 22, alpha: 0.76, pressure: 0.82, rng
+  });
+
+  // Perspective carved stone slab joints
+  for (const sx of [410, 1140, 2680, 3410]) {
+    const botX = 1920 + (sx - 1920) * 1.18;
+    const pts = wobbleLine(sx, 1552, botX, 2068, 10, 2.8, rng);
+    dc.drawStroke(pts, {
+      tool: "charcoal", color: PAL.charcoalDeep, width: 6.5, alpha: 0.64, pressure: 0.76, rng
+    });
+    dc.drawStroke(pts.map(([px, py]) => [px + (sx < 1920 ? -7 : 7), py]), {
+      tool: "pastel", color: sx < 1920 ? PAL.stoneGold : PAL.stoneMid, width: 14, alpha: 0.36, pressure: 0.56, rng
+    });
+  }
+
+  // Pitted stone texture & fine colored-pencil grain across the sill
+  for (let i = 0; i < 90; i++) {
+    const x = rng.range(80, W - 80), y = rng.range(1568, 2032);
+    const len = rng.range(45, 185);
+    const warm = smoothstep(1680, 220, dist(x, y, LAYOUT.lamp.cx, LAYOUT.lamp.baseY));
+    const col = rng.chance(0.55) ? mixRGB(PAL.stoneMid, PAL.stoneGold, warm * 0.86) : mixRGB(PAL.charcoalMid, PAL.stoneDark, 0.5);
+    dc.drawStroke(wobbleLine(x, y, x + len, y + rng.range(-10, 10), 4, 2.0, rng), {
+      tool: "pencil", color: col, width: rng.range(2.4, 5.2), alpha: rng.range(0.30, 0.56), pressure: rng.range(0.48, 0.74), rng
+    });
+  }
+
+  // Tiny fallen chips of peeling blue-cream window paint scattered casually along the sill edge!
+  for (let f = 0; f < 40; f++) {
+    const fx = rng.range(510, 3310), fy = rng.range(1558, 1635);
+    const warm = smoothstep(1350, 240, dist(fx, fy, LAYOUT.lamp.cx, LAYOUT.lamp.baseY));
+    const fCol = warm > 0.25 ? mixRGB(PAL.paintCream, PAL.lampButter, warm * 0.55) : PAL.paintSage;
+    const fw = rng.range(5, 16);
+    dc.drawStroke(wobbleLine(fx, fy + 2, fx + fw, fy + rng.range(-2, 4), 2, 0.9, rng), {
+      tool: "charcoal", color: PAL.charcoalDeep, width: 3.6, alpha: 0.56, pressure: 0.66, rng
+    });
+    dc.drawStroke(wobbleLine(fx, fy, fx + fw, fy + rng.range(-4, 4), 2, 0.9, rng), {
+      tool: "chalk", color: fCol, width: rng.range(3.2, 6.2), alpha: 0.80, pressure: 0.80, rng
+    });
+  }
+
+  // Thick chipped bullnose front edge of the stone sill (y = 2045..2160)
+  const bullPts = [];
+  for (let i = 0; i <= 24; i++) {
+    const x = lerp(0, W, i / 24);
+    bullPts.push([x, LAYOUT.sillFrontY(x) + rng.range(-3.2, 3.2)]);
+  }
+  dc.drawStroke(bullPts.map(([px, py]) => [px, py - 9]), {
+    tool: "pastel", color: PAL.stoneWarm, width: 26, alpha: 0.48, pressure: 0.62, rng
+  });
+  for (let row = 0; row < 4; row++) {
+    const dy = 14 + row * 28;
+    dc.drawStroke(bullPts.map(([px, py]) => [px, py + dy]), {
+      tool: "charcoal", color: PAL.charcoalDeep, width: 48, alpha: 0.74 + row * 0.05, pressure: 0.84, rng
+    });
+  }
+  dc.drawStroke(bullPts, {
+    tool: "charcoal", color: PAL.charcoalDeep, width: 8, alpha: 0.82, pressure: 0.84, wobble: 1.8, rng
+  });
+}
+
+
+// ===== 05-blanket-and-lamp.js =====
+// Natural Asymmetrically Folded Thick Wool Blanket & Museum-Grade Antique Brass Oil Lamp (Round 3)
+
+function drawFoldedWoolBlanket(dc, baseRng) {
+  const rng = baseRng.fork(501);
+
+  // =========================================================================
+  // 1. DEEP SOFT CHARCOAL CAST SHADOW UNDER THE ASYMMETRICALLY FOLDED BLANKET
+  // =========================================================================
+  const shPts = sampleCatmullRom([
+    [1140, 1955], [1345, 2048], [1920, 2074], [2485, 2015], [2675, 1910], [2620, 1740]
+  ], 6);
+  dc.drawStroke(shPts, {
+    tool: "charcoal", color: PAL.charcoalDeep, width: 78, alpha: 0.76, pressure: 0.84, rng
+  });
+  for (let s = 0; s < 6; s++) {
+    const sy = lerp(1755, 2035, s / 5);
+    dc.drawStroke(wobbleLine(2380, sy, 2790 + s * 15, sy + 28, 6, 6, rng), {
+      tool: "charcoal", color: PAL.charcoalDeep, width: 52, alpha: 0.36, pressure: 0.60, rng
+    });
+  }
+  dc.smudgeStroke(wobbleLine(2455, 1945, 2775, 1985, 6, 8, rng), { radius: 44, strength: 0.45 });
+
+  // =========================================================================
+  // 2. REALISTIC SOFT-RECTANGULAR ASYMMETRICALLY FOLDED WOOL BLANKET (NO OVAL FRISBEE!)
+  // =========================================================================
+  // Bottom thick folded blanket slab (soft trapezoidal folded cloth corners slightly angled on the stone sill!)
+  const botFold = sampleCatmullRom([
+    [1185, 1650], [1565, 1606], [2080, 1602], [2465, 1638],
+    [2615, 1735], [2638, 1898], [2485, 1998], [2180, 2032],
+    [1595, 2038], [1235, 1992], [1128, 1895], [1142, 1742], [1185, 1650]
+  ], 5);
+
+  // Broad, graceful, softly flared asymmetric blanket drape cascading naturally over the chipped bullnose front edge!
+  const drapeCorner = sampleCatmullRom([
+    [1220, 1962], [1585, 2006], [2085, 2002], [2395, 1978],
+    [2375, 2068], [2290, 2162], [1340, 2162], [1240, 2092], [1220, 1962]
+  ], 5);
+
+  // Thick plush upper folded cushion layer tucked asymmetrically on top (cradling the heavy cat!)
+  const topFold = sampleCatmullRom([
+    [1225, 1672], [1545, 1618], [2025, 1608], [2385, 1648],
+    [2548, 1742], [2535, 1872], [2355, 1962], [1925, 1988],
+    [1465, 1972], [1205, 1882], [1178, 1768], [1225, 1672]
+  ], 5);
+
+  function shadeBlanketLayer(poly, isTop, isDrape) {
+    dc.fillPastelPoly(poly, {
+      width: 42, angle: isDrape ? 1.48 : 0.05, angle2: isDrape ? 0.14 : -0.42,
+      alpha: 0.84, pressure: 0.82, chunkLen: 145, overshoot: 3.5,
+      colorFn: (x, y, r) => {
+        const dLamp = dist(x, y, LAYOUT.lamp.flameX, LAYOUT.lamp.flameY);
+        const warm = smoothstep(1820, 380, dLamp);
+        const shadowDrop = isDrape ? smoothstep(2005, 2158, y) * 0.58 : 0;
+        let col = mixRGB(PAL.woolWalnut, PAL.woolRust, 0.36 + warm * 0.64);
+        if (warm > 0.30 && isTop) col = mixRGB(col, PAL.woolTerrac, (warm - 0.30) * 0.92);
+        if (x > 2160) col = mixRGB(col, PAL.woolPlum, smoothstep(2120, 2620, x) * 0.56);
+        if (shadowDrop > 0) col = mixRGB(col, PAL.charcoalDeep, shadowDrop);
+        return jitterRGB(col, 8, r);
+      }, rng
+    });
+
+    // Organic hand-woven plaid wool stripes bending naturally over the 3D folds & bullnose drop!
+    dc.hatchPoly(poly, {
+      tool: "pencil", width: 4.4, spacing: 9.5, angle: isDrape ? 1.50 : -0.06,
+      alpha: 0.46, pressure: 0.68, overshoot: 2.5, chunkLen: 135,
+      colorFn: (x, y) => {
+        const warm = smoothstep(1760, 420, dist(x, y, LAYOUT.lamp.flameX, LAYOUT.lamp.flameY));
+        const foldWarp = Math.sin(y * 0.018) * 1.3 + (isDrape ? (y - 2000) * 0.008 : 0);
+        const stripeA = Math.sin((x - 1220) * 0.023 + foldWarp);
+        const stripeB = Math.sin((y - 1600) * 0.044 + Math.sin(x * 0.009) * 1.2);
+        if (stripeA > 0.68) return mixRGB(PAL.woolOchre, PAL.lampButter, warm * 0.56);
+        if (stripeA < -0.72) return PAL.woolWalnut;
+        if (stripeB > 0.74) return mixRGB(PAL.woolCream, PAL.lampGold, warm * 0.48);
+        return mixRGB(PAL.woolRust, PAL.woolTerrac, warm * 0.72);
+      }, rng
+    });
+
+    dc.hatchPoly(poly, {
+      tool: "pencil", width: 3.4, spacing: 12, angle: isDrape ? 0.10 : 1.44,
+      alpha: 0.36, pressure: 0.62, overshoot: 2, chunkLen: 135,
+      colorFn: (x, y) => {
+        const warm = smoothstep(1700, 440, dist(x, y, LAYOUT.lamp.flameX, LAYOUT.lamp.flameY));
+        const band = Math.sin((y - 1600) * 0.044);
+        if (band > 0.66) return mixRGB(PAL.woolOchre, PAL.woolCream, 0.45 + warm * 0.38);
+        if (band < -0.68) return mixRGB(PAL.woolPlum, PAL.woolWalnut, 0.5);
+        return mixRGB(PAL.woolTerrac, PAL.woolRust, 0.5);
+      }, rng
+    });
+  }
+
+  shadeBlanketLayer(botFold, false, false);
+  shadeBlanketLayer(drapeCorner, false, true);
+
+  // Soft smudged fold shadow separating stacked blanket thickness & draping over the stone bullnose lip!
+  const foldShadow = sampleCatmullRom([[1168, 1908], [1485, 1996], [1935, 2022], [2365, 1986], [2592, 1890]], 6);
+  dc.drawStroke(foldShadow, {
+    tool: "charcoal", color: PAL.charcoalDeep, width: 22, alpha: 0.62, pressure: 0.76, rng
+  });
+  dc.smudgeStroke(foldShadow, { radius: 28, strength: 0.46 });
+
+  shadeBlanketLayer(topFold, true, false);
+
+  // Sculptural cloth wrinkles & deep cushioned cat-weight compression folds!
+  const creaseCurves = [
+    [[1235, 1795], [1395, 1858], [1595, 1894]],
+    [[1205, 1862], [1455, 1945], [1745, 1974]],
+    [[2185, 1956], [2395, 1904], [2538, 1812]],
+    [[2265, 1892], [2445, 1838], [2546, 1752]],
+    [[1425, 2005], [1495, 2085], [1535, 2152]],
+    [[1795, 2012], [1835, 2092], [1845, 2158]],
+    [[2085, 2008], [2138, 2090], [2155, 2155]],
+  ];
+  for (const cr of creaseCurves) {
+    const pts = sampleCatmullRom(cr, 5);
+    dc.drawStroke(pts, {
+      tool: "charcoal", color: PAL.charcoalDeep, width: 15, alpha: 0.58, pressure: 0.72, rng
+    });
+    const warm = smoothstep(2350, 1220, cr[0][0]);
+    dc.drawStroke(pts.map(([px, py]) => [px - 7, py - 10]), {
+      tool: "pastel", color: mixRGB(PAL.woolTerrac, PAL.woolOchre, warm * 0.82),
+      width: 22, alpha: 0.42 + warm * 0.22, pressure: 0.62, rng
+    });
+  }
+
+  // Warm sunlit golden rim & fuzzy wool halo fibers along the lamp-facing folded left edge (NO stiff white wire!)
+  const leftWoolRim = sampleCatmullRom([[1295, 1658], [1202, 1726], [1180, 1824], [1248, 1916], [1445, 1978]], 6);
+  dc.drawStroke(leftWoolRim, {
+    tool: "pastel", color: PAL.lampGold, width: 18, alpha: 0.46, pressure: 0.62, mode: 2, rng
+  });
+  for (let f = 0; f < 68; f++) {
+    const p = leftWoolRim[Math.floor(rng.range(0, leftWoolRim.length - 1))];
+    const ang = rng.range(Math.PI * 0.62, Math.PI * 1.48);
+    const len = rng.range(10, 26);
+    dc.drawStroke(wobbleLine(p[0], p[1], p[0] + Math.cos(ang) * len, p[1] + Math.sin(ang) * len, 3, 1.5, rng), {
+      tool: "pencil", color: f % 2 === 0 ? PAL.warmChalk : PAL.lampGold,
+      width: rng.range(1.5, 2.6), alpha: rng.range(0.32, 0.62), pressure: 0.60, mode: 2, dust: false, rng
+    });
+  }
+
+  // Twisted wool fringe tassels spilling naturally off the right folded corner
+  for (let t = 0; t < 24; t++) {
+    const u = t / 23;
+    const fx = lerp(2615, 2455, u) + rng.range(-10, 10);
+    const fy = lerp(1805, 1995, u) + rng.range(-6, 6);
+    const len = rng.range(45, 88);
+    const ang = lerp(0.16, 0.64, u) + rng.range(-0.18, 0.18);
+    const pts = sampleCatmullRom([
+      [fx, fy],
+      [fx + Math.cos(ang) * len * 0.5 + rng.range(-6, 6), fy + Math.sin(ang) * len * 0.5 + rng.range(4, 13)],
+      [fx + Math.cos(ang) * len, fy + Math.sin(ang) * len + rng.range(8, 18)]
+    ], 4);
+    const tCol = t % 4 === 0 ? PAL.woolCream : t % 3 === 0 ? PAL.woolOchre : PAL.woolRust;
+    dc.drawStroke(pts.map(([px, py]) => [px + 3, py + 5]), {
+      tool: "charcoal", color: PAL.charcoalDeep, width: 6, alpha: 0.50, pressure: 0.64, rng
+    });
+    dc.drawStroke(pts, {
+      tool: "pencil", color: tCol, width: rng.range(3.6, 5.6), alpha: 0.82, pressure: 0.76, rng
+    });
+  }
+}
+
+function drawOilLampAndGlow(dc, baseRng) {
+  const rng = baseRng.fork(502);
+  const { cx, baseY, flameX, flameY } = LAYOUT.lamp;
+
+  // 1. Vintage Brass Matchbox & Two Spent Matches resting on sunlit stone sill
+  const mbPoly = [[610, 1848], [736, 1832], [770, 1875], [640, 1898]];
+  dc.drawStroke(wobbleLine(622, 1898, 766, 1882, 5, 2, rng), {
+    tool: "charcoal", color: PAL.charcoalDeep, width: 18, alpha: 0.70, pressure: 0.80, rng
+  });
+  dc.fillPastelPoly(mbPoly, { width: 14, angle: -0.12, color: PAL.brassDark, alpha: 0.86, pressure: 0.82, rng });
+  dc.fillPastelPoly([[610, 1848], [736, 1832], [750, 1852], [624, 1870]], {
+    width: 12, angle: -0.12, color: PAL.brassMid, alpha: 0.84, pressure: 0.82, rng
+  });
+  dc.drawStroke([[610, 1848], [736, 1832], [770, 1875], [640, 1898], [610, 1848]], {
+    tool: "charcoal", color: PAL.charcoalWarm, width: 3.0, alpha: 0.76, pressure: 0.78, rng
+  });
+  dc.drawStroke(wobbleLine(614, 1848, 734, 1834, 4, 1, rng), {
+    tool: "chalk", color: PAL.brassBright, width: 3.8, alpha: 0.74, pressure: 0.78, mode: 2, rng
+  });
+  for (const m of [[[580, 1918], [672, 1906]], [[694, 1916], [774, 1934]]]) {
+    dc.drawStroke(wobbleLine(m[0][0], m[0][1], m[1][0], m[1][1], 4, 1.0, rng), {
+      tool: "pencil", color: PAL.woolCream, width: 4.4, alpha: 0.84, pressure: 0.80, rng
+    });
+    dc.dabTooth(m[1][0], m[1][1], 5.2, 4.2, 0.2, 14, 12, 16, 0.88, 0.90, 1, 0.16, rng.rand());
+  }
+
+  // 2. RICH 90s ANIME GOLDEN OIL-LAMP RADIANCE & ROSE HALATION (Smudged Soft Pastel!)
+  dc.scumble(flameX + 75, flameY + 60, 680, 500, {
+    tool: "pastel", color: PAL.lampRose, width: 92, alpha: 0.12, pressure: 0.42, mode: 2, angle: -0.12, rng
+  });
+  dc.scumble(flameX + 65, flameY + 75, 510, 385, {
+    tool: "pastel", color: PAL.lampOrange, width: 80, alpha: 0.19, pressure: 0.48, mode: 2, angle: 0.08, rng
+  });
+  dc.scumble(flameX + 22, flameY + 22, 325, 270, {
+    tool: "pastel", color: PAL.lampGold, width: 66, alpha: 0.26, pressure: 0.58, mode: 2, angle: -0.18, rng
+  });
+  // Keep inner glow warm amber-butter (not pure opaque white) so the jewel-like flame stays super crisp!
+  dc.scumble(flameX, flameY + 6, 145, 145, {
+    tool: "pastel", color: PAL.lampButter, width: 44, alpha: 0.28, pressure: 0.62, mode: 2, rng
+  });
+
+  for (let a = 0; a < 14; a++) {
+    const ang = (a / 14) * Math.PI * 2 + rng.range(-0.14, 0.14);
+    dc.smudgeStroke(wobbleLine(
+      flameX + Math.cos(ang) * 90, flameY + Math.sin(ang) * 90,
+      flameX + Math.cos(ang) * 370, flameY + Math.sin(ang) * 320,
+      5, 10, rng
+    ), { radius: 48, strength: 0.36 });
+  }
+
+  // 3. Soft Grounding Cast Shadow Under Lamp Base
+  dc.scumble(cx + 18, baseY + 12, 168, 44, {
+    tool: "charcoal", color: PAL.charcoalDeep, width: 40, alpha: 0.78, pressure: 0.84, angle: 0.04, rng
+  });
+  dc.drawStroke(wobbleLine(cx - 115, baseY + 8, cx - 320, baseY + 45, 6, 6, rng), {
+    tool: "charcoal", color: PAL.charcoalDeep, width: 56, alpha: 0.38, pressure: 0.62, rng
+  });
+
+  // 4. SMOOTH TURNED ANTIQUE BRASS FONT (CONTINUOUS METALLIC SHADING + SOFT HORIZONTAL SMUDGE, NO HARD INK OUTLINE!)
+  function smoothLathePoly(profile) {
+    const Lraw = profile.map(([y, hw]) => [cx - hw, y]);
+    const Rraw = profile.slice().reverse().map(([y, hw]) => [cx + hw, y]);
+    const L = sampleCatmullRom(Lraw, 4);
+    const R = sampleCatmullRom(Rraw, 4);
+    const bot = arcPts(cx, 1854, 118, 22, Math.PI, 0, 12, 0, null);
+    return L.concat(bot.slice(1, -1)).concat(R);
+  }
+
+  const fontProfile = [
+    [1590, 62], [1612, 88], [1648, 134], [1692, 150], [1736, 136],
+    [1768, 94], [1786, 86], [1814, 112], [1842, 124], [1856, 118]
+  ];
+  const fontPoly = smoothLathePoly(fontProfile);
+
+  // Smooth continuous metallic brass reflection curve (NO stepped if/else stripes!)
+  dc.fillPastelPoly(fontPoly, {
+    width: 24, angle: 0.06, angle2: Math.PI * 0.5, alpha: 0.90, pressure: 0.86, chunkLen: 36, overshoot: 1.0,
+    colorFn: (x, y) => {
+      const nx = clamp((x - cx) / 150, -1, 1);
+      const topLight = smoothstep(1868, 1588, y);
+      // Continuous Gaussian specular around nx = -0.30, rich bronze core shadow around nx = +0.42, cool storm rim around nx = +0.86!
+      const spec = Math.exp(-Math.pow((nx + 0.30) / 0.34, 2));
+      const coreSh = Math.exp(-Math.pow((nx - 0.44) / 0.36, 2));
+      const cyanRim = Math.exp(-Math.pow((nx - 0.88) / 0.20, 2));
+      const warmEdge = Math.exp(-Math.pow((nx + 0.85) / 0.25, 2));
+
+      let col = mixRGB(PAL.brassDark, PAL.brassMid, 0.35 + topLight * 0.45);
+      col = mixRGB(col, PAL.brassBright, spec * (0.58 + topLight * 0.38));
+      col = mixRGB(col, PAL.lampOrange, warmEdge * 0.42);
+      col = mixRGB(col, PAL.charcoalWarm, coreSh * 0.74);
+      col = mixRGB(col, PAL.cloudCyan, cyanRim * (0.34 + topLight * 0.24));
+      return col;
+    }, rng
+  });
+
+  // Gentle curved horizontal finger smudges blending the brass metallic sheen like real pastel!
+  for (let r = 0; r < 6; r++) {
+    const sy = lerp(1635, 1842, r / 5);
+    const sw = r < 3 ? 112 : 88;
+    dc.smudgeStroke(arcPts(cx, sy, sw, sw * 0.16, 0.22, Math.PI - 0.22, 8, 1, rng), { radius: 22, strength: 0.38 });
+  }
+
+  // Turned brass lathe rings + glowing curved specular ribbon!
+  for (const [ry, rw, isBright] of [[1614, 90, true], [1686, 148, true], [1748, 120, false], [1784, 86, false], [1832, 122, true], [1856, 118, false]]) {
+    dc.drawStroke(arcPts(cx, ry, rw, rw * 0.19, 0.10, Math.PI - 0.10, 16, 0.9, rng), {
+      tool: isBright ? "chalk" : "charcoal",
+      color: isBright ? PAL.brassBright : PAL.charcoalWarm,
+      width: isBright ? 4.8 : 5.0, alpha: isBright ? 0.72 : 0.62, pressure: 0.78, rng
+    });
+  }
+  // Soft curved specular highlights broken naturally at the brass collar/waist curve (authentic hand-drawn metal!)
+  const hiBelly = sampleCatmullRom([[cx - 26, 1618], [cx - 52, 1678], [cx - 46, 1738]], 5);
+  dc.drawStroke(hiBelly, {
+    tool: "chalk", color: PAL.flameWhite, width: 11, alpha: 0.72, pressure: 0.80, mode: 2, taperIn: 0.25, taperOut: 0.28, rng
+  });
+  dc.smudgeStroke(hiBelly, { radius: 14, strength: 0.34 });
+  dc.drawStroke(sampleCatmullRom([[cx - 38, 1796], [cx - 34, 1838]], 4), {
+    tool: "chalk", color: PAL.brassBright, width: 8.5, alpha: 0.68, pressure: 0.76, mode: 2, taperIn: 0.25, taperOut: 0.25, rng
+  });
+  dc.drawStroke(sampleCatmullRom([[cx + 90, 1648], [cx + 114, 1696], [cx + 98, 1742]], 4), {
+    tool: "chalk", color: PAL.cloudIce, width: 5.5, alpha: 0.46, pressure: 0.70, mode: 2, rng
+  });
+
+  // Brass filler cap on left shoulder
+  dc.scumble(cx - 88, 1612, 19, 13, { tool: "pastel", color: PAL.brassBright, width: 10, alpha: 0.88, pressure: 0.84, rng });
+  dc.drawStroke(arcPts(cx - 88, 1612, 18, 12, 0, Math.PI * 2.05, 12, 0.8, rng), {
+    tool: "charcoal", color: PAL.charcoalWarm, width: 2.6, alpha: 0.72, pressure: 0.76, rng
+  });
+
+  // Pierced Brass Burner Gallery & Spoked Wick Thumbwheel (smooth metallic shading!)
+  const burnerPoly = [[cx - 74, 1502], [cx + 74, 1502], [cx + 82, 1528], [cx + 70, 1558], [cx + 66, 1594], [cx - 66, 1594], [cx - 70, 1558], [cx - 82, 1528]];
+  dc.fillPastelPoly(burnerPoly, {
+    width: 14, angle: 0.05, alpha: 0.90, pressure: 0.86, chunkLen: 32,
+    colorFn: (x) => {
+      const nx = clamp((x - cx) / 80, -1, 1);
+      const spec = Math.exp(-Math.pow((nx + 0.25) / 0.45, 2));
+      return mixRGB(PAL.brassDark, PAL.brassBright, spec * 0.78);
+    }, rng
+  });
+  for (let s = -3; s <= 3; s++) {
+    const sx = cx + s * 19;
+    dc.drawStroke(wobbleLine(sx, 1516, sx, 1546, 3, 0.5, rng), {
+      tool: "chalk", color: PAL.lampButter, width: 5.5, alpha: 0.88, pressure: 0.88, mode: 2, rng
+    });
+  }
+  dc.drawStroke(wobbleLine(cx + 66, 1564, cx + 118, 1566, 4, 0.7, rng), {
+    tool: "pencil", color: PAL.brassMid, width: 8.5, alpha: 0.90, pressure: 0.84, rng
+  });
+  const wheelX = cx + 124, wheelY = 1566;
+  dc.drawStroke(arcPts(wheelX, wheelY, 22, 24, 0, Math.PI * 2.1, 16, 0.9, rng), {
+    tool: "charcoal", color: PAL.charcoalWarm, width: 4.5, alpha: 0.76, pressure: 0.78, rng
+  });
+  dc.drawStroke(arcPts(wheelX - 1.5, wheelY - 1, 20, 22, 0, Math.PI * 2.1, 16, 0.8, rng), {
+    tool: "chalk", color: PAL.brassBright, width: 4.5, alpha: 0.84, pressure: 0.84, rng
+  });
+
+  // Delicate shaded brass edge (variable pressure, NOT thick black marker!)
+  dc.drawStroke(fontPoly.concat([fontPoly[0]]), {
+    tool: "charcoal", color: PAL.charcoalWarm, width: 3.4, alpha: 0.68, pressure: 0.72, wobble: 0.9, rng
+  });
+
+  // 5. JEWEL-LIKE LUMINOUS TEARDROP FLAME (distinct orange-gold halo -> butter -> blazing white core!)
+  dc.drawStroke(wobbleLine(cx - 17, 1495, cx + 17, 1495, 3, 0.6, rng), {
+    tool: "charcoal", color: PAL.charcoalDeep, width: 16, alpha: 0.92, pressure: 0.92, rng
+  });
+  dc.drawStroke(wobbleLine(cx - 19, 1482, cx + 19, 1482, 3, 0.6, rng), {
+    tool: "chalk", color: PAL.lampOrange, width: 8, alpha: 0.90, pressure: 0.88, mode: 2, rng
+  });
+
+  const flameOuter = sampleCatmullRom([
+    [flameX, flameY - 102], [flameX + 35, flameY - 38], [flameX + 44, flameY + 24],
+    [flameX + 22, flameY + 64], [flameX - 22, flameY + 64], [flameX - 44, flameY + 22],
+    [flameX - 33, flameY - 40], [flameX, flameY - 102]
+  ], 5);
+  dc.fillPastelPoly(flameOuter, {
+    width: 16, angle: Math.PI * 0.5, color: PAL.lampOrange, alpha: 0.84, pressure: 0.84, mode: 0, overshoot: 2, rng
+  });
+  // Softly smudge the outer orange flame edge so it melts incandescently into the warm glass air (zero cutout edge!)
+  dc.smudgeStroke(flameOuter, { radius: 15, strength: 0.42 });
+  dc.scumble(flameX, flameY - 4, 52, 74, {
+    tool: "pastel", color: PAL.lampGold, width: 22, alpha: 0.28, pressure: 0.56, mode: 2, rng
+  });
+  const flameMid = sampleCatmullRom([
+    [flameX, flameY - 82], [flameX + 28, flameY - 26], [flameX + 34, flameY + 24],
+    [flameX + 16, flameY + 54], [flameX - 16, flameY + 54], [flameX - 34, flameY + 22],
+    [flameX - 26, flameY - 28], [flameX, flameY - 82]
+  ], 5);
+  dc.fillPastelPoly(flameMid, {
+    width: 14, angle: Math.PI * 0.5, color: PAL.lampButter, alpha: 0.92, pressure: 0.92, mode: 0, overshoot: 1, rng
+  });
+  const flameCore = sampleCatmullRom([
+    [flameX, flameY - 58], [flameX + 18, flameY - 14], [flameX + 22, flameY + 22],
+    [flameX + 9, flameY + 42], [flameX - 9, flameY + 42], [flameX - 22, flameY + 20],
+    [flameX - 16, flameY - 16], [flameX, flameY - 58]
+  ], 5);
+  dc.fillPastelPoly(flameCore, {
+    width: 12, angle: Math.PI * 0.5, color: PAL.flameWhite, alpha: 0.96, pressure: 0.96, mode: 4, overshoot: 0.5, rng
+  });
+  // Tiny translucent cobalt-blue base of kerosene flame right over the wick!
+  dc.drawStroke(arcPts(flameX, flameY + 52, 22, 10, 0.1, Math.PI - 0.1, 8, 0.6, rng), {
+    tool: "pastel", color: PAL.lightningHalo, width: 9, alpha: 0.62, pressure: 0.72, mode: 2, rng
+  });
+
+  // 6. DELICATE HAND-BLOWN GLASS CHIMNEY (seamlessly connected top rim & delicate refracted glass edges!)
+  const chimProfile = [
+    [1112, 46], [1162, 44], [1238, 49], [1312, 70], [1378, 104],
+    [1438, 110], [1484, 88], [1508, 76]
+  ];
+  const leftSmooth = sampleCatmullRom(chimProfile.map(([y, hw]) => [cx - hw, y]), 5);
+  const rightSmooth = sampleCatmullRom(chimProfile.map(([y, hw]) => [cx + hw, y]), 5);
+
+  dc.scumble(cx, 1166, 38, 48, {
+    tool: "charcoal", color: PAL.charcoalMid, width: 26, alpha: 0.24, pressure: 0.44, rng
+  });
+
+  // TaperIn: 0.01 ensures glass chimney walls connect 100% seamlessly into the top elliptical rim at y = 1112!
+  dc.drawStroke(leftSmooth, { tool: "pencil", color: PAL.charcoalMid, width: 2.6, alpha: 0.56, pressure: 0.68, taperIn: 0.01, wobble: 0.6, rng });
+  dc.drawStroke(rightSmooth, { tool: "pencil", color: PAL.charcoalMid, width: 2.6, alpha: 0.56, pressure: 0.68, taperIn: 0.01, wobble: 0.6, rng });
+  dc.drawStroke(leftSmooth.map(([px, py]) => [px + 5, py]), {
+    tool: "chalk", color: PAL.warmChalk, width: 7.0, alpha: 0.72, pressure: 0.80, mode: 2, taperIn: 0.02, rng
+  });
+  dc.drawStroke(rightSmooth.map(([px, py]) => [px - 5, py]), {
+    tool: "chalk", color: PAL.cloudIce, width: 5.5, alpha: 0.58, pressure: 0.72, mode: 2, taperIn: 0.02, rng
+  });
+  dc.drawStroke(sampleCatmullRom([[cx - 46, 1298], [cx - 74, 1378], [cx - 78, 1442], [cx - 56, 1488]], 5), {
+    tool: "chalk", color: PAL.flameWhite, width: 7.2, alpha: 0.80, pressure: 0.84, mode: 2, rng
+  });
+  dc.drawStroke(arcPts(cx, 1112, 46, 9, 0, Math.PI * 2.04, 20, 0.6, rng), {
+    tool: "chalk", color: PAL.warmChalk, width: 3.4, alpha: 0.68, pressure: 0.76, mode: 2, rng
+  });
+  dc.drawStroke(arcPts(cx, 1113, 46, 9, 0.12, Math.PI - 0.12, 12, 0.5, rng), {
+    tool: "pencil", color: PAL.charcoalMid, width: 2.2, alpha: 0.54, pressure: 0.66, rng
+  });
+}
+
+
+// ===== 06-cat-and-mug.js =====
+// Soulful Painterly Sleeping Orange Tabby Cat (Feathered Fur Edges, Zero Cartoon Outlines!) & Chipped Enamel Mug (Round 3)
+
+function drawSleepingTabbyCat(dc, baseRng) {
+  const rng = baseRng.fork(601);
+
+  // =========================================================================
+  // 1. GHOST GESTURE UNDERDRAWING & HEAVY CONTACT SHADOW INTO WOOL BLANKET
+  // =========================================================================
+  dc.drawStroke(arcPts(1950, 1655, 505, 300, -3.1, 0.2, 24, 8, rng), {
+    tool: "conte", color: PAL.conteSang, width: 3.0, alpha: 0.22, pressure: 0.34, rng
+  });
+  const catShadowPts = sampleCatmullRom([
+    [1425, 1798], [1610, 1906], [1935, 1952], [2295, 1902], [2455, 1775], [2410, 1640]
+  ], 6);
+  dc.drawStroke(catShadowPts, {
+    tool: "charcoal", color: PAL.charcoalDeep, width: 78, alpha: 0.80, pressure: 0.86, rng
+  });
+  dc.smudgeStroke(catShadowPts, { radius: 44, strength: 0.48 });
+
+  // =========================================================================
+  // 2. PLUMP CURLED BODY MASS (SOLID VELVETY SOFT PASTEL + SMOOTH SMUDGE!)
+  // =========================================================================
+  const bodyPoly = sampleCatmullRom([
+    [1455, 1665], [1510, 1495], [1685, 1392], [1950, 1348], [2208, 1394],
+    [2388, 1512], [2450, 1665], [2398, 1808], [2188, 1888], [1905, 1900],
+    [1640, 1858], [1480, 1778], [1455, 1665]
+  ], 6);
+
+  dc.fillPastelPoly(bodyPoly, {
+    width: 44, angle: -0.22, angle2: 0.52, alpha: 0.90, pressure: 0.88, chunkLen: 110, overshoot: 5,
+    colorFn: (x, y, r) => {
+      const nx = (x - 1940) / 495, ny = (y - 1625) / 275;
+      const lampHit = clamp(0.70 - nx * 0.56 - ny * 0.45, 0, 1);
+      let col;
+      if (lampHit > 0.72) col = mixRGB(PAL.catApricot, PAL.catCream, (lampHit - 0.72) / 0.28 * 0.74);
+      else if (lampHit > 0.36) col = mixRGB(PAL.catMarmalade, PAL.catApricot, (lampHit - 0.36) / 0.36);
+      else col = mixRGB(PAL.catCopper, PAL.catMarmalade, lampHit / 0.36);
+      // Cool dusty-violet storm shadow tucked into right lower haunch!
+      const coolSh = smoothstep(0.18, 0.92, nx) * smoothstep(-0.20, 0.85, ny);
+      if (coolSh > 0.04) col = mixRGB(col, PAL.catShadowCool, coolSh * 0.58);
+      const botDark = smoothstep(0.42, 0.98, ny);
+      if (botDark > 0.04) col = mixRGB(col, PAL.catSienna, botDark * 0.48);
+      return jitterRGB(col, 8, r);
+    }, rng
+  });
+
+  // Soft curved finger-smudges following the plump arched back
+  for (let s = 0; s < 10; s++) {
+    const sy = lerp(1410, 1795, s / 9);
+    dc.smudgeStroke(sampleCatmullRom([[1575, sy + 28], [1945, sy - 24], [2335, sy + 32]], 5), { radius: 36, strength: 0.38 });
+  }
+
+  // Sunlit crown glow + rich shaded haunch contour
+  dc.scumble(1855, 1445, 295, 90, { tool: "pastel", color: PAL.catApricot, width: 48, alpha: 0.48, pressure: 0.68, angle: -0.14, rng });
+  dc.scumble(1770, 1420, 210, 62, { tool: "chalk", color: PAL.catCream, width: 32, alpha: 0.40, pressure: 0.62, mode: 2, angle: -0.20, rng });
+  dc.scumble(2275, 1735, 155, 115, {
+    tool: "pastel", color: mixRGB(PAL.catSienna, PAL.catShadowCool, 0.52), width: 44, alpha: 0.48, pressure: 0.68, angle: 0.65, rng
+  });
+
+  // =========================================================================
+  // 3. ORGANIC FEATHERED MACKEREL TABBY STRIPES + DENSE DIRECTIONAL FUR!
+  // =========================================================================
+  // Sweeping anatomical dorsal spine & curved mackerel tabby ribs (soft pastel + smudged + feathered pencil hairs!)
+  const spinePts = sampleCatmullRom([[1690, 1425], [1870, 1378], [2075, 1378], [2260, 1442], [2380, 1555]], 6);
+  dc.drawStroke(spinePts, { tool: "pastel", color: PAL.catCopper, width: 38, alpha: 0.52, pressure: 0.68, rng });
+
+  const tabbyBands = [
+    [[1765, 1405], [1815, 1475], [1845, 1568], [1835, 1665]],
+    [[1885, 1368], [1948, 1456], [1986, 1572], [1972, 1700]],
+    [[2005, 1366], [2082, 1460], [2124, 1585], [2092, 1722]],
+    [[2128, 1388], [2210, 1490], [2242, 1622], [2195, 1758]],
+    [[2242, 1442], [2316, 1548], [2342, 1672], [2290, 1790]],
+    // Subtle broken lower-flank mackerel spots/stripes (NO stiff cartoon number "6"!)
+    [[1925, 1620], [1995, 1672], [2065, 1725]],
+    [[2065, 1590], [2138, 1655], [2165, 1745]],
+  ];
+
+  for (const band of tabbyBands) {
+    const sm = sampleCatmullRom(band, 5);
+    // Soft feathered copper-sienna pastel under-stripe
+    dc.drawStroke(sm, {
+      tool: "pastel", color: mixRGB(PAL.catCopper, PAL.catSienna, 0.52),
+      width: rng.range(24, 38), alpha: 0.48, pressure: 0.66, wobble: 4, rng
+    });
+    dc.smudgeStroke(sm, { radius: 22, strength: 0.34 });
+    // Clustered directional fur hairs feathering the tabby markings organically into the orange coat!
+    for (let k = 0; k < 42; k++) {
+      const p = sm[Math.floor(rng.range(0, sm.length - 2))];
+      const nx = p[0] + rng.range(-24, 24), ny = p[1] + rng.range(-18, 18);
+      const furAng = Math.atan2(ny - 1660, nx - 1870) + 1.44 + rng.range(-0.20, 0.20);
+      const flen = rng.range(22, 54);
+      dc.drawStroke(wobbleLine(nx, ny, nx + Math.cos(furAng) * flen, ny + Math.sin(furAng) * flen, 3, 1.2, rng), {
+        tool: "pencil", color: nx > 2110 ? PAL.catUmber : PAL.catSienna,
+        width: rng.range(2.2, 4.4), alpha: rng.range(0.36, 0.68), pressure: rng.range(0.55, 0.78), dust: false, rng
+      });
+    }
+  }
+
+  // ~1,350 layered fine colored-pencil fur strands sculpting the entire plump back & haunch!
+  for (let i = 0; i < 1350; i++) {
+    const ang = rng.range(0, Math.PI * 2);
+    const rad = Math.sqrt(rng.rand());
+    const fx = 1945 + Math.cos(ang) * 492 * rad;
+    const fy = 1625 + Math.sin(ang) * 272 * rad;
+    if (!pointInPoly(fx, fy, bodyPoly)) continue;
+    const flowAng = Math.atan2((fy - 1640) * 1.4, fx - 1880) + 1.42 + rng.range(-0.22, 0.22);
+    const flen = rng.range(22, 58);
+    const nx = (fx - 1940) / 495, ny = (fy - 1625) / 275;
+    const lampHit = clamp(0.70 - nx * 0.55 - ny * 0.44, 0, 1);
+
+    let fCol;
+    const roll = rng.rand();
+    if (lampHit > 0.72 && roll < 0.65) fCol = rng.chance(0.45) ? PAL.catCream : PAL.catApricot;
+    else if (lampHit > 0.36) fCol = roll < 0.35 ? PAL.catApricot : roll < 0.78 ? PAL.catMarmalade : PAL.catCopper;
+    else fCol = roll < 0.35 ? PAL.catCopper : roll < 0.76 ? PAL.catSienna : PAL.catShadowCool;
+
+    dc.drawStroke(wobbleLine(fx, fy, fx + Math.cos(flowAng) * flen, fy + Math.sin(flowAng) * flen, 3, 1.1, rng), {
+      tool: "pencil", color: fCol, width: rng.range(1.8, 3.8),
+      alpha: rng.range(0.40, 0.72), pressure: rng.range(0.54, 0.80),
+      taperIn: 0.20, taperOut: 0.36, dust: false, rng
+    });
+  }
+
+  // Subtle cool storm-glass cyan rim light grazing ONLY the rightmost back fur silhouette!
+  dc.drawStroke(sampleCatmullRom([[2248, 1418], [2376, 1502], [2448, 1635], [2424, 1762]], 6), {
+    tool: "pastel", color: PAL.cloudCyan, width: 16, alpha: 0.38, pressure: 0.60, mode: 2, rng
+  });
+
+  // =========================================================================
+  // 4. TENDER REALISTIC SLEEPING FELINE HEAD (ZERO HARSH BLACK CIRCLE OUTLINE!)
+  // =========================================================================
+  const hx = LAYOUT.cat.headX - 6, hy = LAYOUT.cat.headY - 6; // (1659, 1639)
+
+  // Soft, velvety deep burnt-umber/charcoal neck tuck shadow behind the right cheek/ear (blended with finger smudge!)
+  const neckShadowPts = arcPts(hx + 22, hy - 8, 186, 154, -1.65, 1.15, 16, 4, rng);
+  dc.drawStroke(neckShadowPts, {
+    tool: "charcoal", color: PAL.catUmber, width: 46, alpha: 0.68, pressure: 0.76, rng
+  });
+  dc.smudgeStroke(neckShadowPts, { radius: 34, strength: 0.50 });
+
+  // Organic pear-cheeked feline head silhouette (slightly narrower crown between ears, full fluffy cheek ruffs!)
+  const headPoly = sampleCatmullRom([
+    [hx - 178, hy + 18], [hx - 152, hy - 68], [hx - 98, hy - 128], [hx - 8, hy - 144],
+    [hx + 88, hy - 126], [hx + 156, hy - 58], [hx + 182, hy + 26], [hx + 148, hy + 108],
+    [hx + 52, hy + 148], [hx - 68, hy + 146], [hx - 152, hy + 96], [hx - 178, hy + 18]
+  ], 5);
+
+  // Plush natural triangular feline ears curving organically into the skull!
+  const earL = sampleCatmullRom([[hx - 146, hy - 54], [hx - 182, hy - 132], [hx - 196, hy - 210], [hx - 118, hy - 166], [hx - 64, hy - 134]], 4);
+  const earR = sampleCatmullRom([[hx + 54, hy - 132], [hx + 114, hy - 188], [hx + 158, hy - 236], [hx + 168, hy - 148], [hx + 152, hy - 58]], 4);
+
+  dc.fillPastelPoly(earL, { width: 20, angle: -1.1, color: PAL.catMarmalade, alpha: 0.90, pressure: 0.86, overshoot: 2, rng });
+  dc.fillPastelPoly(earR, { width: 20, angle: 1.0,  color: PAL.catCopper,    alpha: 0.90, pressure: 0.86, overshoot: 2, rng });
+  const earLIn = [[hx - 134, hy - 86], [hx - 174, hy - 184], [hx - 88, hy - 134]];
+  const earRIn = [[hx + 72, hy - 132], [hx + 142, hy - 208], [hx + 142, hy - 94]];
+  dc.fillPastelPoly(earLIn, { width: 14, angle: -1.1, color: mixRGB(PAL.catNosePink, PAL.catCream, 0.48), alpha: 0.86, pressure: 0.82, rng });
+  dc.fillPastelPoly(earRIn, { width: 14, angle: 1.0,  color: mixRGB(PAL.catNosePink, PAL.catApricot, 0.34), alpha: 0.82, pressure: 0.80, rng });
+
+  // Soft warm-umber ear tip accents + backlit translucent golden-peach outer rim on left ear!
+  dc.drawStroke(wobbleLine(hx - 196, hy - 210, hx - 144, hy - 68, 6, 1.2, rng), {
+    tool: "chalk", color: PAL.lampButter, width: 7.5, alpha: 0.84, pressure: 0.84, mode: 2, rng
+  });
+  dc.drawStroke(wobbleLine(hx - 194, hy - 208, hx - 120, hy - 168, 4, 1.0, rng), {
+    tool: "pencil", color: PAL.catSienna, width: 4.0, alpha: 0.72, pressure: 0.76, rng
+  });
+  dc.drawStroke(wobbleLine(hx + 158, hy - 236, hx + 162, hy - 72, 6, 1.2, rng), {
+    tool: "pencil", color: PAL.catUmber, width: 4.2, alpha: 0.74, pressure: 0.76, rng
+  });
+  // Fluffy delicate cream inner ear tufts
+  for (let t = 0; t < 20; t++) {
+    const isL = t < 10;
+    const ex = isL ? lerp(hx - 148, hx - 92, (t % 10) / 9) : lerp(hx + 76, hx + 136, (t % 10) / 9);
+    const ey = isL ? lerp(hy - 96, hy - 134, (t % 10) / 9) : lerp(hy - 132, hy - 102, (t % 10) / 9);
+    const ang = isL ? rng.range(-1.35, -0.35) : rng.range(-2.65, -1.55);
+    dc.drawStroke(wobbleLine(ex, ey, ex + Math.cos(ang) * rng.range(18, 40), ey + Math.sin(ang) * rng.range(18, 40), 3, 1.0, rng), {
+      tool: "chalk", color: PAL.catCream, width: 2.8, alpha: 0.80, pressure: 0.78, dust: false, rng
+    });
+  }
+
+  // Solid 2-pass velvety pastel head base (warm lamp-lit left brow & plush pale-cream muzzle/cheeks!)
+  dc.fillPastelPoly(headPoly, {
+    width: 32, angle: -0.25, angle2: 0.55, alpha: 0.94, pressure: 0.88, chunkLen: 80, overshoot: 3,
+    colorFn: (x, y) => {
+      const lx = (x - hx) / 180, ly = (y - hy) / 150;
+      const warm = clamp(0.66 - lx * 0.54 - ly * 0.24, 0, 1);
+      const muzzle = smoothstep(105, 24, dist(x, y, hx - 6, hy + 52));
+      let col = mixRGB(PAL.catMarmalade, PAL.catApricot, warm);
+      if (warm > 0.72) col = mixRGB(col, PAL.catCream, (warm - 0.72) * 1.45);
+      if (muzzle > 0.08) col = mixRGB(col, PAL.catCream, muzzle * 0.82);
+      if (lx > 0.34) col = mixRGB(col, PAL.catCopper, (lx - 0.34) * 0.85);
+      return col;
+    }, rng
+  });
+
+  // Soft finger smudges blending the head's 3D cheek planes seamlessly into the ear bases!
+  dc.smudgeStroke(wobbleLine(hx - 125, hy - 78, hx - 55, hy - 124, 4, 3, rng), { radius: 22, strength: 0.36 });
+  dc.smudgeStroke(wobbleLine(hx + 65, hy - 118, hx + 135, hy - 68, 4, 3, rng), { radius: 22, strength: 0.36 });
+
+  // ~650 fine directional colored-pencil fur hairs radiating across brow, chubby cheek ruffs & fuzzy outer head edge!
+  for (let i = 0; i < 650; i++) {
+    const ang = rng.range(0, Math.PI * 2);
+    const rad = Math.sqrt(rng.rand());
+    const fx = hx + Math.cos(ang) * 182 * rad;
+    const fy = hy + Math.sin(ang) * 150 * rad;
+    if (!pointInPoly(fx, fy, headPoly)) continue;
+    const outAng = Math.atan2(fy - (hy + 18), fx - (hx - 6)) + rng.range(-0.18, 0.18);
+    const flen = rng.range(14, 34);
+    const lx = (fx - hx) / 180;
+    const nearMuzzle = dist(fx, fy, hx - 6, hy + 52) < 82;
+    const col = nearMuzzle
+      ? (rng.chance(0.68) ? PAL.catCream : PAL.catApricot)
+      : lx < -0.22 ? (rng.chance(0.55) ? PAL.catCream : PAL.catApricot)
+      : lx < 0.32 ? PAL.catMarmalade : PAL.catCopper;
+    dc.drawStroke(wobbleLine(fx, fy, fx + Math.cos(outAng) * flen, fy + Math.sin(outAng) * flen, 2, 0.8, rng), {
+      tool: "pencil", color: col, width: rng.range(1.6, 3.2),
+      alpha: rng.range(0.42, 0.78), pressure: rng.range(0.56, 0.82), dust: false, rng
+    });
+  }
+
+  // Feathered Organic Feline Tabby Forehead "M" & Soft Cheek Markings (built from clustered fine fur hairs — NOT 4 marker sticks!)
+  const headMarks = [
+    // Inner M-arches curving gently from inner brow up between ears
+    [[hx - 14, hy - 36], [hx - 24, hy - 74], [hx - 14, hy - 116]],
+    [[hx + 12, hy - 36], [hx + 22, hy - 74], [hx + 12, hy - 116]],
+    // Outer M-sweeps arching gracefully toward ears
+    [[hx - 34, hy - 44], [hx - 54, hy - 78], [hx - 68, hy - 116]],
+    [[hx + 32, hy - 44], [hx + 52, hy - 78], [hx + 66, hy - 114]],
+    // Soft curving tabby cheek ribbons fanning out from eye corners
+    [[hx - 88, hy - 6], [hx - 128, hy + 6], [hx - 166, hy + 26]],
+    [[hx - 82, hy + 20], [hx - 122, hy + 38], [hx - 158, hy + 64]],
+    [[hx + 84, hy - 8], [hx + 128, hy + 6], [hx + 166, hy + 28]],
+    [[hx + 76, hy + 20], [hx + 120, hy + 42], [hx + 156, hy + 70]],
+  ];
+  for (const mk of headMarks) {
+    const sm = sampleCatmullRom(mk, 5);
+    // Soft feathered sienna pastel shadow
+    dc.drawStroke(sm, { tool: "pastel", color: PAL.catCopper, width: 11, alpha: 0.42, pressure: 0.58, rng });
+    // Fine clustered colored-pencil fur ticks along the tabby marking
+    for (let k = 0; k < 14; k++) {
+      const idx = Math.floor(rng.range(0, sm.length - 2));
+      const p = sm[idx], pN = sm[idx + 1];
+      const ang = Math.atan2(pN[1] - p[1], pN[0] - p[0]) + rng.range(-0.18, 0.18);
+      const fx = p[0] + rng.range(-5, 5), fy = p[1] + rng.range(-5, 5);
+      dc.drawStroke(wobbleLine(fx, fy, fx + Math.cos(ang) * rng.range(12, 24), fy + Math.sin(ang) * rng.range(12, 24), 2, 0.6, rng), {
+        tool: "pencil", color: k % 3 === 0 ? PAL.catUmber : PAL.catSienna,
+        width: rng.range(1.8, 3.2), alpha: rng.range(0.48, 0.78), pressure: 0.74, dust: false, rng
+      });
+    }
+  }
+
+  // Pale cream orbital rings + TENDER, PEACEFUL, REALISTIC CLOSED FELINE SLEEPING EYES!
+  for (const [ex, ey, side] of [[hx - 58, hy - 14, -1], [hx + 54, hy - 16, 1]]) {
+    dc.scumble(ex, ey, 38, 24, { tool: "chalk", color: PAL.catCream, width: 16, alpha: 0.56, pressure: 0.66, rng });
+    // Natural feline sleeping crease: gently sloped down toward the nose bridge, softly tapering at corners!
+    const eyePts = sampleCatmullRom([
+      [ex - side * 34, ey + 6],
+      [ex - side * 12, ey + 12],
+      [ex + side * 16, ey + 8],
+      [ex + side * 36, ey - 8]
+    ], 5);
+    // Soft warm-cinnamon upper eyelid fold
+    dc.drawStroke(eyePts.map(([px, py]) => [px, py - 5]), {
+      tool: "pencil", color: PAL.catCopper, width: 5.5, alpha: 0.44, pressure: 0.62, dust: false, rng
+    });
+    // Tapered delicate sleeping lash line (swells gently in center, fades softly at both corners!)
+    dc.drawStroke(eyePts, {
+      tool: "charcoal", color: PAL.catUmber, width: 6.4, alpha: 0.90, pressure: 0.86,
+      taperIn: 0.28, taperOut: 0.30, wobble: 0.4, dust: false, rng
+    });
+  }
+
+  // =========================================================================
+  // 5. ONE PLUMP, FUZZY FRONT PAW DRAPED OVER ITS NOSE — WITH SWEET PINK NOSE PEEKING OUT!
+  // =========================================================================
+  // Soft cast shadow directly beneath the raised forearm & curled paw across the cheek/muzzle!
+  const pawShPts = sampleCatmullRom([
+    [hx - 144, hy + 132], [hx - 88, hy + 96], [hx - 18, hy + 68], [hx + 58, hy + 72]
+  ], 5);
+  dc.drawStroke(pawShPts, { tool: "charcoal", color: PAL.catUmber, width: 32, alpha: 0.62, pressure: 0.76, rng });
+  dc.smudgeStroke(pawShPts, { radius: 22, strength: 0.42 });
+
+  // Softly curved striped forearm rising from chest & curving snugly across the bridge of the nose/snout
+  // Positioned slightly diagonally so the sweet little rosy-pink nose tip peeks warmly right underneath the fluffy paw edge!
+  const pawPoly = sampleCatmullRom([
+    [hx - 156, hy + 128], [hx - 134, hy + 68], [hx - 62, hy + 22],
+    [hx + 16, hy + 8], [hx + 68, hy + 26], [hx + 66, hy + 66],
+    [hx + 14, hy + 80], [hx - 54, hy + 98], [hx - 108, hy + 146], [hx - 156, hy + 128]
+  ], 5);
+
+  dc.fillPastelPoly(pawPoly, {
+    width: 24, angle: -0.32, angle2: 0.42, alpha: 0.94, pressure: 0.88, chunkLen: 55, overshoot: 2.5,
+    colorFn: (x, y) => {
+      const mitten = smoothstep(hx - 24, hx + 40, x);
+      const topHi = smoothstep(hy + 96, hy + 12, y);
+      let col = mixRGB(PAL.catMarmalade, PAL.catApricot, topHi * 0.78);
+      col = mixRGB(col, PAL.catCream, mitten * 0.92);
+      if (topHi > 0.62) col = mixRGB(col, PAL.warmChalk, (topHi - 0.62) * 0.85);
+      return col;
+    }, rng
+  });
+
+  // Soft feathered tabby forearm stripes
+  for (const [sx, sy] of [[hx - 114, hy + 86], [hx - 76, hy + 58], [hx - 40, hy + 42]]) {
+    dc.drawStroke(wobbleLine(sx - 12, sy - 16, sx + 16, sy + 24, 4, 1.4, rng), {
+      tool: "pastel", color: PAL.catCopper, width: 12, alpha: 0.56, pressure: 0.68, rng
+    });
+  }
+
+  // ~240 fluffy colored-pencil fur strokes dissolving ALL paw/arm edges into soft real feline fur (NO black sausage line!)
+  for (let i = 0; i < 240; i++) {
+    const px = rng.range(hx - 158, hx + 70), py = rng.range(hy + 6, hy + 144);
+    if (!pointInPoly(px, py, pawPoly)) continue;
+    const isMitten = px > hx - 12;
+    const ang = -0.34 + rng.range(-0.24, 0.24);
+    const len = rng.range(12, 26);
+    dc.drawStroke(wobbleLine(px, py, px + Math.cos(ang) * len, py + Math.sin(ang) * len, 2, 0.7, rng), {
+      tool: "pencil", color: isMitten ? (rng.chance(0.5) ? PAL.warmChalk : PAL.catCream) : rng.chance(0.5) ? PAL.catApricot : PAL.catMarmalade,
+      width: rng.range(1.6, 3.0), alpha: 0.72, pressure: 0.76, dust: false, rng
+    });
+  }
+
+  // Soft curved plush toe dimples on the cream paw mitten (gentle sepia shadows, NOT stick lines!)
+  for (const [tx0, ty0, tx1, ty1] of [
+    [hx + 34, hy + 22, hx + 60, hy + 36],
+    [hx + 30, hy + 44, hx + 64, hy + 54],
+    [hx + 18, hy + 64, hx + 52, hy + 72]
+  ]) {
+    dc.drawStroke(wobbleLine(tx0, ty0, tx1, ty1, 3, 0.7, rng), {
+      tool: "pencil", color: PAL.catSienna, width: 3.4, alpha: 0.74, pressure: 0.76, taperIn: 0.3, taperOut: 0.2, dust: false, rng
+    });
+  }
+  // Soft feathered warm golden glow + individual tiny sunlit fur hairs along the raised paw & forearm (ZERO white wire!)
+  const pawRimPts = sampleCatmullRom([[hx - 134, hy + 72], [hx - 62, hy + 24], [hx + 16, hy + 10], [hx + 62, hy + 26]], 10);
+  dc.drawStroke(pawRimPts, {
+    tool: "pastel", color: PAL.lampButter, width: 14, alpha: 0.36, pressure: 0.58, mode: 2, rng
+  });
+  for (let pf = 0; pf < 42; pf++) {
+    const p = pawRimPts[Math.floor(rng.range(0, pawRimPts.length - 1))];
+    const ang = rng.range(-2.35, -0.85);
+    const fl = rng.range(8, 22);
+    dc.drawStroke(wobbleLine(p[0], p[1], p[0] + Math.cos(ang) * fl, p[1] + Math.sin(ang) * fl, 2, 0.8, rng), {
+      tool: "chalk", color: pf % 2 === 0 ? PAL.warmChalk : PAL.catCream,
+      width: rng.range(1.4, 2.5), alpha: rng.range(0.45, 0.78), pressure: 0.72, mode: 2, dust: false, rng
+    });
+  }
+  // Subtle warm-sienna underside shading along forearm cuff so the arm + paw pops cleanly in 3D over the cheek!
+  dc.drawStroke(sampleCatmullRom([[hx - 110, hy + 144], [hx - 54, hy + 98], [hx + 12, hy + 80]], 5), {
+    tool: "pastel", color: PAL.catSienna, width: 12, alpha: 0.44, pressure: 0.62, rng
+  });
+
+  // SWEET ROSY-PINK CAT NOSE & TINY CONTENTED MUZZLE PEEKING TENDERLY OUT RIGHT UNDER THE PAW EDGE!
+  const noseX = hx + 22, noseY = hy + 82;
+  const nosePoly = [[noseX - 16, noseY - 7], [noseX + 16, noseY - 7], [noseX + 7, noseY + 11], [noseX - 7, noseY + 11]];
+  dc.fillPastelPoly(nosePoly, { width: 7, angle: 0.1, color: PAL.catNosePink, alpha: 0.94, pressure: 0.88, rng });
+  dc.drawStroke([[noseX - 14, noseY + 2], [noseX, noseY + 11], [noseX + 14, noseY + 2]], {
+    tool: "pencil", color: PAL.catUmber, width: 2.8, alpha: 0.76, pressure: 0.80, dust: false, rng
+  });
+  // Sweet tiny sleeping smile curve peeking beneath the little pink nose!
+  dc.drawStroke(sampleCatmullRom([[noseX, noseY + 11], [noseX + 8, noseY + 22], [noseX + 26, noseY + 17]], 4), {
+    tool: "pencil", color: PAL.catUmber, width: 2.6, alpha: 0.74, pressure: 0.78, dust: false, rng
+  });
+  dc.dabTooth(noseX - 4, noseY - 3, 4.8, 3.2, -0.2, 255, 244, 232, 0.82, 0.90, 2, 0.14, rng.rand());
+
+  // =========================================================================
+  // 6. PLUSH FLUFFY RINGED TAIL WRAPPED SNUGLY AROUND ITSELF (ZERO HARSH BLACK LINE!)
+  // =========================================================================
+  const tailSpine = sampleCatmullRom([
+    [2398, 1718], [2344, 1828], [2192, 1904], [1985, 1924], [1782, 1902], [1628, 1852], [1552, 1802]
+  ], 6);
+
+  const tailUpper = [], tailLower = [];
+  for (let i = 0; i < tailSpine.length; i++) {
+    const t = i / (tailSpine.length - 1);
+    const p = tailSpine[i];
+    const pPrev = tailSpine[Math.max(0, i - 1)];
+    const pNext = tailSpine[Math.min(tailSpine.length - 1, i + 1)];
+    const ang = Math.atan2(pNext[1] - pPrev[1], pNext[0] - pPrev[0]);
+    const nx = -Math.sin(ang), ny = Math.cos(ang);
+    const rad = lerp(60, 42, t) * (t > 0.88 ? smoothstep(1.04, 0.86, t) : 1.0);
+    tailUpper.push([p[0] + nx * rad, p[1] + ny * rad]);
+    tailLower.unshift([p[0] - nx * rad, p[1] - ny * rad]);
+  }
+  const tailPoly = tailUpper.concat(tailLower);
+
+  // Soft smudged dark velvet shadow tucked underneath the curled tail into the wool blanket
+  const tailShPts = tailSpine.map(([px, py]) => [px, py + 36]);
+  dc.drawStroke(tailShPts, { tool: "charcoal", color: PAL.charcoalDeep, width: 52, alpha: 0.70, pressure: 0.82, rng });
+  dc.smudgeStroke(tailShPts, { radius: 28, strength: 0.48 });
+
+  // Solid 2-pass velvety pastel tail body
+  dc.fillPastelPoly(tailPoly, {
+    width: 28, angle: 0.12, angle2: -0.52, alpha: 0.94, pressure: 0.88, chunkLen: 75, overshoot: 3.5,
+    colorFn: (x, y) => {
+      const tipCream = smoothstep(1685, 1552, x);
+      const warm = smoothstep(2370, 1620, x);
+      let col = mixRGB(PAL.catCopper, PAL.catMarmalade, 0.36 + warm * 0.64);
+      if (warm > 0.55) col = mixRGB(col, PAL.catApricot, (warm - 0.55) * 0.92);
+      if (tipCream > 0.08) col = mixRGB(col, PAL.catCream, tipCream * 0.88);
+      if (y > 1906) col = mixRGB(col, PAL.catSienna, 0.52);
+      return col;
+    }, rng
+  });
+
+  // 8 soft cylindrical feathered tabby tail rings!
+  for (let r = 1; r <= 8; r++) {
+    const idx = Math.floor((r / 9.2) * (tailSpine.length - 1));
+    const p = tailSpine[idx], pNext = tailSpine[Math.min(tailSpine.length - 1, idx + 1)];
+    const ang = Math.atan2(pNext[1] - p[1], pNext[0] - p[0]);
+    const nx = -Math.sin(ang), ny = Math.cos(ang);
+    const rad = lerp(56, 38, r / 9);
+    const ringPts = sampleCatmullRom([
+      [p[0] - nx * rad, p[1] - ny * rad],
+      [p[0] + Math.cos(ang) * 14, p[1] + Math.sin(ang) * 14],
+      [p[0] + nx * rad, p[1] + ny * rad]
+    ], 4);
+    dc.drawStroke(ringPts, {
+      tool: "pastel", color: r < 3 ? PAL.catUmber : PAL.catSienna, width: 22, alpha: 0.68, pressure: 0.76, rng
+    });
+    for (let h = 0; h < 18; h++) {
+      const u = rng.range(-0.88, 0.88);
+      const bx = p[0] + nx * rad * u + rng.range(-7, 7), by = p[1] + ny * rad * u + rng.range(-7, 7);
+      dc.drawStroke(wobbleLine(bx, by, bx + Math.cos(ang) * 26, by + Math.sin(ang) * 26, 2, 0.9, rng), {
+        tool: "pencil", color: PAL.catUmber, width: 2.6, alpha: 0.62, pressure: 0.74, dust: false, rng
+      });
+    }
+  }
+
+  // ~440 lush fluffy colored-pencil hairs along the tail & feathering ALL outer tail borders organically!
+  for (let i = 0; i < 440; i++) {
+    const idx = Math.floor(rng.range(0, tailSpine.length - 2));
+    const p = tailSpine[idx], pN = tailSpine[idx + 1];
+    const ang = Math.atan2(pN[1] - p[1], pN[0] - p[0]);
+    const fx = p[0] + rng.range(-46, 46), fy = p[1] + rng.range(-42, 42);
+    if (!pointInPoly(fx, fy, tailPoly)) continue;
+    const isTip = idx > tailSpine.length * 0.80;
+    const col = isTip ? PAL.catCream : (fx < 1920 ? PAL.catApricot : PAL.catMarmalade);
+    const fAng = ang + rng.range(-0.42, 0.42);
+    dc.drawStroke(wobbleLine(fx, fy, fx + Math.cos(fAng) * rng.range(16, 36), fy + Math.sin(fAng) * rng.range(16, 36), 2, 0.9, rng), {
+      tool: "pencil", color: col, width: rng.range(1.8, 3.4), alpha: 0.66, pressure: 0.74, dust: false, rng
+    });
+  }
+  // Soft feathering orange/sienna tail hairs breaking organically across the lower tail silhouette
+  for (let i = 0; i < 45; i++) {
+    const idx = Math.floor(rng.range(2, tailSpine.length - 2));
+    const p = tailSpine[idx];
+    const ang = rng.range(0.4, 2.5);
+    const bx = p[0] + rng.range(-12, 12), by = p[1] + lerp(44, 30, idx / tailSpine.length);
+    dc.drawStroke(wobbleLine(bx, by, bx + Math.cos(ang) * rng.range(10, 22), by + Math.sin(ang) * rng.range(8, 16), 2, 0.8, rng), {
+      tool: "pencil", color: i % 3 === 0 ? PAL.catSienna : PAL.catMarmalade,
+      width: rng.range(1.8, 3.0), alpha: 0.64, pressure: 0.72, dust: false, rng
+    });
+  }
+  // Soft dark crevice tuck ONLY along the top seam where the tail meets the tucked belly
+  dc.drawStroke(tailSpine.slice(2, -2).map(([px, py]) => [px, py - 38]), {
+    tool: "charcoal", color: PAL.catUmber, width: 7, alpha: 0.44, pressure: 0.64, rng
+  });
+
+  // =========================================================================
+  // 7. BACKLIT GOLDEN-CREAM CHALK RIM-FUR WISPS & DELICATE LONG WHISKERS!!
+  // =========================================================================
+  const rimCurve = sampleCatmullRom([
+    [1464, 1645], [1482, 1538], [1578, 1442], [1752, 1380], [1958, 1348], [2170, 1388]
+  ], 14);
+  dc.drawStroke(rimCurve, {
+    tool: "pastel", color: PAL.lampButter, width: 16, alpha: 0.56, pressure: 0.70, mode: 2, rng
+  });
+  for (let w = 0; w < 130; w++) {
+    const p = rimCurve[Math.floor(rng.range(0, rimCurve.length - 1))];
+    const warmF = smoothstep(2220, 1480, p[0]);
+    const outA = Math.atan2(p[1] - 1660, p[0] - 1900) + rng.range(-0.48, 0.48);
+    const len = rng.range(14, 38);
+    dc.drawStroke(wobbleLine(p[0], p[1], p[0] + Math.cos(outA) * len, p[1] + Math.sin(outA) * len, 3, 1.3, rng), {
+      tool: "chalk", color: warmF > 0.35 ? PAL.flameWhite : PAL.catCream,
+      width: rng.range(1.5, 2.8), alpha: rng.range(0.46, 0.84) * (0.42 + 0.58 * warmF),
+      pressure: 0.76, mode: 2, dust: false, rng
+    });
+  }
+
+  // Backlit golden cheek fluff hairs along the left cheek silhouette facing the lamp!
+  const leftCheekArc = sampleCatmullRom([[hx - 150, hy - 55], [hx - 178, hy + 18], [hx - 154, hy + 96]], 8);
+  for (let w = 0; w < 38; w++) {
+    const p = leftCheekArc[Math.floor(rng.range(0, leftCheekArc.length - 1))];
+    const ang = rng.range(Math.PI * 0.72, Math.PI * 1.35);
+    const len = rng.range(14, 34);
+    dc.drawStroke(wobbleLine(p[0], p[1], p[0] + Math.cos(ang) * len, p[1] + Math.sin(ang) * len, 2, 1.0, rng), {
+      tool: "chalk", color: PAL.warmChalk, width: rng.range(1.4, 2.5), alpha: 0.72, pressure: 0.74, mode: 2, dust: false, rng
+    });
+  }
+
+  // Sweeping luminous white-chalk whiskers fanning gently out from under the draped paw & cheeks!
+  const whiskers = [
+    [[hx - 48, hy + 52], [hx - 142, hy + 42], [hx - 248, hy + 58]],
+    [[hx - 46, hy + 66], [hx - 148, hy + 72], [hx - 258, hy + 104]],
+    [[hx - 42, hy + 80], [hx - 128, hy + 98], [hx - 216, hy + 142]],
+    [[hx + 56, hy + 54], [hx + 152, hy + 44], [hx + 242, hy + 62]],
+    [[hx + 54, hy + 70], [hx + 154, hy + 74], [hx + 248, hy + 102]],
+    [[hx + 46, hy + 84], [hx + 134, hy + 102], [hx + 210, hy + 134]],
+    [[hx - 58, hy - 54], [hx - 102, hy - 100], [hx - 144, hy - 120]],
+    [[hx + 44, hy - 56], [hx + 88, hy - 102], [hx + 130, hy - 122]],
+  ];
+  for (const wh of whiskers) {
+    dc.drawStroke(sampleCatmullRom(wh, 5), {
+      tool: "chalk", color: PAL.flameWhite, width: 2.3, alpha: 0.80, pressure: 0.80,
+      taperIn: 0.05, taperOut: 0.55, wobble: 0.4, dust: false, rng
+    });
+  }
+}
+
+function drawChippedEnamelMug(dc, baseRng) {
+  const rng = baseRng.fork(602);
+  const { cx, baseY, topY, rx } = LAYOUT.mug;
+  const ry = 35;
+
+  // 1. Soft charcoal cast shadow stretching right across the stone sill
+  dc.scumble(cx + 68, baseY + 12, 180, 44, {
+    tool: "charcoal", color: PAL.charcoalDeep, width: 38, alpha: 0.76, pressure: 0.84, angle: 0.06, rng
+  });
+  dc.smudgeStroke(wobbleLine(cx + 65, baseY + 12, cx + 275, baseY + 26, 5, 6, rng), { radius: 38, strength: 0.46 });
+
+  // 2. Curved Enamel C-Handle (soft shaded edges, NO thick black marker halo!)
+  const handleOuter = sampleCatmullRom([
+    [cx + rx - 8, topY + 52], [cx + rx + 68, topY + 46], [cx + rx + 98, topY + 115],
+    [cx + rx + 82, topY + 188], [cx + rx - 10, topY + 206]
+  ], 6);
+  dc.drawStroke(handleOuter.map(([px, py]) => [px + 4, py + 6]), {
+    tool: "charcoal", color: PAL.charcoalDeep, width: 30, alpha: 0.52, pressure: 0.74, rng
+  });
+  dc.drawStroke(handleOuter, {
+    tool: "pastel", color: mixRGB(PAL.mugCream, PAL.mugBlue, 0.35), width: 28, alpha: 0.92, pressure: 0.88, rng
+  });
+  dc.drawStroke(handleOuter.map(([px, py]) => [px + 7, py]), {
+    tool: "pencil", color: PAL.mugRimNavy, width: 6.5, alpha: 0.84, pressure: 0.84, rng
+  });
+  dc.drawStroke(handleOuter.map(([px, py]) => [px + 2, py - 4]), {
+    tool: "chalk", color: PAL.cloudIce, width: 4.5, alpha: 0.68, pressure: 0.76, mode: 2, rng
+  });
+
+  // 3. SOLID 3D SHADED ENAMEL MUG CYLINDER (Warm Golden Left -> Aged Cream -> Storm Cyan Right!)
+  const mugPoly = [];
+  for (let i = 0; i <= 8; i++) {
+    const t = i / 8;
+    mugPoly.push([cx - rx * lerp(1.0, 0.94, t), lerp(topY, baseY, t)]);
+  }
+  for (let i = 1; i < 12; i++) {
+    const a = lerp(Math.PI, 0, i / 12);
+    mugPoly.push([cx + Math.cos(a) * rx * 0.94, baseY + Math.sin(a) * ry * 0.92]);
+  }
+  for (let i = 8; i >= 0; i--) {
+    const t = i / 8;
+    mugPoly.push([cx + rx * lerp(1.0, 0.94, t), lerp(topY, baseY, t)]);
+  }
+
+  dc.fillPastelPoly(mugPoly, {
+    width: 26, angle: Math.PI * 0.5, angle2: 0.08, alpha: 0.92, pressure: 0.88, chunkLen: 40, overshoot: 1.0,
+    colorFn: (x, y) => {
+      const nx = (x - cx) / rx;
+      const botShade = smoothstep(topY + 115, baseY + 26, y) * 0.28;
+      let col = mixRGB(PAL.mugCream, PAL.mugBlue, 0.36);
+      if (nx < -0.15) col = mixRGB(col, PAL.lampButter, smoothstep(-0.1, -0.92, nx) * 0.72);
+      else if (nx < 0.52) col = mixRGB(col, PAL.stoneMid, smoothstep(-0.1, 0.45, nx) * 0.44);
+      else col = mixRGB(col, PAL.cloudCyan, smoothstep(0.45, 0.96, nx) * 0.64);
+      if (botShade > 0) col = mixRGB(col, PAL.stoneDark, botShade);
+      return col;
+    }, rng
+  });
+  for (let s = -2; s <= 2; s++) {
+    dc.smudgeStroke(wobbleLine(cx + s * 42, topY + 42, cx + s * 38, baseY + 8, 5, 2, rng), { radius: 24, strength: 0.36 });
+  }
+
+  for (let r = 0; r < 11; r++) {
+    const y = lerp(topY + 40, baseY - 12, r / 10);
+    dc.drawStroke(arcPts(cx, y, rx * 0.95, ry * 0.86, 0.14, Math.PI - 0.14, 14, 0.9, rng), {
+      tool: "pencil", color: r % 3 === 0 ? PAL.mugCream : PAL.mugBlue, width: 2.8, alpha: 0.28, pressure: 0.56, rng
+    });
+  }
+  for (let s = 0; s < 48; s++) {
+    const sx = cx + rng.range(-rx * 0.86, rx * 0.86), sy = rng.range(topY + 38, baseY + 14);
+    if (!pointInPoly(sx, sy, mugPoly)) continue;
+    dc.dabTooth(sx, sy, rng.range(1.2, 2.4), rng.range(1.2, 2.4), 0, 250, 248, 240, 0.60, 0.80, 0, 0.15, rng.rand());
+  }
+
+  dc.drawStroke(wobbleLine(cx - rx * 0.64, topY + 42, cx - rx * 0.60, baseY + 8, 8, 1.2, rng), {
+    tool: "chalk", color: PAL.warmChalk, width: 14, alpha: 0.78, pressure: 0.86, mode: 2, rng
+  });
+  dc.drawStroke(wobbleLine(cx + rx * 0.76, topY + 44, cx + rx * 0.72, baseY + 6, 8, 1.2, rng), {
+    tool: "chalk", color: PAL.cloudIce, width: 8, alpha: 0.64, pressure: 0.78, mode: 2, rng
+  });
+
+  // 4. Open Elliptical Mouth, Hot Tea/Coffee & Cobalt-Navy Rolled Rim
+  const rimFull = arcPts(cx, topY, rx, ry, 0, Math.PI * 2, 28, 0.9, rng);
+  dc.fillPastelPoly(rimFull, { width: 16, angle: 0.04, color: mixRGB(PAL.stoneDark, PAL.mugCream, 0.45), alpha: 0.88, pressure: 0.84, rng });
+  const teaPoly = arcPts(cx, topY + 9, rx * 0.88, ry * 0.74, 0, Math.PI * 2, 22, 0.8, rng);
+  dc.fillPastelPoly(teaPoly, { width: 16, angle: 0.02, color: mixRGB(PAL.charcoalWarm, PAL.woolWalnut, 0.65), alpha: 0.94, pressure: 0.88, rng });
+  dc.drawStroke(arcPts(cx - 12, topY + 9, rx * 0.68, ry * 0.52, 2.1, 3.6, 10, 0.7, rng), {
+    tool: "chalk", color: PAL.lampButter, width: 7.5, alpha: 0.84, pressure: 0.88, mode: 2, rng
+  });
+  dc.drawStroke(arcPts(cx + 22, topY + 8, rx * 0.52, ry * 0.40, -0.5, 0.4, 8, 0.7, rng), {
+    tool: "chalk", color: PAL.cloudIce, width: 5, alpha: 0.68, pressure: 0.80, mode: 2, rng
+  });
+
+  dc.drawStroke(arcPts(cx, topY, rx, ry, 0, Math.PI * 2.08, 30, 1.0, rng), {
+    tool: "pencil", color: PAL.mugRimNavy, width: 13.5, alpha: 0.94, pressure: 0.90, rng
+  });
+  dc.drawStroke(arcPts(cx, topY - 2, rx * 0.98, ry * 0.95, 2.3, 4.1, 14, 0.8, rng), {
+    tool: "chalk", color: PAL.warmChalk, width: 4.4, alpha: 0.74, pressure: 0.80, mode: 2, rng
+  });
+
+  // 5. HYPER-REALISTIC ANGULAR/CRESCENT ENAMEL CHIPS (Rim bite + knocked bottom heel scuff — NO round bullet holes!)
+  function drawJaggedChip(verts) {
+    // Whisper of burnt-rust halo at fractured edge
+    dc.drawStroke(verts.concat([verts[0]]), {
+      tool: "pencil", color: PAL.mugRust, width: 6.5, alpha: 0.76, pressure: 0.80, dust: false, rng
+    });
+    // Matte dark charcoal-iron exposed beneath flaked porcelain
+    dc.fillPastelPoly(verts, { width: 6, angle: 0.2, color: PAL.mugIron, alpha: 0.96, pressure: 0.92, overshoot: 0.4, rng });
+    // Crisp fractured white porcelain lip on bottom edge of chip!
+    dc.drawStroke(verts.slice(Math.floor(verts.length * 0.4)), {
+      tool: "chalk", color: PAL.whiteChalk, width: 2.8, alpha: 0.88, pressure: 0.88, dust: false, rng
+    });
+  }
+
+  // Prominent jagged crescent chip bitten straight out of the front-left rolled enamel lip!
+  drawJaggedChip([
+    [cx - 76, topY + 22], [cx - 58, topY + 26], [cx - 38, topY + 28],
+    [cx - 46, topY + 42], [cx - 64, topY + 44], [cx - 80, topY + 33]
+  ]);
+  // Realistic knocked enamel scuff-chip hugging the lower right curved base edge!
+  drawJaggedChip([
+    [cx + 42, baseY - 10], [cx + 68, baseY - 24], [cx + 88, baseY - 12],
+    [cx + 82, baseY + 6], [cx + 54, baseY + 8]
+  ]);
+
+  // Subtle shaded rim contour (gentle variable pressure, letting left golden edge glow freely!)
+  dc.drawStroke(mugPoly.slice(8), {
+    tool: "charcoal", color: PAL.charcoalWarm, width: 3.4, alpha: 0.66, pressure: 0.72, wobble: 1.0, rng
+  });
+
+  // 6. Graceful Translucent Curling Steam Wisps catching warm gold left & cool cyan right!
+  const steamPaths = [
+    [[cx - 34, topY - 4], [cx - 64, topY - 72], [cx - 12, topY - 152], [cx - 52, topY - 238], [cx - 10, topY - 318]],
+    [[cx + 14, topY - 6], [cx + 46, topY - 82], [cx - 8, topY - 168], [cx + 32, topY - 255], [cx - 2, topY - 340]],
+    [[cx + 48, topY - 2], [cx + 22, topY - 62], [cx + 62, topY - 134], [cx + 16, topY - 216]],
+  ];
+  for (let s = 0; s < steamPaths.length; s++) {
+    const pts = sampleCatmullRom(steamPaths[s], 6);
+    dc.drawStroke(pts, {
+      tool: "pastel", color: s === 0 ? PAL.lampButter : s === 1 ? PAL.warmChalk : PAL.cloudIce,
+      width: rng.range(26, 42), alpha: 0.19, pressure: 0.44, mode: 2, taperIn: 0.18, taperOut: 0.48, wobble: 3.5, rng
+    });
+    dc.drawStroke(pts, {
+      tool: "chalk", color: s === 2 ? PAL.cloudIce : PAL.warmChalk,
+      width: rng.range(5.5, 10.5), alpha: 0.36, pressure: 0.54, mode: 2, taperIn: 0.18, taperOut: 0.52, wobble: 2.0, rng
+    });
+    dc.smudgeStroke(pts.slice(4), { radius: 26, strength: 0.38 });
+  }
+}
+
+
+// ===== 07-finishing-and-main.js =====
+// Atmospheric Integration, Human Dry-Media Finishing Touches & Entry Point (Round 3)
+
+function drawFinishingTouches(dc, baseRng) {
+  const rng = baseRng.fork(701);
+  const { flameX, flameY } = LAYOUT.lamp;
+
+  // 1. Unified 90s Anime Warm Golden Sanctuary Veil (scumbled tooth-catching pastel dust!)
+  dc.scumble(1360, 1605, 680, 380, {
+    tool: "pastel", color: PAL.lampGold, width: 92, alpha: 0.085, pressure: 0.40, mode: 2, angle: 0.12, rng
+  });
+  dc.scumble(1690, 1615, 420, 250, {
+    tool: "pastel", color: PAL.lampButter, width: 72, alpha: 0.085, pressure: 0.40, mode: 2, angle: -0.1, rng
+  });
+  dc.scumble(flameX + 18, flameY + 15, 240, 225, {
+    tool: "pastel", color: PAL.lampRose, width: 58, alpha: 0.09, pressure: 0.42, mode: 2, rng
+  });
+
+  // 2. Soft Smudged Vine Charcoal Grounding Anchors (tucked softly UNDER objects, NEVER harsh wire lines!)
+  for (const a of [
+    [[1280, 1998], [1895, 2036], [2440, 1994]],
+    [[1585, 1938], [1940, 1978], [2315, 1926]],
+    [[802, 1862], [940, 1878], [1074, 1858]],
+    [[2690, 1900], [2825, 1930], [2960, 1898]],
+  ]) {
+    const pts = sampleCatmullRom(a, 5);
+    dc.drawStroke(pts, {
+      tool: "charcoal", color: PAL.charcoalDeep, width: 16, alpha: 0.56, pressure: 0.76, wobble: 2.0, rng
+    });
+    dc.smudgeStroke(pts, { radius: 22, strength: 0.46 });
+  }
+
+  // 3. Subtle Kneaded-Eraser Lifts (authentic studio touch leaving faint pigment in tooth valleys)
+  dc.eraseStroke(wobbleLine(2790, 1525, 2810, 1360, 6, 8, rng), { radius: 18, strength: 0.18 });
+  dc.eraseStroke(wobbleLine(650, 255, 1480, 415, 8, 10, rng), { radius: 22, strength: 0.10 });
+  dc.eraseStroke(wobbleLine(368, 920, 355, 1380, 6, 8, rng), { radius: 20, strength: 0.14 });
+
+  // 4. Subtle Sanguine/Charcoal Ghost Construction Ticks (honoring studied classical refs!)
+  const ghostMarks = [
+    wobbleLine(430, 250, 560, 135, 5, 3, rng),
+    wobbleLine(3290, 145, 3425, 255, 5, 3, rng),
+    arcPts(1940, 1665, 550, 332, -2.88, -2.18, 8, 5, rng),
+    arcPts(1940, 1665, 545, 328, -0.76, -0.16, 8, 5, rng),
+    wobbleLine(112, 1680, 360, 1665, 5, 4, rng),
+    wobbleLine(3485, 1690, 3768, 1715, 5, 4, rng),
+  ];
+  for (let i = 0; i < ghostMarks.length; i++) {
+    dc.drawStroke(ghostMarks[i], {
+      tool: i % 2 === 0 ? "conte" : "charcoal",
+      color: i % 2 === 0 ? PAL.conteSang : PAL.charcoalMid,
+      width: 2.6, alpha: 0.24, pressure: 0.40, skipRate: 0.14, rng
+    });
+  }
+
+  // Subtle organic raw charcoal vignette sweeps at outermost sheet margins
+  for (let i = 0; i < 16; i++) {
+    const ly = rng.range(40, H - 40);
+    dc.drawStroke(wobbleLine(-12, ly + rng.range(-60, 60), rng.range(35, 95), ly + rng.range(-75, 75), 4, 5, rng), {
+      tool: "charcoal", color: PAL.charcoalDeep, width: rng.range(56, 94),
+      alpha: rng.range(0.22, 0.42), pressure: rng.range(0.40, 0.60), rng
+    });
+    const ry = rng.range(40, H - 40);
+    dc.drawStroke(wobbleLine(W + 12, ry + rng.range(-60, 60), W - rng.range(35, 95), ry + rng.range(-75, 75), 4, 5, rng), {
+      tool: "charcoal", color: PAL.charcoalDeep, width: rng.range(56, 94),
+      alpha: rng.range(0.22, 0.42), pressure: rng.range(0.40, 0.60), rng
+    });
+  }
+
+  // 5. Crisp Final Flame Core Sparkle
+  dc.dabTooth(flameX, flameY + 8, 18, 30, 0, 255, 254, 246, 0.94, 0.98, 4, 0.14, rng.rand());
+  dc.dabTooth(flameX, flameY - 12, 10, 22, 0, 255, 255, 252, 0.96, 0.98, 4, 0.12, rng.rand());
+}
+
+// =========================================================================
+// MAIN EXECUTION
+// =========================================================================
+const canvas = document.getElementById("art");
+const ctx = canvas.getContext("2d");
+
+const MASTER_SEED = 20261119;
+const rootRng = createRng(MASTER_SEED);
+const dc = new DryCanvas(W, H, MASTER_SEED);
+
+drawStormSky(dc, rootRng);
+drawSeaAndRocks(dc, rootRng);
+drawWindowGlassRain(dc, rootRng);
+drawLighthouseInteriorAndFrame(dc, rootRng);
+drawFoldedWoolBlanket(dc, rootRng);
+drawOilLampAndGlow(dc, rootRng);
+drawSleepingTabbyCat(dc, rootRng);
+drawChippedEnamelMug(dc, rootRng);
+drawFinishingTouches(dc, rootRng);
+
+dc.flushToCanvas(ctx);
+
+})();
+</script>
+</body>
+</html>

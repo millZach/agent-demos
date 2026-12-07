@@ -1,0 +1,1813 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Keeper's Cat: dry media drawn in JavaScript</title>
+<style>
+  html, body { margin: 0; background: #14161c; height: 100%; }
+  body { display: flex; align-items: center; justify-content: center; }
+  canvas { max-width: 100vw; max-height: 100vh; width: auto; height: auto; display: block; }
+</style>
+</head>
+<body>
+<canvas id="art" width="3840" height="2160"></canvas>
+<script id="draw">
+// One closure, with the globals handed in as locals (keeps every lookup fast).
+(function (Math, document, console, Date, OffscreenCanvas, requestAnimationFrame, Float32Array, Float64Array, Uint8Array, Int32Array, Uint32Array) {
+const DEV = null;
+'use strict';
+// =====================================================================================
+// A small dry-media engine: paper with tooth, sticks and pencils that only catch the
+// peaks of the grain unless pressed, a finger that smudges, an eraser that lifts.
+// Every visible mark on the sheet is a stroke made by the functions in this file.
+// =====================================================================================
+const W = 3840, H = 2160, N = W * H;
+const cv = document.getElementById('art');
+const ctx = cv.getContext('2d');
+
+// the sheet: pigment colour (0..255 floats), paper tooth, pigment load, stroke scratch
+const CR = new Float32Array(N), CG = new Float32Array(N), CB = new Float32Array(N);
+const TOOTH = new Float32Array(N);   // 0 valley .. 1 peak (uniformly distributed)
+const LOAD = new Float32Array(N);    // how much pigment already sits in the grain
+const SCR = new Float32Array(N);     // pressure of the stroke being drawn
+const SCD = new Float32Array(N);     // distance to that stroke's centre line + 1 (0 = untouched)
+const PAPV = new Float32Array(N);    // paper mottling (multiplier)
+const TOUCH = new Int32Array(N); let nTouch = 0;
+let CLIP = null;                     // optional Uint8Array(N): where the current stage may leave pigment
+const PAPER = [49, 58, 79];          // dark blue-grey pastel paper
+
+// ---------- seeded randomness -------------------------------------------------------
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+const MASTER_SEED = 19981121;
+let rnd = mulberry32(MASTER_SEED);
+function seed(name) { rnd = mulberry32(hashStr(name) ^ MASTER_SEED); }
+const rr = (a, b) => a + (b - a) * rnd();
+const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
+const chance = (p) => rnd() < p;
+const pick = (arr) => arr[Math.floor(rnd() * arr.length)];
+function gauss() { let u = 0; for (let i = 0; i < 6; i++) u += rnd(); return (u - 3) * 1.0; } // ~N(0,0.7)
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const sstep = (a, b, x) => { let t = (x - a) / (b - a); t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); };
+const TAU = Math.PI * 2;
+
+// ---------- value noise --------------------------------------------------------------
+function h2(ix, iy, s) { let h = Math.imul(ix, 374761393) ^ Math.imul(iy, 668265263) ^ Math.imul(s, 1442695041); h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; }
+function vn(x, y, s) {
+  const ix = Math.floor(x), iy = Math.floor(y); const fx = x - ix, fy = y - iy;
+  const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+  const a = h2(ix, iy, s), b = h2(ix + 1, iy, s), c = h2(ix, iy + 1, s), d = h2(ix + 1, iy + 1, s);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+function fbm(x, y, oct, s) { let a = 0.5, f = 1, sum = 0, nrm = 0; for (let i = 0; i < oct; i++) { sum += a * vn(x * f, y * f, s + i * 17); nrm += a; a *= 0.5; f *= 2.03; } return sum / nrm; }
+function n1(x, s) { const ix = Math.floor(x), f = x - ix, u = f * f * (3 - 2 * f); const a = h2(ix, 7, s), b = h2(ix + 1, 7, s); return a + (b - a) * u; }
+
+// ---------- the paper ----------------------------------------------------------------
+function makePaper() {
+  seed('paper');
+  const tmp = TOOTH;
+  const ca = Math.cos(0.52), sa = Math.sin(0.52);
+  for (let y = 0, i = 0; y < H; y++) {
+    for (let x = 0; x < W; x++, i++) {
+      // pebbled grain at three sizes + a faint warped mould pattern
+      const g1 = vn(x * 0.37, y * 0.37, 1);
+      const g2 = vn(x * 0.17, y * 0.19, 2);
+      const g3 = vn(x * 0.06, y * 0.055, 3);
+      const wx = x + 46 * vn(x * 0.006, y * 0.006, 4) + 7 * vn(x * 0.05, y * 0.05, 6), wy = y + 46 * vn(x * 0.006, y * 0.006, 5) + 7 * vn(x * 0.05, y * 0.05, 7);
+      const rx = wx * ca + wy * sa, ry = -wx * sa + wy * ca;
+      const mould = 0.5 + 0.5 * Math.sin(rx * 0.98) * Math.sin(ry * 0.9);
+      tmp[i] = 0.24 * g1 + 0.40 * g2 + 0.20 * g3 + 0.16 * mould;
+    }
+  }
+  // equalise so a pressure threshold maps straight to "fraction of grain touched"
+  const BINS = 4096, hist = new Uint32Array(BINS);
+  for (let i = 0; i < N; i++) hist[Math.min(BINS - 1, (tmp[i] * BINS) | 0)]++;
+  const lut = new Float32Array(BINS); let acc = 0;
+  for (let b = 0; b < BINS; b++) { acc += hist[b]; lut[b] = acc / N; }
+  for (let i = 0; i < N; i++) TOOTH[i] = lut[Math.min(BINS - 1, (tmp[i] * BINS) | 0)];
+  // paper colour with slow mottling
+  for (let y = 0, i = 0; y < H; y++) {
+    for (let x = 0; x < W; x++, i++) {
+      const m = 1 + 0.07 * (fbm(x * 0.0026, y * 0.0031, 3, 40) - 0.5) + 0.035 * (vn(x * 0.03, y * 0.028, 44) - 0.5);
+      PAPV[i] = m; CR[i] = PAPER[0] * m; CG[i] = PAPER[1] * m; CB[i] = PAPER[2] * m;
+    }
+  }
+  // fibres pressed into the sheet: short pale and dark hairs
+  for (let k = 0; k < 2600; k++) {
+    let x = rr(0, W), y = rr(0, H), a = rr(0, TAU); const len = rr(10, 44), d = chance(0.6) ? rr(2, 6) : -rr(2, 5), curl = rr(-0.025, 0.025);
+    for (let j = 0; j < len; j++) {
+      x += Math.cos(a); y += Math.sin(a); a += curl + rr(-0.03, 0.03);
+      const xi = x | 0, yi = y | 0; if (xi < 0 || yi < 0 || xi >= W || yi >= H) break;
+      const i = yi * W + xi, f = 0.5 + 0.5 * Math.sin(Math.PI * j / len);
+      CR[i] += d * f; CG[i] += d * f; CB[i] += d * f * 1.05;
+    }
+  }
+}
+
+// ---------- hand paths ---------------------------------------------------------------
+const PCAP = 16384;
+const PX = new Float64Array(PCAP), PY = new Float64Array(PCAP), PP = new Float64Array(PCAP), PRD = new Float64Array(PCAP);
+let PN = 0;
+const PROFN = 64; const PROF = new Float32Array(PROFN), RAG0 = new Float32Array(PROFN), RAG1 = new Float32Array(PROFN); let useProf = false, capless = false, strokeLen = 0, ragF = 1;
+
+// pressure envelopes: how a hand lands, travels and lifts
+function envelope(kind, t, a, b) {
+  switch (kind) {
+    case 0: { // flick: lands, then lifts off in a long taper
+      const at = t < a ? 0.35 + 0.65 * (t / a) : 1; const rel = t > b ? Math.pow(1 - (t - b) / (1 - b), 1.25) : 1; return at * rel;
+    }
+    case 1: { // swell: light, heavy in the middle, light
+      return 0.12 + 0.88 * Math.pow(Math.sin(Math.PI * Math.min(1, Math.max(0, t))), 0.75);
+    }
+    case 2: { // even: blunt, pressed, stopped
+      const at = t < a * 0.5 ? 0.6 + 0.4 * (t / (a * 0.5)) : 1; const rel = t > 0.96 ? 0.55 + 0.45 * (1 - t) / 0.04 : 1; return at * rel;
+    }
+    default: { // press: sneaks in, ends heavy
+      return (0.18 + 0.82 * Math.pow(t, 0.8)) * (t > 0.97 ? 0.7 : 1);
+    }
+  }
+}
+function pickEnv(e) { if (e !== undefined && e >= 0) return e; const u = rnd(); return u < 0.46 ? 0 : u < 0.72 ? 1 : u < 0.9 ? 2 : 3; }
+
+// A line from a to b as a hand would pull it: bowed, wobbling, pressure breathing.
+// o: {p pressure, env, wob px, bow fraction, step px}
+function handLine(x0, y0, x1, y1, o) {
+  const dx = x1 - x0, dy = y1 - y0, len = Math.sqrt(dx * dx + dy * dy) || 1;
+  const step = o.step || 2.2; let n = Math.ceil(len / step) + 1; if (n < 2) n = 2; if (n > PCAP) n = PCAP;
+  const nx = -dy / len, ny = dx / len;
+  const wob = o.wob === undefined ? 1.2 : o.wob, bow = (o.bow === undefined ? 0.02 : o.bow) * gauss() * len;
+  const env = pickEnv(o.env), ea = rr(0.03, 0.14), eb = rr(0.35, 0.8);
+  const s1 = (rnd() * 65535) | 0, f1 = 1 / rr(45, 120), f2 = 1 / rr(14, 30), pf = 1 / rr(30, 90);
+  const p = o.p === undefined ? 0.7 : o.p;
+  for (let i = 0; i < n; i++) {
+    const t = i / (n - 1), d = t * len;
+    const off = bow * 4 * t * (1 - t) + wob * ((n1(d * f1, s1) - 0.5) * 2 + (n1(d * f2, s1 + 9) - 0.5) * 0.5);
+    PX[i] = x0 + dx * t + nx * off; PY[i] = y0 + dy * t + ny * off;
+    PP[i] = p * envelope(env, t, ea, eb) * (0.82 + 0.36 * n1(d * pf, s1 + 5));
+  }
+  PN = n;
+}
+
+// A curve through control points (Catmull-Rom), drawn by hand.
+// pts: flat [x,y,x,y,...]; o: {p, env, wob, step, pw: optional per-control pressure weights}
+function handCurve(pts, o) {
+  const m = pts.length >> 1; if (m < 2) { PN = 0; return; }
+  const step = o.step || 2.2; let total = 0;
+  for (let i = 0; i < m - 1; i++) total += Math.hypot(pts[2 * i + 2] - pts[2 * i], pts[2 * i + 3] - pts[2 * i + 1]);
+  let n = Math.ceil(total / step) + 1; if (n < 2) n = 2; if (n > PCAP) n = PCAP;
+  const wob = o.wob === undefined ? 1.2 : o.wob;
+  const env = pickEnv(o.env), ea = rr(0.03, 0.14), eb = rr(0.35, 0.8);
+  const s1 = (rnd() * 65535) | 0, f1 = 1 / rr(45, 120), f2 = 1 / rr(14, 30), pf = 1 / rr(30, 90);
+  const p = o.p === undefined ? 0.7 : o.p, pw = o.pw;
+  for (let i = 0; i < n; i++) {
+    const t = i / (n - 1), g = t * (m - 1); let k = Math.floor(g); if (k > m - 2) k = m - 2; const f = g - k;
+    const i0 = Math.max(0, k - 1), i1 = k, i2 = k + 1, i3 = Math.min(m - 1, k + 2);
+    const f2_ = f * f, f3 = f2_ * f;
+    const b0 = -0.5 * f3 + f2_ - 0.5 * f, b1 = 1.5 * f3 - 2.5 * f2_ + 1, b2 = -1.5 * f3 + 2 * f2_ + 0.5 * f, b3 = 0.5 * f3 - 0.5 * f2_;
+    let x = b0 * pts[2 * i0] + b1 * pts[2 * i1] + b2 * pts[2 * i2] + b3 * pts[2 * i3];
+    let y = b0 * pts[2 * i0 + 1] + b1 * pts[2 * i1 + 1] + b2 * pts[2 * i2 + 1] + b3 * pts[2 * i3 + 1];
+    // tangent for the wobble normal
+    const tx = pts[2 * i2] - pts[2 * i1], ty = pts[2 * i2 + 1] - pts[2 * i1 + 1], tl = Math.hypot(tx, ty) || 1;
+    const d = t * total, off = wob * ((n1(d * f1, s1) - 0.5) * 2 + (n1(d * f2, s1 + 9) - 0.5) * 0.5);
+    PX[i] = x - ty / tl * off; PY[i] = y + tx / tl * off;
+    let pr = p * envelope(env, t, ea, eb) * (0.82 + 0.36 * n1(d * pf, s1 + 5));
+    if (pw) pr *= pw[k] + (pw[k + 1] - pw[k]) * f;
+    PP[i] = pr;
+  }
+  PN = n;
+}
+
+// ---------- tools --------------------------------------------------------------------
+// r radius px, rp how much radius follows pressure, edge softness px, K tooth gate,
+// soft gate softness, op opacity, thin (low pressure = thinner film), stri striations,
+// tilt (one side of a broad stroke denser), load, fill (earlier pigment helps the next)
+const TOOLS = {
+  pencil:   { r: 2.1, rp: 0.55, edge: 1.3, K: 0.80, soft: 0.24, op: 0.88, thin: 0.35, stri: 0, tilt: 0, load: 0.25, fill: 0.35 },
+  pencilS:  { r: 3.4, rp: 0.5, edge: 1.8, K: 0.80, soft: 0.30, op: 0.84, thin: 0.4, stri: 0.25, tilt: 0.2, load: 0.25, fill: 0.35 },
+  ptip:     { r: 7.5, rp: 0.5, edge: 2.4, K: 0.72, soft: 0.44, op: 0.94, thin: 0.3, stri: 0.5, tilt: 0.35, load: 0.5, fill: 0.5 },
+  pside:    { r: 42, rp: 0.22, edge: 3.5, K: 0.76, soft: 0.52, op: 0.92, thin: 0.3, stri: 0.85, tilt: 0.55, load: 0.55, fill: 0.5 },
+  char:     { r: 6.0, rp: 0.6, edge: 2.6, K: 0.78, soft: 0.44, op: 0.86, thin: 0.45, stri: 0.45, tilt: 0.3, load: 0.4, fill: 0.45 },
+  charside: { r: 34, rp: 0.25, edge: 4, K: 0.80, soft: 0.52, op: 0.82, thin: 0.4, stri: 0.8, tilt: 0.5, load: 0.4, fill: 0.45 },
+  chalk:    { r: 5.0, rp: 0.6, edge: 2.0, K: 0.70, soft: 0.36, op: 0.97, thin: 0.2, stri: 0.4, tilt: 0.3, load: 0.6, fill: 0.5 },
+};
+function tool(base, over) { return Object.assign({}, TOOLS[base], over || {}); }
+
+function makeProfile(t, rb) {
+  capless = rb >= 9;
+  if (t.stri <= 0.01 || rb < 2.6) { useProf = false; capless = false; return; }
+  useProf = true;
+  const fine = rb > 14 ? 0.55 : 0.3;
+  for (let i = 0; i < PROFN; i++) { const u = rnd(); PROF[i] = 1 - t.stri * fine * u * u; }
+  for (let i = 1; i < PROFN; i++) PROF[i] = PROF[i] * 0.65 + PROF[i - 1] * 0.35;
+  const gaps = Math.round(t.stri * rr(2, 7));
+  for (let g = 0; g < gaps; g++) {
+    const c = rr(0, PROFN), wdt = rr(0.5, 2.6) * (rb > 20 ? 1.6 : 1), dep = rr(0.25, 1) * t.stri;
+    for (let i = 0; i < PROFN; i++) { const d = (i - c) / wdt; PROF[i] *= 1 - dep * Math.exp(-d * d); }
+  }
+  if (t.tilt > 0) { const tl = t.tilt * rr(0.2, 1), dir = chance(0.5); for (let i = 0; i < PROFN; i++) { const u = dir ? i / (PROFN - 1) : 1 - i / (PROFN - 1); PROF[i] *= 1 - tl * u * u; } }
+  if (capless) { // a stick's edge starts and stops raggedly, streak by streak
+    const s0 = (rnd() * 65535) | 0, a0 = rb * rr(0.1, 0.8), a1 = rb * rr(0.2, 1.2);
+    for (let i = 0; i < PROFN; i++) { RAG0[i] = a0 * (n1(i * 0.21, s0) * 0.7 + 0.3 * rnd()); RAG1[i] = a1 * (n1(i * 0.21, s0 + 3) * 0.7 + 0.3 * rnd()); }
+    ragF = 1 / (rb * 0.3 + 2);
+  }
+}
+
+function seg(x0, y0, x1, y1, r0, r1, p0, p1, edge, D0) {
+  const dx = x1 - x0, dy = y1 - y0; let L = Math.sqrt(dx * dx + dy * dy);
+  let ux, uy; if (L < 1e-6) { ux = 1; uy = 0; L = 0; } else { ux = dx / L; uy = dy / L; }
+  const nx = -uy, ny = ux, rm = (r0 > r1 ? r0 : r1) + edge * 0.5 + 0.5;
+  let ax = Math.floor((x0 < x1 ? x0 : x1) - rm), bx = Math.ceil((x0 > x1 ? x0 : x1) + rm);
+  let ay = Math.floor((y0 < y1 ? y0 : y1) - rm), by = Math.ceil((y0 > y1 ? y0 : y1) + rm);
+  if (ax < 0) ax = 0; if (ay < 0) ay = 0; if (bx > W - 1) bx = W - 1; if (by > H - 1) by = H - 1;
+  if (ax > bx || ay > by) return;
+  const invL = L > 0 ? 1 / L : 0, ie = 1 / edge, Lr = L + rm, up = useProf, cl = capless, SL = strokeLen;
+  for (let py = ay; py <= by; py++) {
+    const qy = py + 0.5 - y0, qx = ax + 0.5 - x0;
+    let s = qx * nx + qy * ny, u = qx * ux + qy * uy, idx = py * W + ax;
+    for (let px = ax; px <= bx; px++, idx++, s += nx, u += ux) {
+      if (s > rm || s < -rm || u < -rm || u > Lr) continue;
+      let t, d;
+      if (u <= 0) { t = 0; d = Math.sqrt(u * u + s * s); } else if (u >= L) { t = 1; const e = u - L; d = Math.sqrt(e * e + s * s); } else { t = u * invL; d = s < 0 ? -s : s; }
+      const r = r0 + (r1 - r0) * t;
+      let cov = (r - d) * ie + 0.5; if (cov <= 0) continue; if (cov > 1) cov = 1;
+      let v = (p0 + (p1 - p0) * t) * cov;
+      if (up) {
+        let k = ((s / r) * 0.5 + 0.5) * PROFN; k = k < 0 ? 0 : k > PROFN - 1 ? PROFN - 1 : k | 0; v *= PROF[k];
+        if (cl) {
+          const D = D0 + u; let e0 = (D - RAG0[k]) * ragF, e1 = (SL - D - RAG1[k]) * ragF;
+          if (e0 <= 0 || e1 <= 0) continue; if (e0 < 1) v *= e0; if (e1 < 1) v *= e1;
+        }
+      }
+      // the nearest part of the stroke's centre line decides (no beads at the joints)
+      const o = SCD[idx];
+      if (o === 0) { TOUCH[nTouch++] = idx; SCD[idx] = d + 1; SCR[idx] = v; } else if (d + 1 < o) { SCD[idx] = d + 1; SCR[idx] = v; }
+    }
+  }
+}
+
+function commit(t, cr, cg, cb, op) {
+  const K = t.K, inv = 1 / t.soft, fh = t.fill, ld = t.load, thin = t.thin, o0 = (op === undefined ? 1 : op) * t.op, CL = CLIP;
+  for (let k = 0; k < nTouch; k++) {
+    const idx = TOUCH[k], v = SCR[idx]; SCR[idx] = 0; SCD[idx] = 0;
+    let te = TOOTH[idx] + LOAD[idx] * fh; if (te > 1) te = 1;
+    let a = (v - (1 - te) * K) * inv + 0.5;
+    if (a <= 0) continue; if (a > 1) a = 1;
+    a *= o0 * (1 - thin + thin * (v > 1 ? 1 : v));
+    if (CL) { const c = CL[idx]; if (c === 0) continue; a *= c * 0.003921569; }
+    CR[idx] += (cr - CR[idx]) * a; CG[idx] += (cg - CG[idx]) * a; CB[idx] += (cb - CB[idx]) * a;
+    const l = LOAD[idx] + a * ld; LOAD[idx] = l > 1 ? 1 : l;
+  }
+  nTouch = 0;
+}
+// the eraser lifts pigment off the peaks and leaves it in the valleys
+function commitErase(t, amt) {
+  const inv = 1 / t.soft;
+  for (let k = 0; k < nTouch; k++) {
+    const idx = TOUCH[k], v = SCR[idx]; SCR[idx] = 0; SCD[idx] = 0;
+    let a = (v - (1 - TOOTH[idx]) * 0.55) * inv + 0.5; if (a <= 0) continue; if (a > 1) a = 1; a *= amt;
+    const m = PAPV[idx];
+    CR[idx] += (PAPER[0] * m - CR[idx]) * a; CG[idx] += (PAPER[1] * m - CG[idx]) * a; CB[idx] += (PAPER[2] * m - CB[idx]) * a;
+    LOAD[idx] *= 1 - a * 0.7;
+  }
+  nTouch = 0;
+}
+
+let strokeCount = 0;
+// Draw the path now sitting in PX/PY/PP with a tool and a colour [r,g,b].
+function stroke(t, col, op, wscale) {
+  const n = PN; if (n < 1) return;
+  strokeCount++;
+  const ws = wscale === undefined ? 1 : wscale, rb = t.r * ws, rp = t.rp;
+  makeProfile(t, rb);
+  let tl = 0; for (let i = 1; i < n; i++) tl += Math.hypot(PX[i] - PX[i - 1], PY[i] - PY[i - 1]); strokeLen = tl;
+  for (let i = 0; i < n; i++) { const p = PP[i] < 0 ? 0 : PP[i] > 1.15 ? 1.15 : PP[i]; PP[i] = p; PRD[i] = Math.max(0.35, rb * (1 - rp + rp * Math.min(1, p * 1.15))); }
+  // thin the path so segments are not much shorter than they need to be
+  const minL = Math.max(1.4, rb * 0.42);
+  let lx = PX[0], ly = PY[0], lr = PRD[0], lp = PP[0], D = 0;
+  if (n === 1) seg(lx, ly, lx, ly, lr, lr, lp, lp, t.edge, 0);
+  for (let i = 1; i < n; i++) {
+    const dx = PX[i] - lx, dy = PY[i] - ly, q = dx * dx + dy * dy;
+    if (q < minL * minL && i < n - 1) continue;
+    seg(lx, ly, PX[i], PY[i], lr, PRD[i], lp, PP[i], t.edge, D);
+    D += Math.sqrt(q); lx = PX[i]; ly = PY[i]; lr = PRD[i]; lp = PP[i];
+  }
+  const j = t.jit === undefined ? 5 : t.jit, jv = gauss() * j;
+  commit(t, clamp(col[0] + jv + gauss() * j * 0.4, 0, 255), clamp(col[1] + jv + gauss() * j * 0.4, 0, 255), clamp(col[2] + jv + gauss() * j * 0.4, 0, 255), op);
+}
+function erase(t, amt, wscale) {
+  const n = PN; if (n < 1) return;
+  const ws = wscale === undefined ? 1 : wscale, rb = t.r * ws; makeProfile(t, rb);
+  let tl = 0; for (let i = 1; i < n; i++) tl += Math.hypot(PX[i] - PX[i - 1], PY[i] - PY[i - 1]); strokeLen = tl;
+  let D = 0; const st = Math.max(1, Math.round(rb * 0.4 / 2.2));
+  for (let i = 0; i + st < n; i += st) { const j = i + st; seg(PX[i], PY[i], PX[j], PY[j], rb * (0.6 + 0.4 * PP[i]), rb * (0.6 + 0.4 * PP[j]), PP[i], PP[j], t.edge, D); D += Math.hypot(PX[j] - PX[i], PY[j] - PY[i]); }
+  commitErase(t, amt);
+}
+
+// shorthand: one hand line with a tool
+function L(t, col, x0, y0, x1, y1, o, op, ws) { handLine(x0, y0, x1, y1, o || {}); stroke(t, col, op, ws); }
+function C(t, col, pts, o, op, ws) { handCurve(pts, o || {}); stroke(t, col, op, ws); }
+
+// ---------- the finger ---------------------------------------------------------------
+// A smudge drags a carried patch of pigment along the path in PX/PY.
+const smCache = {};
+function smudge(r, strength, pickup) {
+  const n = PN; if (n < 2) return;
+  r = Math.round(r); const d = 2 * r + 1, sz = d * d;
+  let c = smCache[r]; if (!c) c = smCache[r] = { a: new Float32Array(sz), b: new Float32Array(sz), c: new Float32Array(sz), w: new Float32Array(sz) };
+  const pa = c.a, pb = c.b, pc = c.c, wt = c.w;
+  // finger pad: soft disc with skin ridges, different every time
+  const s0 = (rnd() * 65535) | 0, ang = rr(0, Math.PI), ca = Math.cos(ang), sa = Math.sin(ang);
+  for (let oy = -r, k = 0; oy <= r; oy++) for (let ox = -r; ox <= r; ox++, k++) {
+    const q = (ox * ox + oy * oy) / (r * r); if (q >= 1) { wt[k] = 0; continue; }
+    const f = (1 - q) * (1 - q); const ridge = 0.62 + 0.38 * n1((ox * ca + oy * sa) * 0.33 + 50, s0);
+    wt[k] = f * ridge;
+  }
+  const spacing = Math.max(1.5, r * 0.3); let first = true, acc = spacing, lx = PX[0], ly = PY[0];
+  const pk = pickup === undefined ? 0.3 : pickup;
+  for (let i = 0; i < n; i++) {
+    const x = PX[i], y = PY[i]; if (i > 0) { acc += Math.hypot(x - lx, y - ly); lx = x; ly = y; }
+    if (acc < spacing) continue; acc = 0;
+    const st = strength * PP[i]; const cx = Math.round(x), cy = Math.round(y);
+    for (let oy = -r, k = 0; oy <= r; oy++) {
+      const yy = cy + oy; if (yy < 0 || yy >= H) { k += d; continue; }
+      let idx = yy * W + cx - r;
+      for (let ox = -r; ox <= r; ox++, k++, idx++) {
+        const w = wt[k]; if (w === 0) continue; const xx = cx + ox; if (xx < 0 || xx >= W) continue;
+        const r0 = CR[idx], g0 = CG[idx], b0 = CB[idx];
+        if (first) { pa[k] = r0; pb[k] = g0; pc[k] = b0; continue; }
+        let a = w * st; if (CLIP) a *= CLIP[idx] * 0.003921569;
+        CR[idx] = r0 + (pa[k] - r0) * a; CG[idx] = g0 + (pb[k] - g0) * a; CB[idx] = b0 + (pc[k] - b0) * a;
+        pa[k] += (r0 - pa[k]) * pk; pb[k] += (g0 - pb[k]) * pk; pc[k] += (b0 - pc[k]) * pk;
+        const l = LOAD[idx] + a * 0.25; LOAD[idx] = l > 1 ? 1 : l;
+      }
+    }
+    first = false;
+  }
+}
+
+// A rubbed-in film of pigment over an area (a finger or the palm working dust into the
+// sheet). fn(x,y) gives strength; the tooth and a streak texture keep it from being even.
+function veil(x0, y0, x1, y1, fn, col, toothMix, streakAng) {
+  x0 = Math.max(0, Math.floor(x0)); y0 = Math.max(0, Math.floor(y0)); x1 = Math.min(W - 1, Math.ceil(x1)); y1 = Math.min(H - 1, Math.ceil(y1));
+  const tm = toothMix === undefined ? 0.35 : toothMix, s0 = (rnd() * 65535) | 0;
+  const an = streakAng === undefined ? rr(0, Math.PI) : streakAng, ca = Math.cos(an), sa = Math.sin(an);
+  const cr = col[0], cg = col[1], cb = col[2];
+  for (let y = y0; y <= y1; y++) {
+    let idx = y * W + x0;
+    for (let x = x0; x <= x1; x++, idx++) {
+      let a = fn(x, y); if (a <= 0.003) continue;
+      const along = x * ca + y * sa, across = -x * sa + y * ca;
+      const streak = 0.72 + 0.56 * (vn(along * 0.006, across * 0.07, s0) - 0.5) + 0.3 * (vn(along * 0.02, across * 0.3, s0 + 3) - 0.5);
+      let te = TOOTH[idx] + LOAD[idx] * 0.5; if (te > 1) te = 1;
+      a *= streak * (1 - tm + tm * 2 * te); if (CLIP) a *= CLIP[idx] * 0.003921569; if (a > 1) a = 1; if (a <= 0) continue;
+      CR[idx] += (cr - CR[idx]) * a; CG[idx] += (cg - CG[idx]) * a; CB[idx] += (cb - CB[idx]) * a;
+      const l = LOAD[idx] + a * 0.3; LOAD[idx] = l > 1 ? 1 : l;
+    }
+  }
+}
+
+// Rub a base tone into the grain over a masked area (a tissue, or the heel of the hand):
+// the valleys fill, the colour follows the light, and strokes go on top of it.
+function rubIn(mk, toneFn, sticks, alpha, ang) {
+  const G = 8, gw = Math.ceil(mk.w / G) + 2, gh = Math.ceil(mk.h / G) + 2, tg = new Float32Array(gw * gh);
+  for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) tg[j * gw + i] = toneFn(mk.x0 + i * G, mk.y0 + j * G);
+  const s0 = (rnd() * 65535) | 0, an = ang === undefined ? rr(0, Math.PI) : ang, ca = Math.cos(an), sa = Math.sin(an), ns = sticks.length - 1;
+  for (let yy = 0; yy < mk.h; yy++) {
+    const y = mk.y0 + yy, fy = yy / G, j = fy | 0, v = fy - j; let idx = y * W + mk.x0;
+    for (let xx = 0; xx < mk.w; xx++, idx++) {
+      const m = mk.m[yy * mk.w + xx]; if (!m) continue;
+      const x = mk.x0 + xx, fx = xx / G, i = fx | 0, u = fx - i, o = j * gw + i;
+      let t = (tg[o] * (1 - u) + tg[o + 1] * u) * (1 - v) + (tg[o + gw] * (1 - u) + tg[o + gw + 1] * u) * v;
+      const along = x * ca + y * sa, across = -x * sa + y * ca;
+      const streak = 0.78 + 0.5 * (vn(along * 0.007, across * 0.08, s0) - 0.5) + 0.3 * (vn(along * 0.03, across * 0.35, s0 + 3) - 0.5);
+      t = (t < 0 ? 0 : t > 1 ? 1 : t) * ns + (streak - 0.78) * 0.9; t = t < 0 ? 0 : t > ns ? ns : t;
+      const k = Math.min(ns - 1, t | 0), f = t - k, c0 = sticks[k], c1 = sticks[k + 1];
+      let a = alpha * m * 0.003921569 * streak * (0.72 + 0.5 * TOOTH[idx]); if (CLIP) a *= CLIP[idx] * 0.003921569; if (a > 1) a = 1;
+      CR[idx] += (c0[0] + (c1[0] - c0[0]) * f - CR[idx]) * a; CG[idx] += (c0[1] + (c1[1] - c0[1]) * f - CG[idx]) * a; CB[idx] += (c0[2] + (c1[2] - c0[2]) * f - CB[idx]) * a;
+      const l = LOAD[idx] + a * 0.35; LOAD[idx] = l > 1 ? 1 : l;
+    }
+  }
+}
+
+// ---------- hatching -----------------------------------------------------------------
+// One wrist-swing of hatching: n lines about (cx,cy), fanned, ragged, clipped by maskFn.
+// o: {ang, len, n, gap, p, wob, fan, zig, env, mask(x,y)->0..1, pres(x,y)->0..1, col or colFn(x,y)}
+function hatchPatch(t, cx, cy, o) {
+  const n = o.n || 10, gap = o.gap || 8, len = o.len || 160, base = o.ang || 0;
+  const fan = (o.fan === undefined ? 0.006 : o.fan) * (chance(0.5) ? 1 : -1);
+  const mask = o.mask, pres = o.pres, colFn = o.colFn, col = o.col;
+  let drift = 0;
+  for (let i = 0; i < n; i++) {
+    const k = i - (n - 1) / 2, a = base + k * fan + gauss() * 0.035;
+    const ca = Math.cos(a), sa = Math.sin(a);
+    drift += gauss() * gap * 0.22;
+    const ox = -sa * (k * gap + drift * 0.3) + ca * gauss() * len * 0.07, oy = ca * (k * gap + drift * 0.3) + sa * gauss() * len * 0.07;
+    const hl = len * 0.5 * rr(0.7, 1.12);
+    let ax = cx + ox - ca * hl, ay = cy + oy - sa * hl, bx = cx + ox + ca * hl, by = cy + oy + sa * hl;
+    if (mask) { // walk in from both ends to the mask, then overshoot or undershoot a little
+      let ta = 0, tb = 1; const ST = 12;
+      for (let s = 0; s <= ST; s++) { const tt = s / ST; if (mask(ax + (bx - ax) * tt, ay + (by - ay) * tt) > 0.5) { ta = tt; break; } if (s === ST) ta = 2; }
+      if (ta > 1) continue;
+      for (let s = ST; s >= 0; s--) { const tt = s / ST; if (mask(ax + (bx - ax) * tt, ay + (by - ay) * tt) > 0.5) { tb = tt; break; } }
+      const os = (o.over === undefined ? 0.03 : o.over);
+      ta = Math.max(0, ta - 1 / ST * rnd() + gauss() * os); tb = Math.min(1, tb + 1 / ST * rnd() + gauss() * os);
+      if (tb - ta < 0.06) continue;
+      const nax = ax + (bx - ax) * ta, nay = ay + (by - ay) * ta; bx = ax + (bx - ax) * tb; by = ay + (by - ay) * tb; ax = nax; ay = nay;
+    }
+    let p = o.p === undefined ? 0.6 : o.p;
+    const mx = (ax + bx) * 0.5, my = (ay + by) * 0.5;
+    if (pres) { p *= pres(mx, my); if (p < 0.035) continue; }
+    if (chance(o.flipP === undefined ? 0.15 : o.flipP)) { const tx = ax, ty = ay; ax = bx; ay = by; bx = tx; by = ty; }
+    handLine(ax, ay, bx, by, { p: p * rr(0.8, 1.15), env: o.env, wob: o.wob === undefined ? 1.0 : o.wob, bow: o.bow === undefined ? 0.03 : o.bow, step: o.step });
+    stroke(t, colFn ? colFn(mx, my) : col, o.op, o.ws);
+  }
+}
+
+// Fill a region with patches of hatching on a jittered grid.
+// o as hatchPatch plus {cell, angFn(x,y), skip}
+function hatchField(t, x0, y0, x1, y1, o) {
+  const cell = o.cell || 120;
+  for (let y = y0 + cell * 0.5; y < y1 + cell * 0.4; y += cell) {
+    for (let x = x0 + cell * 0.5; x < x1 + cell * 0.4; x += cell) {
+      const cx = x + rr(-0.5, 0.5) * cell, cy = y + rr(-0.5, 0.5) * cell;
+      if (o.skip && chance(o.skip)) continue;
+      if (o.mask && o.mask(cx, cy) < 0.5 && !(o.loose && chance(o.loose))) continue;
+      if (o.dens && rnd() > o.dens(cx, cy)) continue;
+      const base = o.angFn ? o.angFn(cx, cy) : (o.ang || 0);
+      const oo = Object.assign({}, o, { ang: base + gauss() * (o.angJit === undefined ? 0.12 : o.angJit), n: Math.max(2, Math.round((o.n || 10) * rr(0.6, 1.3))), len: (o.len || 160) * rr(0.7, 1.3) });
+      hatchPatch(t, cx, cy, oo);
+    }
+  }
+}
+
+// ---------- colour helpers -----------------------------------------------------------
+const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+// pick one stick from a dark-to-light row of sticks for tone t (0..1), dithered by hand
+function ramp(sticks, t) {
+  const n = sticks.length; let g = clamp(t, 0, 1) * (n - 1) + gauss() * 0.42; g = clamp(g, 0, n - 1);
+  return sticks[Math.round(g)];
+}
+
+// ---------- masks (shapes rasterised on a scratch canvas, never shown) ----------------
+let mcan = null, mctx = null;
+function makeMask(drawFn, blur) {
+  if (!mcan) { mcan = new OffscreenCanvas(W, H); mctx = mcan.getContext('2d', { willReadFrequently: true }); }
+  mctx.clearRect(0, 0, W, H); mctx.fillStyle = '#fff'; mctx.strokeStyle = '#fff';
+  drawFn(mctx);
+  const d = mctx.getImageData(0, 0, W, H).data; let m = new Uint8Array(N);
+  let x0 = W, y0 = H, x1 = -1, y1 = -1;
+  for (let i = 0, y = 0; y < H; y++) for (let x = 0; x < W; x++, i++) { const a = d[i * 4 + 3]; if (a) { m[i] = a; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
+  if (blur) m = blurMask(m, blur);
+  const obj = { m, x0, y0, x1, y1 };
+  obj.at = (x, y) => { const xi = x | 0, yi = y | 0; return (xi < 0 || yi < 0 || xi >= W || yi >= H) ? 0 : m[yi * W + xi] / 255; };
+  return obj;
+}
+function blurMask(m, r) {
+  const out = new Uint8Array(N), tmp = new Float32Array(N); r = Math.max(1, Math.round(r)); const k = 1 / (2 * r + 1);
+  for (let pass = 0; pass < 2; pass++) {
+    const src = pass === 0 ? m : out;
+    for (let y = 0; y < H; y++) { let s = 0; const o = y * W; for (let x = -r; x <= r; x++) s += src[o + clamp(x, 0, W - 1)]; for (let x = 0; x < W; x++) { tmp[o + x] = s * k; s += src[o + Math.min(W - 1, x + r + 1)] - src[o + Math.max(0, x - r)]; } }
+    for (let x = 0; x < W; x++) { let s = 0; for (let y = -r; y <= r; y++) s += tmp[clamp(y, 0, H - 1) * W + x]; for (let y = 0; y < H; y++) { out[y * W + x] = s * k; s += tmp[Math.min(H - 1, y + r + 1) * W + x] - tmp[Math.max(0, y - r) * W + x]; } }
+  }
+  return out;
+}
+// soften a full-sheet clip so no region ends on a razor line
+function clipSoft(c, r) { return blurMask(c, r || 2); }
+function polyPath(c, pts) { c.beginPath(); c.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]); c.closePath(); }
+// smooth closed blob through points (for masks)
+function blobPath(c, pts) {
+  const m = pts.length >> 1; c.beginPath();
+  for (let i = 0; i < m; i++) {
+    const p0x = pts[2 * ((i - 1 + m) % m)], p0y = pts[2 * ((i - 1 + m) % m) + 1], p1x = pts[2 * i], p1y = pts[2 * i + 1];
+    const p2x = pts[2 * ((i + 1) % m)], p2y = pts[2 * ((i + 1) % m) + 1], p3x = pts[2 * ((i + 2) % m)], p3y = pts[2 * ((i + 2) % m) + 1];
+    if (i === 0) c.moveTo(p1x, p1y);
+    c.bezierCurveTo(p1x + (p2x - p0x) / 6, p1y + (p2y - p0y) / 6, p2x - (p3x - p1x) / 6, p2y - (p3y - p1y) / 6, p2x, p2y);
+  }
+  c.closePath();
+}
+
+// ---------- showing the sheet --------------------------------------------------------
+let outImg = null;
+function present() {
+  if (!outImg) outImg = ctx.createImageData(W, H);
+  const d = outImg.data, REL = 0.115;
+  for (let y = 0, i = 0; y < H; y++) {
+    for (let x = 0; x < W; x++, i++) {
+      // raking light across the grain: the tooth is physical, it shows through everything
+      const j = (x < W - 1 && y < H - 1) ? i + W + 1 : i;
+      const sh = 1 + REL * (TOOTH[i] - TOOTH[j]) * (1 - 0.35 * LOAD[i]);
+      const o = i * 4;
+      d[o] = CR[i] * sh; d[o + 1] = CG[i] * sh; d[o + 2] = CB[i] * sh; d[o + 3] = 255;
+    }
+  }
+  ctx.putImageData(outImg, 0, 0);
+}
+
+// ---------- run the stages, one per frame, so a browser shows the drawing being made --
+const STAGES = [];
+function stage(name, fn) { STAGES.push([name, fn]); }
+stage('paper', makePaper);
+function runAll() {
+  let i = 0; const t00 = Date.now();
+  function next() {
+    if (i >= STAGES.length) { present(); if (DEV) console.log('total', Date.now() - t00, 'ms', strokeCount, 'strokes'); return; }
+    const s = STAGES[i++];
+    const on = !DEV || !DEV.only || s[0] === 'paper' || DEV.only.indexOf(s[0]) >= 0;
+    if (on && !(DEV && DEV.skip && DEV.skip.indexOf(s[0]) >= 0)) {
+      seed(s[0]); const t0 = Date.now(), c0 = strokeCount; s[1]();
+      if (DEV) console.log(s[0], Date.now() - t0, 'ms', strokeCount - c0, 'strokes');
+      present();
+    }
+    requestAnimationFrame(next);
+  }
+  requestAnimationFrame(next);
+}
+
+// =====================================================================================
+// The room: where things are. Shapes are only used to steer strokes (masks, light,
+// direction). Nothing in this file leaves a mark on the sheet.
+// =====================================================================================
+const VP = [1800, 860];            // sill depth lines meet here, on the sea horizon
+const HORIZON = 860;
+const LAMPX = 1050, LAMPBASE = 1858, LS = 1.06;   // lamp axis, foot, scale
+const ly_ = (h) => LAMPBASE - h * LS;             // lamp height (design px) -> canvas y
+const FLAME = [LAMPX, ly_(385)];                  // heart of the flame
+const WINDDX = -0.93, WINDDY = 0.37;              // the gale: down and to the left
+
+function wq(u, v) { return [lerp(lerp(215, 3625, u), lerp(260, 3580, u), v), lerp(70, 1570, v)]; }
+const FR = { jl: [0, 0.044], jr: [0.956, 1], rt: [0, 0.084], rb: [0.912, 1], m1: [0.329, 0.356], m2: [0.644, 0.671], tr: [0.340, 0.374] };
+const COLS = [[0.044, 0.329], [0.356, 0.644], [0.671, 0.956]], ROWS = [[0.084, 0.340], [0.374, 0.912]];
+const DEPTH = 0.036;
+const toVP = (p, k) => [p[0] + (VP[0] - p[0]) * k, p[1] + (VP[1] - p[1]) * k];
+
+// panes: near opening, glass (what is seen through), and the side faces of the bars
+const PANES = [];
+for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) {
+  const u0 = COLS[c][0], u1 = COLS[c][1], v0 = ROWS[r][0], v1 = ROWS[r][1];
+  const n = [wq(u0, v0), wq(u1, v0), wq(u1, v1), wq(u0, v1)], f = n.map((p) => toVP(p, DEPTH));
+  const g = [[Math.max(n[0][0], f[0][0]), Math.max(n[0][1], f[0][1])], [Math.min(n[1][0], f[1][0]), Math.max(n[1][1], f[1][1])],
+    [Math.min(n[2][0], f[2][0]), Math.min(n[2][1], f[2][1])], [Math.max(n[3][0], f[3][0]), Math.min(n[3][1], f[3][1])]];
+  const strips = [];
+  if (f[0][0] > n[0][0] + 2) strips.push({ side: 'L', q: [n[0], f[0], f[3], n[3]] });   // a face looking right
+  if (f[1][0] < n[1][0] - 2) strips.push({ side: 'R', q: [f[1], n[1], n[2], f[2]] });   // a face looking left
+  if (f[0][1] > n[0][1] + 2) strips.push({ side: 'T', q: [n[0], n[1], f[1], f[0]] });   // a face looking down
+  if (f[3][1] < n[3][1] - 2) strips.push({ side: 'B', q: [f[3], f[2], n[2], n[3]] });   // a ledge looking up
+  PANES.push({ r, c, n, f, g, strips });
+}
+const flat = (q) => { const o = []; for (const p of q) o.push(p[0], p[1]); return o; };
+const WIN = [wq(0, 0), wq(1, 0), wq(1, 1), wq(0, 1)];
+const SILL_FRONT = 2064;
+const SILL_TOP = [260, 1570, 3580, 1570, 3880, 1688, 3880, SILL_FRONT, -40, SILL_FRONT, -40, 1706];
+
+// No boundary in the picture is ruled. Every shape edge is pushed about by one slow field,
+// so neighbours that share an edge still meet.
+function wob2(x, y) { return [x + 8.4 * (vn(x * 0.011, y * 0.011, 501) - 0.5) + 2.8 * (vn(x * 0.04, y * 0.04, 503) - 0.5), y + 8.4 * (vn(x * 0.011, y * 0.011, 502) - 0.5) + 2.8 * (vn(x * 0.04, y * 0.04, 504) - 0.5)]; }
+function wpoly(c, pts) {
+  c.beginPath(); const m = pts.length >> 1;
+  for (let i = 0; i < m; i++) {
+    const ax = pts[2 * i], ay = pts[2 * i + 1], bx = pts[2 * ((i + 1) % m)], by = pts[2 * ((i + 1) % m) + 1], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / 36));
+    for (let k = 0; k < n; k++) { const t = k / n, p = wob2(ax + (bx - ax) * t, ay + (by - ay) * t); if (i === 0 && k === 0) c.moveTo(p[0], p[1]); else c.lineTo(p[0], p[1]); }
+  }
+  c.closePath();
+}
+
+// ---------- masks with a bounding box ------------------------------------------------
+function mask(drawFn, bb, blur) {
+  if (!mcan) { mcan = new OffscreenCanvas(W, H); mctx = mcan.getContext('2d', { willReadFrequently: true }); }
+  const pad = blur ? Math.ceil(blur * 2.2) : 0;
+  const x0 = clamp(Math.floor(bb[0] - pad), 0, W - 1), y0 = clamp(Math.floor(bb[1] - pad), 0, H - 1), x1 = clamp(Math.ceil(bb[2] + pad), 1, W), y1 = clamp(Math.ceil(bb[3] + pad), 1, H);
+  const w = x1 - x0, h = y1 - y0;
+  mctx.clearRect(0, 0, W, H); mctx.fillStyle = '#fff'; mctx.strokeStyle = '#fff'; mctx.lineCap = 'round'; mctx.lineJoin = 'round';
+  drawFn(mctx);
+  const d = mctx.getImageData(x0, y0, w, h).data; let m = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) m[i] = d[i * 4 + 3];
+  if (blur) m = boxBlur8(m, w, h, Math.max(1, Math.round(blur)));
+  const o = { x0, y0, w, h, m };
+  o.at = (x, y) => { const xi = (x | 0) - x0, yi = (y | 0) - y0; return (xi < 0 || yi < 0 || xi >= w || yi >= h) ? 0 : m[yi * w + xi] * 0.003921569; };
+  return o;
+}
+function boxBlur8(m, w, h, r) {
+  const out = new Uint8Array(w * h), tmp = new Float32Array(w * h), k = 1 / (2 * r + 1);
+  for (let pass = 0; pass < 2; pass++) {
+    const src = pass === 0 ? m : out;
+    for (let y = 0; y < h; y++) { let s = 0; const o = y * w; for (let x = -r; x <= r; x++) s += src[o + clamp(x, 0, w - 1)]; for (let x = 0; x < w; x++) { tmp[o + x] = s * k; s += src[o + Math.min(w - 1, x + r + 1)] - src[o + Math.max(0, x - r)]; } }
+    for (let x = 0; x < w; x++) { let s = 0; for (let y = -r; y <= r; y++) s += tmp[clamp(y, 0, h - 1) * w + x]; for (let y = 0; y < h; y++) { out[y * w + x] = s * k; s += tmp[Math.min(h - 1, y + r + 1) * w + x] - tmp[Math.max(0, y - r) * w + x]; } }
+  }
+  return out;
+}
+// the clip: where a stage may leave pigment
+function clipNew(v) { const c = new Uint8Array(N); if (v) c.fill(v); return c; }
+function clipAdd(c, mk) { for (let y = 0; y < mk.h; y++) { let i = (mk.y0 + y) * W + mk.x0, j = y * mk.w; for (let x = 0; x < mk.w; x++, i++, j++) { const a = mk.m[j]; if (a > c[i]) c[i] = a; } } return c; }
+function clipSub(c, mk) { for (let y = 0; y < mk.h; y++) { let i = (mk.y0 + y) * W + mk.x0, j = y * mk.w; for (let x = 0; x < mk.w; x++, i++, j++) { const a = 255 - mk.m[j]; if (a < c[i]) c[i] = a; } } return c; }
+
+// ---------- the lamp -----------------------------------------------------------------
+// profile: [height above the foot, half width] in design px (scaled by LS)
+const LAMP_FONT = [[0, 128], [10, 134], [22, 118], [40, 132], [78, 150], [120, 142], [160, 112], [186, 78], [200, 62]];
+const LAMP_BURN = [[200, 62], [214, 70], [232, 72], [246, 60], [262, 66], [288, 72], [296, 64]];
+const LAMP_CHIM = [[288, 62], [318, 74], [360, 92], [400, 96], [440, 88], [500, 66], [570, 52], [680, 46], [770, 47]];
+function lampSide(prof, side) { const o = []; for (const p of prof) o.push(LAMPX + side * p[1] * LS, ly_(p[0])); return o; }
+function lampOutline(prof) { const a = lampSide(prof, -1), b = lampSide(prof, 1), o = a.slice(); for (let i = b.length - 2; i >= 0; i -= 2) o.push(b[i], b[i + 1]); return o; }
+function lampHalf(prof, h) { for (let i = 0; i < prof.length - 1; i++) if (h >= prof[i][0] && h <= prof[i + 1][0]) { const t = (h - prof[i][0]) / (prof[i + 1][0] - prof[i][0]); return lerp(prof[i][1], prof[i + 1][1], t) * LS; } return prof[prof.length - 1][1] * LS; }
+
+// ---------- the mug ------------------------------------------------------------------
+const MUG = { x: 590, top: 1640, bot: 1896, rt: 122, rb: 110, ry: 27 };
+
+// ---------- the blanket --------------------------------------------------------------
+const BLK = { bl: [1418, 1648], br: [3060, 1650], fr: [3470, 2006], fl: [1238, 2002], thick: 80 };
+
+// ---------- the cat ------------------------------------------------------------------
+const CAT = {
+  body: [1840, 1500, 1960, 1362, 2150, 1258, 2400, 1206, 2640, 1226, 2830, 1318, 2952, 1480, 2986, 1660, 2950, 1820, 2840, 1908, 2550, 1936, 2200, 1936, 1950, 1918, 1820, 1830, 1790, 1660],
+  haunch: [2392, 1750, 2436, 1606, 2556, 1514, 2716, 1490, 2858, 1558, 2930, 1700, 2902, 1838, 2780, 1912, 2560, 1930, 2436, 1884],
+  head: [1528, 1694, 1544, 1602, 1610, 1536, 1720, 1506, 1832, 1520, 1906, 1590, 1926, 1690, 1902, 1790, 1822, 1856, 1716, 1878, 1610, 1852, 1548, 1782],
+  earL: [1556, 1606, 1548, 1500, 1566, 1430, 1624, 1462, 1694, 1516, 1622, 1566],
+  earR: [1766, 1514, 1838, 1460, 1886, 1420, 1904, 1490, 1898, 1584, 1832, 1548],
+  paw: [1936, 1828, 1862, 1788, 1764, 1746, 1684, 1730, 1626, 1748, 1608, 1790, 1640, 1828, 1722, 1842, 1822, 1872, 1900, 1900, 1954, 1884],
+  tail: [2936, 1740, 2976, 1850, 2904, 1926, 2700, 1952, 2400, 1960, 2160, 1952, 2060, 1936, 2004, 1904, 1988, 1862],
+  tailR: [58, 66, 70, 70, 68, 64, 60, 54, 44],
+};
+const CATBB = [1380, 1150, 3080, 2010];
+(function () {
+  const sc = (pts, s) => { for (let i = 0; i < pts.length; i += 2) { pts[i] = 1725 + (pts[i] - 1725) * s; pts[i + 1] = 1882 + (pts[i + 1] - 1882) * s; } };
+  sc(CAT.head, 1.2); sc(CAT.earL, 1.2); sc(CAT.earR, 1.2); sc(CAT.paw, 1.14);
+})();
+// dense points along the tail's centre line
+function tailPts(n) {
+  const p = CAT.tail, m = p.length >> 1, out = [];
+  for (let i = 0; i < n; i++) {
+    const g = (i / (n - 1)) * (m - 1); let k = Math.floor(g); if (k > m - 2) k = m - 2; const f = g - k;
+    const i0 = Math.max(0, k - 1), i3 = Math.min(m - 1, k + 2), f2 = f * f, f3 = f2 * f;
+    const b0 = -0.5 * f3 + f2 - 0.5 * f, b1 = 1.5 * f3 - 2.5 * f2 + 1, b2 = -1.5 * f3 + 2 * f2 + 0.5 * f, b3 = 0.5 * f3 - 0.5 * f2;
+    out.push([b0 * p[2 * i0] + b1 * p[2 * k] + b2 * p[2 * k + 2] + b3 * p[2 * i3], b0 * p[2 * i0 + 1] + b1 * p[2 * k + 1] + b2 * p[2 * k + 3] + b3 * p[2 * i3 + 1],
+      lerp(CAT.tailR[k], CAT.tailR[k + 1], f)]);
+  }
+  return out;
+}
+
+// All the masks, built once (stage 'layout').
+const M = {};
+function buildMasks() {
+  const full = [0, 0, W, H];
+  M.glass = mask((c) => { for (const p of PANES) { wpoly(c, flat(p.g)); c.fill(); } }, [200, 60, 3640, 1580]);
+  M.window = mask((c) => { wpoly(c, flat(WIN)); c.fill(); }, [190, 50, 3650, 1590]);
+  M.sill = mask((c) => { wpoly(c, SILL_TOP); c.fill(); }, [0, 1556, W, SILL_FRONT + 8]);
+  M.sillFront = mask((c) => { wpoly(c, [-40, SILL_FRONT, W + 40, SILL_FRONT, W + 40, H + 40, -40, H + 40]); c.fill(); }, [0, SILL_FRONT - 8, W, H]);
+  M.revL = mask((c) => { wpoly(c, [-40, -40, 180, -40, 215, 70, 260, 1570, -40, 1706]); c.fill(); }, [0, 0, 280, 1720]);
+  M.revR = mask((c) => { wpoly(c, [3880, -40, 3660, -40, 3625, 70, 3580, 1570, 3880, 1688]); c.fill(); }, [3560, 0, W, 1700]);
+  M.soffit = mask((c) => { wpoly(c, [180, -40, 3660, -40, 3625, 70, 215, 70]); c.fill(); }, [170, 0, 3670, 86]);
+  // lamp
+  M.lampFont = mask((c) => { polyPath(c, lampOutline(LAMP_FONT)); c.fill(); }, [840, 1560, 1260, 1900]);
+  M.lampBurn = mask((c) => { polyPath(c, lampOutline(LAMP_BURN)); c.fill(); c.beginPath(); c.arc(LAMPX + 96 * LS, ly_(236), 19, 0, TAU); c.fill(); }, [900, 1480, 1200, 1700]);
+  M.lampChim = mask((c) => { blobLike(c, lampOutline(LAMP_CHIM)); c.fill(); }, [900, 1000, 1200, 1600]);
+  M.lamp = mask((c) => { polyPath(c, lampOutline(LAMP_FONT)); c.fill(); polyPath(c, lampOutline(LAMP_BURN)); c.fill(); blobLike(c, lampOutline(LAMP_CHIM)); c.fill(); c.beginPath(); c.arc(LAMPX + 96 * LS, ly_(236), 19, 0, TAU); c.fill(); }, [840, 1000, 1260, 1900]);
+  // mug
+  const mg = MUG;
+  M.mug = mask((c) => {
+    c.beginPath(); c.moveTo(mg.x - mg.rt, mg.top); c.lineTo(mg.x - mg.rb, mg.bot - 8); c.ellipse(mg.x, mg.bot - 8, mg.rb, mg.ry * 0.9, 0, Math.PI, 0, true); c.lineTo(mg.x + mg.rt, mg.top); c.ellipse(mg.x, mg.top, mg.rt, mg.ry, 0, 0, Math.PI, true); c.closePath(); c.fill();
+    c.lineWidth = 30; c.beginPath(); c.moveTo(mg.x - mg.rt + 4, mg.top + 54); c.bezierCurveTo(mg.x - mg.rt - 108, mg.top + 36, mg.x - mg.rt - 112, mg.bot - 48, mg.x - mg.rb + 2, mg.bot - 74); c.stroke();
+  }, [330, 1600, 730, 1930]);
+  // blanket: top and folded front
+  const b = BLK;
+  const bTop = [b.bl[0] + 14, b.bl[1] + 4, lerp(b.bl[0], b.br[0], 0.3), b.bl[1] - 5, lerp(b.bl[0], b.br[0], 0.7), b.br[1] + 3, b.br[0] - 30, b.br[1] - 2, b.br[0] + 22, b.br[1] + 26, lerp(b.br[0], b.fr[0], 0.5) + 14, lerp(b.br[1], b.fr[1], 0.5), b.fr[0] - 6, b.fr[1] - 22, b.fr[0] - 40, b.fr[1] + 6,
+    lerp(b.fl[0], b.fr[0], 0.66), b.fr[1] + 4, lerp(b.fl[0], b.fr[0], 0.33), b.fl[1] - 3, b.fl[0] + 30, b.fl[1] + 5, b.fl[0] - 6, b.fl[1] - 12, lerp(b.bl[0], b.fl[0], 0.5) - 8, lerp(b.bl[1], b.fl[1], 0.5), b.bl[0] - 8, b.bl[1] + 24];
+  const bFront = [b.fl[0] - 10, b.fl[1] - 8, lerp(b.fl[0], b.fr[0], 0.33), b.fl[1] - 6, lerp(b.fl[0], b.fr[0], 0.66), b.fr[1] - 2, b.fr[0] - 30, b.fr[1] - 2, b.fr[0] + 6, b.fr[1] + b.thick * 0.5, b.fr[0] - 26, b.fr[1] + b.thick + 40, b.fr[0] - 250, b.fr[1] + b.thick + 34, b.fr[0] - 520, b.fr[1] + b.thick + 6, lerp(b.fl[0], b.fr[0], 0.4), b.fl[1] + b.thick + 4, b.fl[0] + 300, b.fl[1] + b.thick - 2, b.fl[0] + 6, b.fl[1] + b.thick, b.fl[0] - 14, b.fl[1] + b.thick * 0.5];
+  M.blanketTop = mask((c) => { blobPath(c, bTop); c.fill(); }, [1210, 1630, 3510, 2030]);
+  M.blanketFront = mask((c) => { blobPath(c, bFront); c.fill(); }, [1210, 1980, 3500, 2160]);
+  M.blanket = mask((c) => { blobPath(c, bTop); c.fill(); blobPath(c, bFront); c.fill(); }, [1210, 1630, 3510, 2160]);
+  // cat parts, hard and "inflated" (blurred) for form
+  const tp = tailPts(60);
+  const tailDraw = (c) => { for (const q of tp) { c.beginPath(); c.arc(q[0], q[1], q[2], 0, TAU); c.fill(); } };
+  const part = (name, pts, infl) => { M[name] = mask((c) => { blobPath(c, pts); c.fill(); }, CATBB); M[name + 'B'] = mask((c) => { blobPath(c, pts); c.fill(); }, CATBB, infl); };
+  part('cBody', CAT.body, 95); part('cHaunch', CAT.haunch, 62); part('cHead', CAT.head, 50); part('cPaw', CAT.paw, 22);
+  M.cEarL = mask((c) => { blobPath(c, CAT.earL); c.fill(); }, CATBB); M.cEarR = mask((c) => { blobPath(c, CAT.earR); c.fill(); }, CATBB);
+  M.cTail = mask(tailDraw, CATBB); M.cTailB = mask(tailDraw, CATBB, 18);
+  M.cat = mask((c) => { for (const k of ['body', 'haunch', 'head', 'earL', 'earR', 'paw']) { blobPath(c, CAT[k]); c.fill(); } tailDraw(c); }, CATBB);
+  M.catSoft = mask((c) => { for (const k of ['body', 'haunch', 'head', 'earL', 'earR', 'paw']) { blobPath(c, CAT[k]); c.fill(); } tailDraw(c); }, CATBB, 9);
+  // what stands in front of the glass (shrunk a little, so the storm runs just under edges)
+  const inFront = (c) => {
+    c.lineWidth = 14; c.globalCompositeOperation = 'source-over';
+    for (const k of ['body', 'haunch', 'head', 'earL', 'earR', 'paw']) { blobPath(c, CAT[k]); c.fill(); } tailDraw(c);
+    polyPath(c, lampOutline(LAMP_FONT)); c.fill(); polyPath(c, lampOutline(LAMP_BURN)); c.fill();
+    c.globalCompositeOperation = 'destination-out'; c.strokeStyle = '#000';
+    for (const k of ['body', 'haunch', 'head', 'earL', 'earR']) { blobPath(c, CAT[k]); c.stroke(); }
+    c.globalCompositeOperation = 'source-over'; c.strokeStyle = '#fff';
+  };
+  M.front = mask(inFront, [840, 1000, 3080, 2010]);
+  M.glassSoft = mask((c) => { c.lineWidth = 10; for (const p of PANES) { wpoly(c, flat(p.g)); c.fill(); c.stroke(); } }, [200, 60, 3640, 1580], 2);
+}
+// a closed shape with straight-ish runs, slightly rounded (profiles)
+function blobLike(c, pts) { blobPath(c, pts); }
+
+// ---------- light ---------------------------------------------------------------------
+// the lamp's reach on anything facing it (0..1)
+function lampI(x, y) { const d = Math.hypot(x - FLAME[0], y - FLAME[1]); return 1 / (1 + Math.pow(d / 520, 1.6)); }
+
+// lightning: a jagged path, forks, and how near a point is to it
+const BOLT = [3056, 222, 3006, 320, 3054, 374, 2966, 472, 3004, 514, 2946, 630, 2982, 670, 2934, 772, 2956, 858];
+const FORKS = [
+  [2966, 472, 2888, 522, 2870, 584, 2788, 642, 2774, 704],
+  [3004, 514, 3100, 562, 3122, 628, 3198, 678, 3206, 746, 3242, 794],
+  [2946, 630, 2878, 692, 2866, 744],
+];
+function distPoly(p, x, y) { let best = 1e9; for (let i = 0; i < p.length - 2; i += 2) { const ax = p[i], ay = p[i + 1], bx = p[i + 2], by = p[i + 3], dx = bx - ax, dy = by - ay; let t = ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy); t = t < 0 ? 0 : t > 1 ? 1 : t; const d = Math.hypot(x - ax - dx * t, y - ay - dy * t); if (d < best) best = d; } return best; }
+function boltDist(x, y) { let d = distPoly(BOLT, x, y); for (const f of FORKS) { const e = distPoly(f, x, y) * 1.35 + 20; if (e < d) d = e; } return d; }
+function boltI(x, y) { const d = boltDist(x, y); return 1 / (1 + Math.pow(d / 210, 1.5)); }
+
+// the beam: a wedge from the lantern overhead out to the far left horizon
+const BEAM = { ax: 1960, ay: -330, ex: 250, ey: 806 };
+function beamUV(x, y, rot) {
+  // u along the axis (0 at the lantern, 1 far out), v across (-1..1 inside the wedge)
+  let dx = BEAM.ex - BEAM.ax, dy = BEAM.ey - BEAM.ay;
+  if (rot) { const c = Math.cos(rot), s = Math.sin(rot); const nx = dx * c - dy * s, ny = dx * s + dy * c; dx = nx; dy = ny; }
+  const L2 = dx * dx + dy * dy, px = x - BEAM.ax, py = y - BEAM.ay;
+  const u = (px * dx + py * dy) / L2, across = (px * dy - py * dx) / Math.sqrt(L2); // + = above/right of the axis
+  const half = lerp(470, 34, clamp(u, 0, 1.1));
+  return [u, across / half];
+}
+function beamI(x, y, rot) {
+  const uv = beamUV(x, y, rot), u = uv[0], v = uv[1]; if (u < 0.1 || u > 1.06) return 0;
+  // upper edge crisp, lower edge soft; a little brighter far out where it thins
+  const up = v > 0 ? sstep(1.0, 0.82, v) : sstep(-1.0, -0.45, v);
+  return up * sstep(1.06, 0.96, u) * (0.62 + 0.38 * u);
+}
+
+// cloud: a turbulent field; >0.5 is cloud. Strokes follow its contours.
+function buildClouds() {}
+function cloudF(x, y) {
+  const wx = fbm(x * 0.0011, y * 0.0018, 2, 201) * 340, wy = fbm(x * 0.0011 + 9.1, y * 0.0018, 2, 207) * 240;
+  return fbm((x + wx) * 0.0019 + 0.0006 * y, (y + wy) * 0.0042, 4, 211) + 0.1 * sstep(720, 300, y) - 0.12 * sstep(690, 860, y);
+}
+function cloudG(x, y) { const e = 14; return [(cloudF(x + e, y) - cloudF(x - e, y)) / (2 * e), (cloudF(x, y + e) - cloudF(x, y - e)) / (2 * e)]; }
+
+// sea: swell crests as rows receding to the horizon. crestY(k, x)
+const CRESTS = [];
+function buildSea() {
+  seed('sea');
+  let y = HORIZON + 16, gap = 12;
+  while (y < 1500) { CRESTS.push({ y, amp: gap * rr(0.25, 0.5), ph: rr(0, TAU), wl: gap * rr(9, 15), ph2: rr(0, TAU), s: (rnd() * 65535) | 0, gap }); y += gap; gap *= rr(1.2, 1.36); }
+}
+function crestY(c, x) { return c.y + c.amp * (Math.sin(x / c.wl * TAU + c.ph) + 0.5 * Math.sin(x / (c.wl * 0.37) * TAU + c.ph2)) + c.gap * 0.5 * (vn(x * 0.004, c.y * 0.1, c.s) - 0.5); }
+// rocks far below, in the lower left and middle of the glass
+const ROCKS = [
+  [520, 1440, 560, 1330, 640, 1290, 700, 1230, 780, 1260, 820, 1190, 900, 1230, 960, 1330, 1040, 1380, 1100, 1440],
+  [1300, 1440, 1340, 1340, 1420, 1310, 1470, 1220, 1540, 1180, 1600, 1235, 1650, 1200, 1730, 1270, 1800, 1300, 1850, 1380, 1940, 1440],
+  [1960, 1440, 2010, 1370, 2080, 1350, 2130, 1390, 2200, 1440],
+  [2700, 1330, 2760, 1270, 2830, 1250, 2900, 1290, 2960, 1270, 3040, 1330, 3100, 1420, 2700, 1420],
+];
+// wave bursts: [x, y of impact, height, spread]
+const BURSTS = [[1640, 1190, 430, 250], [700, 1200, 230, 150], [2860, 1250, 170, 150]];
+
+stage('layout', function () { buildMasks(); buildClouds(); buildSea(); });
+
+// =====================================================================================
+// The box of sticks, and everything outside the glass.
+// Outside, the marks are long, fast, angular and hard-pressed, all leaning with the gale.
+// =====================================================================================
+const P = {
+  ink: [16, 16, 24], sk0: [22, 25, 46], sk1: [33, 38, 80], sk2: [38, 64, 116], sk3: [58, 44, 104], sk4: [100, 74, 160], sk5: [156, 96, 186], sk6: [184, 164, 230], sk7: [214, 224, 252],
+  pink: [236, 170, 222], tealD: [18, 66, 82], teal: [34, 112, 122],
+  se0: [11, 28, 34], se1: [14, 52, 54], se2: [22, 88, 84], se3: [42, 132, 126], se4: [96, 188, 178], se5: [178, 232, 218],
+  foam: [245, 249, 243], foamSh: [130, 152, 206], foamSh2: [84, 104, 170],
+  w0: [74, 30, 42], w1: [152, 66, 34], w2: [216, 98, 40], w3: [240, 136, 48], w4: [250, 180, 72], w5: [255, 216, 112], w6: [255, 240, 192], white: [253, 251, 242],
+  s1: [46, 30, 58], s2: [88, 54, 86], s3: [142, 86, 112],
+  beam: [255, 243, 184], beamG: [208, 230, 172], rain: [150, 170, 212], rainL: [228, 235, 255],
+  ghost: [164, 172, 190], sang: [204, 138, 108],
+};
+const WINDA = Math.atan2(WINDDY, WINDDX);
+function windStroke(t, col, cx, cy, len, o) {
+  const a = WINDA + gauss() * (o.aj === undefined ? 0.08 : o.aj), hx = Math.cos(a) * len / 2, hy = Math.sin(a) * len / 2;
+  handLine(cx - hx, cy - hy, cx + hx, cy + hy, o); stroke(t, col, o.op, o.ws);
+}
+// a dab: the tip touched down and dragged a hair; never a perfect disc
+function dot(t, col, x, y, p, ws) {
+  const a = rr(0, TAU), l = t.r * rr(0.6, 2.6); PX[0] = x; PY[0] = y; PP[0] = p * rr(0.25, 0.8); PX[1] = x + Math.cos(a) * l * 0.5 + rr(-1, 1); PY[1] = y + Math.sin(a) * l * 0.5 + rr(-1, 1); PP[1] = p;
+  PX[2] = x + Math.cos(a) * l; PY[2] = y + Math.sin(a) * l; PP[2] = p * rr(0.1, 0.6); PN = 3; stroke(t, col, 1, (ws === undefined ? 1 : ws) * rr(0.7, 1.1));
+}
+// an arc of an ellipse as control points for handCurve
+function arcPts(cx, cy, rx, ry, a0, a1, n) { const o = []; for (let i = 0; i < n; i++) { const a = a0 + (a1 - a0) * i / (n - 1); o.push(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry); } return o; }
+
+// ---------- the first drawing: ghost construction lines -------------------------------
+stage('construction', function () {
+  const pc = tool('pencil', { r: 1.7, op: 0.8 }), g = P.ghost, sg = P.sang;
+  const o = () => ({ p: rr(0.2, 0.42), wob: 1.6, bow: 0.006, env: pick([1, 2, 2, 0]) });
+  // horizon, twice, not quite in the same place
+  L(pc, g, 150, HORIZON + 3, 3700, HORIZON - 4, o()); L(pc, g, 300, HORIZON - 5, 3560, HORIZON + 4, o());
+  // depth lines out of the vanishing point, running on past the corners
+  for (const c of [[260, 1570], [3580, 1570], [215, 70], [3625, 70], [1240, 2008], [3470, 2012], [900, 2064], [2700, 2064]]) {
+    const dx = c[0] - VP[0], dy = c[1] - VP[1], k0 = rr(0.25, 0.5), k1 = rr(1.08, 1.3);
+    L(pc, g, VP[0] + dx * k0, VP[1] + dy * k0, VP[0] + dx * k1, VP[1] + dy * k1, o());
+  }
+  for (let i = 0; i < 3; i++) { handLine(VP[0] - 26 + rr(-4, 4), VP[1] + rr(-4, 4), VP[0] + 26, VP[1] + rr(-4, 4), o()); stroke(pc, sg); handLine(VP[0] + rr(-4, 4), VP[1] - 26, VP[0] + rr(-4, 4), VP[1] + 26, o()); stroke(pc, sg); }
+  // the window, boxed in: every bar edge ruled by eye, corners overshot
+  const us = [0, FR.jl[1], FR.m1[0], FR.m1[1], FR.m2[0], FR.m2[1], FR.jr[0], 1], vs = [0, FR.rt[1], FR.tr[0], FR.tr[1], FR.rb[0], 1];
+  for (const u of us) { const a = wq(u, 0), b = wq(u, 1), e = rr(20, 90), f = rr(20, 120); L(pc, g, a[0] + rr(-3, 3), a[1] - e, b[0] + rr(-3, 3), b[1] + f, o()); if (chance(0.5)) L(pc, g, a[0] + rr(-6, 6), a[1] - e * 0.5, b[0] + rr(-6, 6), b[1] + f * 0.4, o()); }
+  for (const v of vs) { const a = wq(0, v), b = wq(1, v), e = rr(30, 150), f = rr(30, 150); L(pc, g, a[0] - e, a[1] + rr(-3, 3), b[0] + f, b[1] + rr(-3, 3), o()); }
+  L(pc, g, 0, SILL_FRONT + 2, W, SILL_FRONT - 3, o()); L(pc, g, 0, SILL_FRONT - 8, W, SILL_FRONT + 6, o());
+  // the cat as eggs and a centre line, restated
+  const egg = (cx, cy, rx, ry, rot, n) => { for (let k = 0; k < n; k++) { const a0 = rr(0, TAU), pts = []; const sx = rx * rr(0.97, 1.05), sy = ry * rr(0.96, 1.05), ox = rr(-10, 10), oy = rr(-8, 8); for (let i = 0; i <= 14; i++) { const a = a0 + (i / 14) * TAU * rr(1.02, 1.1) / 1.0; const ex = Math.cos(a) * sx, ey = Math.sin(a) * sy; pts.push(cx + ox + ex * Math.cos(rot) - ey * Math.sin(rot), cy + oy + ex * Math.sin(rot) + ey * Math.cos(rot)); } C(pc, sg, pts, { p: rr(0.22, 0.4), wob: 2, env: 1 }); } };
+  egg(2390, 1575, 610, 368, 0.02, 3); egg(2660, 1706, 262, 214, 0.1, 2); egg(1726, 1660, 236, 214, -0.06, 3);
+  L(pc, sg, 1520, 1672, 1950, 1640, o()); L(pc, sg, 1716, 1420, 1736, 1890, o());   // face cross
+  C(pc, sg, CAT.tail.slice(), { p: 0.3, wob: 3, env: 1 });
+  L(pc, sg, 1300, 1940, 3100, 1946, o());                                         // where it sits
+  // lamp axis and ellipses, mug axis
+  L(pc, sg, LAMPX + 2, ly_(820), LAMPX - 3, LAMPBASE + 40, o());
+  egg(LAMPX, LAMPBASE - 6, 136 * LS, 26, 0, 2); egg(LAMPX, ly_(400), 98 * LS, 150, 0, 1); egg(LAMPX, ly_(770), 48 * LS, 12, 0, 2);
+  L(pc, sg, MUG.x, MUG.top - 60, MUG.x + 2, MUG.bot + 40, o()); egg(MUG.x, MUG.top, MUG.rt, MUG.ry, 0, 2); egg(MUG.x, MUG.bot - 8, MUG.rb, MUG.ry, 0, 1);
+  // the beam's two edges, and where it was first tried
+  for (const rot of [0, 0.085]) for (const v of [-1, 1]) {
+    let dx = BEAM.ex - BEAM.ax, dy = BEAM.ey - BEAM.ay; const c = Math.cos(rot), s = Math.sin(rot); const ex = dx * c - dy * s, ey = dx * s + dy * c, l = Math.hypot(ex, ey), nx = ey / l, ny = -ex / l;
+    L(pc, g, BEAM.ax + ex * 0.33 + nx * v * lerp(470, 34, 0.33), BEAM.ay + ey * 0.33 + ny * v * lerp(470, 34, 0.33), BEAM.ax + ex * 1.04 + nx * v * 30, BEAM.ay + ey * 1.04 + ny * v * 30, o());
+  }
+});
+
+// ---------- sky -------------------------------------------------------------------------
+function stormClip() { return clipSub(clipAdd(clipNew(0), M.glassSoft), M.front); }
+stage('sky', function () {
+  CLIP = stormClip();
+  const X0 = 380, X1 = 3470, Y0 = 200, Y1 = HORIZON + 6;
+  // A: dark weather laid with the side of the stick, along the gale
+  for (let pass = 0; pass < 2; pass++) for (let y = Y0; y < Y1 + 70; y += 92) for (let x = X0 - 120; x < X1 + 220; x += 165) {
+    if (chance(0.1)) continue;
+    const cx = x + rr(-80, 80), cy = y + rr(-45, 45), n = fbm(cx * 0.0015 + cy * 0.0007, cy * 0.0035, 3, 71), hz = sstep(540, 850, cy);
+    const c = (hz > rnd() * 1.25) ? pick([P.sk2, P.tealD, P.sk1, P.sk2]) : ramp([P.sk0, P.sk1, P.sk3, P.sk1], n * 1.15);
+    windStroke(tool('pside', { r: rr(32, 58) }), c, cx, cy, rr(260, 640), { p: rr(0.45, 0.92), wob: 3, step: 7, bow: 0.03 });
+  }
+  // B: the cold green light that sits on a storm horizon
+  for (let i = 0; i < 120; i++) {
+    const cy = HORIZON - Math.abs(gauss()) * 90 - 4, cx = rr(X0, X1), k = sstep(HORIZON - 190, HORIZON, cy);
+    windStroke(tool('pside', { r: rr(12, 26) }), pick([P.tealD, P.teal, P.teal, P.se3]), cx, cy, rr(180, 520), { p: rr(0.2, 0.55) * (0.5 + 0.5 * k), wob: 2, step: 6, aj: 0.03, bow: 0.01 });
+  }
+  // C: cloud lit from inside: the light falls away from the flash in ragged shells, the
+  //    way a cel painter would lay it, and the stick follows each shell round
+  const Gf = (x, y) => Math.pow(boltI(x, y), 0.9) + 0.8 * (cloudF(x, y) - 0.5);
+  const Gg = (x, y) => { const e = 14; return [(Gf(x + e, y) - Gf(x - e, y)) / (2 * e), (Gf(x, y + e) - Gf(x, y - e)) / (2 * e)]; };
+  const TH = [0.1, 0.24, 0.4, 0.58, 0.78], BAND = [P.sk0, P.sk1, P.sk3, P.sk4, P.sk5, P.sk6], LITE = [P.sk1, P.sk3, P.sk4, P.sk5, P.sk6, P.pink, P.sk7, P.white];
+  const bandOf = (g) => { let b = 0; for (const t of TH) if (g > t) b++; return b; };
+  const follow = (cx, cy, len, sgn) => { // walk along a contour of the light
+    const pts = [cx, cy]; let x = cx, y = cy; const st = 22;
+    for (let k = 0; k < len / st; k++) { const g = Gg(x, y); const l = Math.hypot(g[0], g[1]) || 1; x += -g[1] / l * st * sgn; y += g[0] / l * st * sgn; pts.push(x, y); }
+    return pts;
+  };
+  for (let pass = 0; pass < 2; pass++) for (let y = Y0; y < Y1; y += 60) for (let x = X0 - 60; x < X1 + 60; x += 100) {
+    const cx = x + rr(-50, 50), cy = y + rr(-30, 30); let b = bandOf(Gf(cx, cy));
+    if (chance(0.13)) b = clamp(b + (chance(0.5) ? 1 : -1), 0, 5);
+    if (b === 0 && chance(0.55)) continue;
+    C(tool('pside', { r: rr(13, 28) }), BAND[b], follow(cx, cy, rr(90, 250), chance(0.5) ? 1 : -1), { p: rr(0.55, 1), wob: 3, step: 6 });
+  }
+  // D: a finger through it, with the wind
+  for (let i = 0; i < 150; i++) {
+    const cx = rr(X0, X1), cy = rr(Y0, Y1), a = WINDA + gauss() * 0.3, len = rr(150, 420);
+    handLine(cx, cy, cx + Math.cos(a) * len, cy + Math.sin(a) * len, { p: 1, env: 2, wob: 8, step: 5 }); smudge(rr(24, 46), rr(0.45, 0.7), 0.3);
+  }
+  // E: the flash inside the clouds
+  veil(2200, Y0, X1, 930, (x, y) => 0.26 * Math.pow(boltI(x, y), 1.25), P.sk4, 0.4, WINDA);
+  veil(2300, Y0, X1, 930, (x, y) => 0.4 * Math.pow(boltI(x, y), 2.6), P.sk6, 0.4, WINDA);
+  veil(2500, Y0, X1, 900, (x, y) => 0.7 * Math.pow(boltI(x, y), 5.5), P.sk7, 0.35, WINDA);
+  // the lip of the outer shells, restated softly (never near the bolt: that is its ground)
+  for (let n = 0, tries = 0; n < 44 && tries < 60000; tries++) {
+    const cx = rr(X0, X1), cy = rr(Y0, Y1 - 30), g = Gf(cx, cy); let k = -1;
+    for (let q = 1; q < 3; q++) if (Math.abs(g - TH[q]) < 0.013) k = q;
+    if (k < 0 || boltDist(cx, cy) < 170) continue;
+    n++;
+    C(tool('ptip', { r: rr(5, 9) }), LITE[k + 1], follow(cx, cy, rr(30, 76), chance(0.5) ? 1 : -1), { p: rr(0.25, 0.55), wob: 2.2, step: 4, env: pick([0, 1, 1]) });
+  }
+  // F: the beam, and two fainter places it has just been
+  const bang = Math.atan2(BEAM.ey - BEAM.ay, BEAM.ex - BEAM.ax);
+  veil(250, Y0, 2700, Y1, (x, y) => 0.13 * beamI(x, y, 0.17), P.beamG, 0.45, bang + 0.17);
+  veil(250, Y0, 2600, Y1, (x, y) => 0.2 * beamI(x, y, 0.085), P.beamG, 0.45, bang + 0.085);
+  veil(250, Y0, 2500, Y1, (x, y) => 0.7 * beamI(x, y, 0), P.beam, 0.3, bang);
+  const bl = Math.hypot(BEAM.ex - BEAM.ax, BEAM.ey - BEAM.ay), bx = (BEAM.ex - BEAM.ax) / bl, by = (BEAM.ey - BEAM.ay) / bl;
+  for (let i = 0; i < 70; i++) {
+    const u = rr(0.3, 1.0), v = rr(-0.6, 0.92), half = lerp(470, 34, u), cx = BEAM.ax + bx * bl * u - by * v * half * -1, cy = BEAM.ay + by * bl * u + bx * v * half * -1;
+    const len = rr(180, 620);
+    handLine(cx - bx * len / 2, cy - by * len / 2, cx + bx * len / 2, cy + by * len / 2, { p: rr(0.12, 0.34), wob: 2, step: 6, bow: 0.008 });
+    stroke(tool('pside', { r: rr(10, 34) * (1.1 - 0.6 * u) }), pick([P.beam, P.w6, P.beamG, P.white, P.beam]));
+  }
+  for (let i = 0; i < 9; i++) { // the hard upper edge
+    const u0 = rr(0.3, 0.5), u1 = rr(0.8, 1.02), v = rr(0.9, 1.0), e = (u) => { const h = lerp(470, 34, u); return [BEAM.ax + bx * bl * u + by * v * h, BEAM.ay + by * bl * u - bx * v * h]; };
+    const a = e(u0), b = e(u1); L(tool('ptip', { r: 5 }), pick([P.w6, P.white]), a[0], a[1], b[0], b[1], { p: rr(0.3, 0.7), wob: 2, bow: 0.004 });
+  }
+  // G: rain in the air
+  const rainAt = (x, y, dark) => {
+    const li = boltI(x, y), bi = beamI(x, y);
+    if (dark) { if (li < 0.3 && bi < 0.3) return; windStroke(tool('pencilS', { r: rr(1.6, 3) }), P.sk1, x, y, rr(140, 460), { p: rr(0.3, 0.55), wob: 0.8, aj: 0.045 }); return; }
+    let c = pick([P.rain, P.rain, P.sk6, [112, 132, 184]]), p = rr(0.08, 0.3);
+    if (rnd() < li * 1.3) { c = P.rainL; p *= 1.6; } else if (rnd() < bi) { c = P.w6; p *= 1.4; }
+    windStroke(tool('pencilS', { r: rr(1.5, 3.1) }), c, x, y, rr(120, 540), { p, wob: 0.8, aj: 0.045 });
+  };
+  for (let g = 0; g < 24; g++) { // rain comes in gusts, not evenly
+    const gx = rr(X0, X1 + 200), gy = rr(Y0 - 60, 1440), n = ri(3, 13), sp = rr(60, 260);
+    for (let i = 0; i < n; i++) rainAt(gx + gauss() * sp * 1.6, gy + gauss() * sp, false);
+  }
+  for (let i = 0; i < 60; i++) rainAt(rr(X0, X1 + 200), rr(Y0 - 60, 900), true);
+  CLIP = null;
+});
+
+function drawBolt(pts, r0, r1, p, col) {
+  const m = pts.length >> 1;
+  for (let i = 0; i < m - 1; i++) {
+    const t = i / (m - 1), r = lerp(r0, r1, t);
+    // each leg is one pull of the chalk: it lands heavy, thins, and overshoots its corner
+    const ax = pts[2 * i], ay = pts[2 * i + 1], bx = pts[2 * i + 2], by = pts[2 * i + 3], dx = bx - ax, dy = by - ay, l = Math.hypot(dx, dy) || 1;
+    const k = rr(-0.09, 0.09) * l, mx = (ax + bx) / 2 - dy / l * k, my = (ay + by) / 2 + dx / l * k, o0 = rr(0.0, 0.07), o1 = rr(0.0, 0.11);
+    handCurve([ax - dx * o0 + rr(-2, 2), ay - dy * o0, mx, my, bx + dx * o1 + rr(-2, 2), by + dy * o1], { p: p * rr(0.82, 1.08), env: pick([0, 2, 2, 3, 1]), wob: 1.8 });
+    stroke(tool('chalk', { r: r * rr(0.75, 1.25), rp: 0.6 }), col);
+  }
+}
+stage('lightning', function () {
+  CLIP = stormClip();
+  drawBolt(BOLT, 19, 9, 0.4, P.sk6);
+  drawBolt(BOLT, 11, 4.5, 1.05, P.sk7);
+  for (const f of FORKS) drawBolt(f, 5, 1.8, 0.85, P.sk7);
+  for (let i = 0; i < 5; i++) { // hair-thin side twigs
+    const k = ri(1, (BOLT.length >> 1) - 2), x = BOLT[2 * k], y = BOLT[2 * k + 1], a = pick([rr(0.5, 1.1), rr(2.0, 2.7)]), l = rr(26, 64);
+    drawBolt([x, y, x + Math.cos(a) * l * 0.5 + rr(-8, 8), y + Math.sin(a) * l * 0.5, x + Math.cos(a + rr(-0.4, 0.4)) * l, y + Math.sin(a) * l], 2.2, 1.2, 0.55, P.sk7);
+  }
+  for (let i = 0; i < 7; i++) { // thumb the glare out sideways
+    const k = ri(0, (BOLT.length >> 1) - 1), x = BOLT[2 * k], y = BOLT[2 * k + 1], a = rr(0, TAU);
+    handLine(x, y, x + Math.cos(a) * 70, y + Math.sin(a) * 50, { p: 1, env: 0, wob: 3 }); smudge(rr(14, 24), 0.5, 0.25);
+  }
+  drawBolt(BOLT, 6, 2.4, 1.1, P.white);
+  for (const f of FORKS.slice(0, 2)) drawBolt(f, 2.2, 1.1, 0.85, P.white);
+  CLIP = null;
+});
+
+// ---------- sea -------------------------------------------------------------------------
+function seaGlint(x, y) { const d = y - HORIZON; return Math.exp(-Math.pow((x - 2950) / (150 + 0.85 * d), 2)); }
+function seaBeam(x, y) { const d = y - HORIZON; return Math.exp(-Math.pow((x - 430) / 520, 2)) * Math.exp(-Math.pow(d / 150, 2)); }
+stage('sea', function () {
+  CLIP = stormClip();
+  const X0 = 380, X1 = 3470;
+  // A: black-green water, strokes growing as the sea comes nearer
+  for (let y = HORIZON + 6; y < 1450;) {
+    const d = (y - HORIZON) / 580, r = lerp(8, 50, d), len = lerp(110, 560, d);
+    for (let x = X0 - 100; x < X1 + 100; x += len * 0.5) {
+      const cx = x + rr(-0.3, 0.3) * len, cy = y + rr(-0.5, 0.5) * r, n = fbm(cx * 0.002, cy * 0.007, 2, 91), a = gauss() * 0.07 - 0.03;
+      const c = ramp([P.se0, P.se0, P.se1, P.se2, P.sk1], n * 1.1 - 0.05);
+      handLine(cx - Math.cos(a) * len / 2, cy - Math.sin(a) * len / 2, cx + Math.cos(a) * len / 2, cy + Math.sin(a) * len / 2, { p: rr(0.5, 0.95), wob: 2.5, step: 6, bow: 0.02 });
+      stroke(tool('pside', { r: r * rr(0.8, 1.2) }), c);
+    }
+    y += r * 1.35;
+  }
+  // the horizon in weather like this is not a line: seas stand up along it and spray hides it
+  for (let i = 0; i < 150; i++) {
+    const x = rr(X0, X1), hgt = rr(4, 17) * (chance(0.15) ? 1.8 : 1), wdt = rr(26, 110), y = HORIZON + rr(2, 9), li = seaGlint(x, y + 20);
+    C(tool('ptip', { r: rr(3.5, 7) }), li > 0.4 && chance(0.5) ? pick([P.sk5, P.sk6]) : pick([P.se0, P.se1, P.se1, P.se2, P.tealD]), [x - wdt / 2, y, x - wdt * 0.15, y - hgt * 0.8, x + wdt * 0.1, y - hgt, x + wdt / 2, y + 1], { p: rr(0.6, 1), wob: 1.6, env: 1 });
+    if (chance(0.3)) L(tool('pencilS', { r: 2.2 }), pick([P.foam, P.se5, P.sk7]), x - wdt * 0.2, y - hgt * rr(0.7, 1.0), x + wdt * rr(0.0, 0.3), y - hgt * rr(0.8, 1.1), { p: rr(0.4, 0.9), wob: 1, env: 0 });
+  }
+  for (let i = 0; i < 46; i++) { const x = rr(X0, X1), len = rr(80, 240); handLine(x, HORIZON + rr(-8, 6), x + len * (chance(0.5) ? 1 : -1), HORIZON + rr(-8, 6), { p: 1, env: 1, wob: 3 }); smudge(rr(8, 15), rr(0.35, 0.6), 0.3); }
+  // B: the faces of the swells
+  for (const c of CRESTS) {
+    const g = c.gap;
+    for (let x = X0 - 60; x < X1 + 60; x += g * rr(1.3, 2.4)) {
+      const y0 = crestY(c, x), sl = (crestY(c, x + 24) - crestY(c, x - 24)) / 48, a = Math.atan(sl) + gauss() * 0.05;
+      const cy = y0 + g * rr(0.18, 0.62), len = g * rr(1.5, 3.4), gl = seaGlint(x, cy), bm = seaBeam(x, cy);
+      const tone = 0.16 + 0.32 * vn(x * 0.004, c.y * 0.2, 5) + 0.6 * gl + 0.5 * bm - 0.25 * sl;
+      let col = ramp([P.se1, P.se2, P.se3, P.se4, P.se5], tone);
+      if (gl > 0.45 && chance(0.35)) col = pick([P.sk6, P.sk7, P.sk5]);
+      if (bm > 0.4 && chance(0.4)) col = pick([P.beamG, P.beam]);
+      const rad = clamp(g * rr(0.1, 0.24), 2.6, 22);
+      handLine(x - Math.cos(a) * len / 2, cy - Math.sin(a) * len / 2, x + Math.cos(a) * len / 2, cy + Math.sin(a) * len / 2, { p: rr(0.32, 0.82), wob: 1.6, step: 4, bow: 0.05 });
+      stroke(tool(rad > 9 ? 'pside' : 'ptip', { r: rad }), col);
+    }
+  }
+  // C: crest lights, foam caps torn off by the wind
+  for (const c of CRESTS) {
+    const g = c.gap;
+    for (let x = X0 - 40; x < X1 + 40; x += g * rr(0.9, 1.9)) {
+      const y0 = crestY(c, x), sl = (crestY(c, x + 16) - crestY(c, x - 16)) / 32, a = Math.atan(sl);
+      if (chance(0.6)) { const len = g * rr(0.7, 2.2); handLine(x, y0, x + Math.cos(a) * len, y0 + Math.sin(a) * len, { p: rr(0.45, 0.95), wob: 1.2, bow: 0.06 }); stroke(tool('ptip', { r: clamp(g * 0.06, 2, 6) }), pick([P.se4, P.se5, P.se4, P.sk6])); }
+      if (vn(x * 0.006, c.y * 0.31, 13) > 0.6 && g > 16) {
+        const k = ri(3, 7);
+        for (let j = 0; j < k; j++) { const fx = x + rr(-0.6, 0.6) * g, fy = crestY(c, fx) - rr(0, g * 0.16); handLine(fx, fy, fx + rr(0.3, 1.1) * g, fy + rr(-0.06, 0.1) * g, { p: rr(0.5, 1.05), wob: 1.5, bow: 0.08 }); stroke(tool('chalk', { r: clamp(g * rr(0.05, 0.12), 2.2, 11) }), pick([P.foam, P.foam, P.se5])); }
+        for (let j = 0; j < ri(2, 5); j++) windStroke(tool('pencil', { r: 1.7 }), P.foam, x - g * rr(0.4, 1.6), y0 + g * rr(0.0, 0.5), g * rr(1.5, 4.5), { p: rr(0.18, 0.45), wob: 1, env: 0 });
+      }
+    }
+  }
+  // D: the rocks
+  const rockM = mask((c) => { for (const r of ROCKS) { polyPath(c, r); c.fill(); } }, [480, 1150, 3120, 1450]);
+  const rm = (x, y) => rockM.at(x, y);
+  hatchField(tool('charside', { r: 20, K: 0.7 }), 480, 1150, 3120, 1450, { cell: 70, ang: 1.25, angJit: 0.3, len: 110, n: 5, gap: 16, p: 1.0, col: P.ink, mask: rm, over: 0.02 });
+  hatchField(tool('char', { r: 7 }), 480, 1150, 3120, 1450, { cell: 60, ang: 0.5, angJit: 0.3, len: 90, n: 8, gap: 9, p: 0.9, colFn: () => pick([P.ink, P.s1, P.sk0]), mask: rm, over: 0.02 });
+  hatchField(tool('pencilS'), 480, 1150, 3120, 1450, { cell: 80, ang: 2.2, angJit: 0.4, len: 70, n: 6, gap: 8, p: 0.5, colFn: () => pick([P.sk1, P.sk3, P.tealD]), mask: rm, skip: 0.4 });
+  for (const r of ROCKS) for (let i = 0; i < r.length - 2; i += 2) { // wet edges that face the flash
+    const ax = r[i], ay = r[i + 1], bx = r[i + 2], by = r[i + 3], nx = (by - ay), ny = -(bx - ax); if (nx * 0.5 + ny * -1 * -1 < 0 && ny > 0) continue;
+    if (ny < 0 || nx > 0) for (let k = 0; k < 2; k++) L(tool('pencilS', { r: 2.4 }), pick([P.sk6, P.se4, P.sk4]), lerp(ax, bx, rr(0, 0.3)), lerp(ay, by, rr(0, 0.3)) + rr(2, 10), lerp(ax, bx, rr(0.6, 1)), lerp(ay, by, rr(0.6, 1)) + rr(2, 10), { p: rr(0.3, 0.7), wob: 1.5 });
+  }
+  // E: waves going off like shells against the rocks
+  for (const b of BURSTS) {
+    const bx = b[0], by = b[1], h = b[2], sp = b[3], sc = h / 420;
+    veil(bx - sp * 2.4, by - h * 1.5, bx + sp * 2, by + 60, (x, y) => { const dy = y - (by - h * 0.45), dx = x - bx + (by - y) * 0.22; return 0.5 * Math.exp(-(dx * dx) / (sp * sp * 0.8) - (dy * dy) / (h * h * 0.5)); }, P.foam, 0.5, -1.2);
+    for (let i = 0; i < 80 * sc + 24; i++) { // thrown water: heavy at the root, flicked off the paper
+      const th = -Math.PI / 2 - 0.1 + gauss() * 0.62, len = h * rr(0.35, 1.08) * (0.55 + 0.45 * Math.cos((th + Math.PI / 2) * 1.2));
+      const sx = bx + gauss() * sp * 0.3, sy = by - rr(0, h * 0.1), ex = sx + Math.cos(th) * len - len * 0.16, ey = sy + Math.sin(th) * len;
+      const left = ex < bx - sp * 0.2, col = chance(left ? 0.5 : 0.18) ? pick([P.foamSh, P.foamSh2, P.se4]) : pick([P.foam, P.foam, P.white, P.se5]);
+      handLine(sx, sy, ex, ey, { p: rr(0.55, 1.05), env: 0, wob: 3, bow: 0.1, step: 4 });
+      stroke(tool(chance(0.6) ? 'pside' : 'chalk', { r: rr(6, 22) * Math.sqrt(sc) }), col);
+    }
+    for (let i = 0; i < 16 * sc + 6; i++) { // billows on the edge of the plume: lit on the side of the flash
+      const a = rr(-2.7, -0.45), px = bx + Math.cos(a) * sp * rr(0.45, 1.0) - Math.sin(-a) * h * 0.12, py = by - h * 0.45 + Math.sin(a) * h * rr(0.3, 0.62), pr = rr(22, 58) * Math.sqrt(sc);
+      for (let k = 0; k < 3; k++) C(tool('chalk', { r: rr(3.5, 8) }), pick([P.white, P.foam]), arcPts(px, py, pr * rr(0.8, 1.1), pr * rr(0.8, 1.1), rr(-2.2, -1.4), rr(-0.5, 0.3), 5), { p: rr(0.6, 1.05), wob: 2 });
+      for (let k = 0; k < 2; k++) C(tool('ptip', { r: rr(4, 9) }), pick([P.foamSh, P.foamSh2]), arcPts(px, py, pr * rr(0.5, 0.9), pr * rr(0.5, 0.9), rr(1.6, 2.2), rr(2.9, 3.6), 5), { p: rr(0.4, 0.8), wob: 2 });
+    }
+    for (let i = 0; i < 14 * sc + 5; i++) { // fingers dragged up through it
+      const sx = bx + gauss() * sp * 0.5, sy = by - rr(0.05, 0.5) * h, len = h * rr(0.2, 0.5);
+      handLine(sx, sy, sx - len * 0.3 + gauss() * 20, sy - len, { p: 1, env: 0, wob: 6, step: 5 }); smudge(rr(18, 36) * Math.sqrt(sc), 0.55, 0.3);
+    }
+    for (let i = 0; i < 26 * sc + 10; i++) { // restated, crisp
+      const th = -Math.PI / 2 - 0.12 + gauss() * 0.5, len = h * rr(0.2, 0.75), sx = bx + gauss() * sp * 0.32, sy = by - rr(0.0, 0.5) * h;
+      handLine(sx, sy, sx + Math.cos(th) * len - len * 0.14, sy + Math.sin(th) * len, { p: rr(0.6, 1.05), env: 0, wob: 2, bow: 0.1 }); stroke(tool('chalk', { r: rr(2.5, 7) }), P.white);
+    }
+    for (let i = 0; i < 230 * sc + 50; i++) { // spray
+      const up = Math.abs(gauss()) * h * 0.75, x = bx + gauss() * sp * 0.75 - up * 0.42 - rr(0, sp * 0.3), y = by - h * 0.35 - up + rr(-30, 60);
+      dot(tool('chalk', { r: rr(1.2, 4.2) }), pick([P.white, P.foam, P.se5]), x, y, rr(0.6, 1.1));
+      if (chance(0.25)) windStroke(tool('pencil', { r: 1.6 }), P.foam, x - 14, y + 6, rr(20, 70), { p: rr(0.25, 0.6), wob: 0.6, env: 0 });
+    }
+    for (let i = 0; i < 40 * sc + 12; i++) { // foam sliding off the rock foot
+      const x = bx + gauss() * sp * 1.3, y = by + rr(20, 150) * sc + 20; if (rockM.at(x, y) > 0.5 && chance(0.7)) continue;
+      handLine(x, y, x + rr(40, 190), y + rr(-12, 14), { p: rr(0.3, 0.9), wob: 2.5, bow: 0.08 }); stroke(tool(chance(0.5) ? 'chalk' : 'ptip', { r: rr(3, 10) }), pick([P.foam, P.se5, P.foamSh]));
+    }
+  }
+  // F: flecks of light on the water
+  for (let i = 0; i < 520; i++) {
+    const y = HORIZON + 14 + Math.pow(rnd(), 1.6) * 560, x = rr(X0, X1), gl = seaGlint(x, y), bm = seaBeam(x, y); if (rnd() > 0.12 + gl + bm) continue;
+    const d = (y - HORIZON) / 580; handLine(x, y, x + rr(8, 40) * (0.4 + d), y + rr(-3, 3), { p: rr(0.5, 1), wob: 0.6 });
+    stroke(tool('pencilS', { r: rr(1.6, 3.2) }), gl > 0.3 ? pick([P.sk7, P.white, P.sk6]) : bm > 0.3 ? P.beam : pick([P.se5, P.se4, P.foam]));
+  }
+  CLIP = null;
+});
+
+// ---------- the glass itself: rain driven across it, the lamp's glow lying on it --------
+stage('glass', function () {
+  CLIP = stormClip();
+  const X0 = 380, X1 = 3470, Y0 = 215, Y1 = 1432;
+  // the glow that an oil lamp throws on a wet pane: worked in rings, then thumbed
+  const ring = (rad, wdt, a, col) => veil(FLAME[0] - rad - wdt * 2, FLAME[1] - rad - wdt * 2, FLAME[0] + rad + wdt * 2, FLAME[1] + rad + wdt * 2, (x, y) => { const d = Math.hypot(x - FLAME[0], (y - FLAME[1]) * 1.04); const q = (d - rad) / wdt; return a * Math.exp(-q * q); }, col, 0.5);
+  ring(190, 80, 0.1, P.w4); ring(100, 55, 0.22, P.w4); ring(0, 60, 0.4, P.w5);
+  for (let i = 0; i < 90; i++) { // arcs of stick around the flame
+    const rad = 60 + Math.pow(rnd(), 0.9) * 210, a0 = rr(0, TAU), sp = rr(0.2, 0.7) * (160 / (rad + 60) + 0.35), t = rad / 700;
+    const col = ramp([P.w6, P.w5, P.w4, P.w4, P.w3], t * 2.4);
+    C(tool('pside', { r: rr(9, 20) }), col, arcPts(FLAME[0], FLAME[1], rad, rad * 0.97, a0, a0 + sp, 5), { p: rr(0.08, 0.24) * (1.1 - 0.8 * t), wob: 2.5, step: 5 });
+  }
+  // rain on the glass: it arrives in sheets, each a handful of runs with one slant, plus
+  // strays; every run ends in a bead
+  const run = (x, y, len, a) => {
+    const ex = x + Math.cos(a) * len, ey = y + Math.sin(a) * len, mx = (x + ex) / 2, my = (y + ey) / 2;
+    const la = sstep(640, 200, Math.hypot(mx - FLAME[0], my - FLAME[1])) * 0.42, li = boltI(mx, my), bi = beamI(mx, my);
+    let col = pick([P.rain, P.rainL, P.sk6, P.rain]), p = rr(0.14, 0.6);
+    if (rnd() < la * 2.2) { col = ramp([P.w2, P.w3, P.w4, P.w5, P.w6], la * 2.2 + rr(-0.2, 0.2)); p *= 1.25; } else if (rnd() < li * 1.4) { col = pick([P.white, P.sk7]); p *= 1.4; } else if (rnd() < bi) { col = P.w6; p *= 1.2; }
+    const kink = chance(0.3) ? rr(-14, 14) : 0;
+    C(tool('pencilS', { r: rr(1.7, 3.2) }), col, [x, y, lerp(x, ex, 0.35), lerp(y, ey, 0.35) + kink * 0.4, lerp(x, ex, 0.7), lerp(y, ey, 0.7) + kink, ex, ey + kink * 1.3], { p, env: 3, wob: 1.2 });
+    if (chance(0.6)) { dot(tool('chalk', { r: rr(1.8, 3.6) }), col, ex - 1, ey + kink * 1.3 + 1, rr(0.7, 1.05)); if (chance(0.5)) dot(tool('pencil', { r: 1.3, K: 0.4 }), P.white, ex - 2, ey + kink * 1.3 - 1, 1); }
+  };
+  for (let g = 0; g < 17; g++) {
+    const gx = rr(X0, X1 + 200), gy = rr(Y0 - 60, Y1), n = ri(5, 20), sx = rr(90, 330), sy = rr(40, 190), a0 = WINDA + gauss() * 0.07, l0 = rr(140, 520);
+    for (let i = 0; i < n; i++) run(gx + gauss() * sx, gy + gauss() * sy, l0 * rr(0.5, 1.5), a0 + gauss() * 0.025);
+  }
+  for (let i = 0; i < 46; i++) run(rr(X0, X1 + 300), rr(Y0 - 100, Y1), rr(90, 600), WINDA + gauss() * 0.08);
+  for (let i = 0; i < 9; i++) { const x = rr(X0 + 400, X1 + 500), y = rr(Y0 - 200, Y1 - 300), len = rr(900, 1500), a = WINDA + gauss() * 0.04; C(tool('pencil', { r: 1.6 }), pick([P.rain, P.sk6]), [x, y, x + Math.cos(a) * len * 0.5 + rr(-8, 8), y + Math.sin(a) * len * 0.5 + rr(-8, 8), x + Math.cos(a) * len, y + Math.sin(a) * len], { p: rr(0.14, 0.3), wob: 2, env: 1 }); }
+  // beads that are just sitting, and short runs
+  for (let i = 0; i < 420; i++) {
+    const x = rr(X0, X1), y = rr(Y0, Y1), la = sstep(640, 200, Math.hypot(x - FLAME[0], y - FLAME[1])) * 0.4, li = boltI(x, y);
+    let col = pick([P.rain, P.sk6, P.rainL]); if (rnd() < la * 2.5) col = ramp([P.w3, P.w4, P.w5, P.w6], la * 2 + rr(-0.2, 0.3)); else if (rnd() < li * 1.5) col = P.white;
+    if (chance(0.45)) dot(tool('chalk', { r: rr(1.3, 3.2) }), col, x, y, rr(0.5, 1.0));
+    else windStroke(tool('pencil', { r: rr(1.4, 2.2) }), col, x, y, rr(18, 90), { p: rr(0.3, 0.75), wob: 0.7, env: 3, aj: 0.12 });
+  }
+  // the flame, doubled faintly in the pane behind it
+  const rx = FLAME[0] - 168, ry = FLAME[1] - 46;
+  veil(rx - 80, ry - 130, rx + 80, ry + 110, (x, y) => 0.42 * Math.exp(-Math.pow((x - rx) / 22, 2) - Math.pow((y - ry) / 62, 2)), P.w4, 0.5, 1.5);
+  for (let i = 0; i < 5; i++) L(tool('pencilS'), pick([P.w5, P.w6]), rx + rr(-7, 7), ry + rr(20, 50), rx + rr(-5, 5), ry - rr(30, 70), { p: rr(0.4, 0.8), wob: 1.5, env: 0 });
+  CLIP = null;
+});
+
+// =====================================================================================
+// Inside: the reveals, the old painted window frame, the deep stone sill.
+// Inside, the marks slow down: shorter, upright or level, laid patiently.
+// =====================================================================================
+const PAINT = [[20, 22, 30], [36, 50, 62], [70, 92, 96], [128, 140, 118], [188, 178, 128], [232, 208, 146], [252, 236, 184]];
+const STONE = [[30, 30, 46], [50, 48, 76], [84, 72, 90], [124, 100, 94], [166, 130, 98], [204, 164, 110], [236, 200, 138]];
+const WOOD = [[34, 28, 34], [70, 52, 48], [118, 88, 68], [160, 122, 88]];
+const lampF = (x, y) => Math.min(1, Math.pow(lampI(x, y), 1.1) * 1.35);
+const coolF = (x, y) => sstep(2250, 3350, x) * (0.55 + 0.45 * sstep(1500, 500, y));
+const MEMBERS = [
+  { u: [0, FR.jl[1]], v: [0, 1], vert: true }, { u: [FR.jr[0], 1], v: [0, 1], vert: true },
+  { u: [0, 1], v: [0, FR.rt[1]], vert: false }, { u: [0, 1], v: [FR.rb[0], 1], vert: false },
+  { u: FR.m1, v: [FR.rt[1], FR.rb[0]], vert: true }, { u: FR.m2, v: [FR.rt[1], FR.rb[0]], vert: true },
+  { u: [FR.jl[1], FR.jr[0]], v: FR.tr, vert: false },
+];
+// shadows that fall on the sill (0..1): the mug's, the lamp's own foot, the cat and blanket
+function sillShadow(x, y) {
+  let s = 0;
+  { // mug: thrown left, away from the lamp
+    const dx = MUG.x - x, dy = (y - (MUG.bot - 6)) * 2.6; if (dx > -MUG.rb) { const w = MUG.rb * (1 + Math.max(0, dx) * 0.0012); const q = Math.abs(dy - dx * 0.16) / w; const e = sstep(1.0, 0.72, q) * sstep(520, 120, dx) * sstep(-MUG.rb, -MUG.rb * 0.4, dx); if (e > s) s = e * 0.9; }
+  }
+  { // the lamp stands in its own shadow: a dark pool round the foot
+    const d = Math.hypot(x - LAMPX, (y - (LAMPBASE - 4)) * 2.5); const e = sstep(250, 150, d) * 0.85; if (e > s) s = e;
+  }
+  { // behind the cat, the far side of the blanket
+    const e = sstep(2960, 3200, x - (y - 1900) * 0.5) * 0.92; if (e > s) s = e;
+    const f = M.blanket.at(x + 26, y - 34) * 0.7; if (f > s) s = f;   // under the blanket's lip
+  }
+  return s;
+}
+const sillI = (x, y) => Math.min(1, lampI(x, y) * 1.3) * (1 - sillShadow(x, y));
+
+stage('walls', function () {
+  // left reveal: rough limewash, close to the lamp
+  CLIP = clipSoft(clipAdd(clipAdd(clipNew(0), M.revL), M.soffit), 2);
+  const mL = (x, y) => M.revL.at(x, y);
+  for (let i = 0; i < 150; i++) {
+    const x = rr(-20, 250), y = rr(-40, 1690), I = lampI(x, y) * 1.35, len = rr(160, 420), a = Math.PI / 2 + gauss() * 0.14;
+    handLine(x - Math.cos(a) * len / 2, y - Math.sin(a) * len / 2, x + Math.cos(a) * len / 2, y + Math.sin(a) * len / 2, { p: rr(0.4, 0.6) + I * 0.6, wob: 3, step: 7 });
+    stroke(tool('pside', { r: rr(22, 40) }), ramp([P.s1, P.s2, [124, 92, 86], [170, 130, 98], [212, 170, 114], [240, 204, 140]], I * 2.3 - 0.05));
+  }
+  for (let i = 0; i < 40; i++) { const x = rr(20, 230), y = rr(100, 1650), len = rr(120, 300); handLine(x, y, x + gauss() * 30, y + len, { p: 1, env: 2, wob: 6, step: 5 }); smudge(rr(26, 44), rr(0.4, 0.65), 0.3); }
+  hatchField(tool('pencilS'), 0, 0, 260, 1690, { cell: 110, ang: 0.95, len: 150, n: 11, gap: 9, mask: mL, pres: (x, y) => 0.25 + lampI(x, y) * 1.5, p: 0.6, colFn: (x, y) => ramp([P.s2, P.s3, [196, 140, 100], [236, 190, 124], P.w6], lampI(x, y) * 2.6) });
+  hatchField(tool('char', { r: 5 }), 0, 0, 260, 1200, { cell: 120, ang: 2.3, len: 170, n: 10, gap: 11, mask: mL, pres: (x, y) => sstep(1200, 200, y) * 0.9, p: 0.75, col: P.ink });
+  for (const yy of [330, 700, 1090, 1420]) { // courses of stone under the limewash
+    const x0 = lerp(215, 260, (yy - 70) / 1500), sl = (yy - VP[1]) / (x0 - VP[0]);
+    L(tool('char', { r: 3 }), P.s1, x0, yy, 0, yy - x0 * sl, { p: rr(0.4, 0.7), wob: 2 }); L(tool('pencilS'), [226, 184, 124], x0, yy + 7, 0, yy - x0 * sl + 8, { p: rr(0.15, 0.4) * (0.4 + lampI(100, yy) * 2), wob: 2 });
+  }
+  // soffit: almost lost
+  hatchField(tool('charside', { r: 22 }), 0, 0, W, 76, { cell: 150, ang: 0.05, len: 320, n: 3, gap: 26, mask: (x, y) => M.soffit.at(x, y), p: 0.85, col: P.ink });
+  hatchField(tool('pencilS'), 0, 0, W, 76, { cell: 130, ang: 0.5, len: 100, n: 8, gap: 9, mask: (x, y) => M.soffit.at(x, y), p: 0.4, colFn: (x) => x < 1700 ? pick([P.s2, P.w1]) : pick([P.sk1, P.sk3]), skip: 0.3 });
+  // right reveal: cold, with the flash coming through the panes and the transom's shadow
+  CLIP = clipSoft(clipAdd(clipNew(0), M.revR), 2);
+  const mR = (x, y) => M.revR.at(x, y);
+  const flashR = (x, y) => { const band = sstep(520, 580, y + (x - 3600) * 0.25) * sstep(700, 640, y + (x - 3600) * 0.25); return (0.2 + 0.8 * sstep(1500, 300, y)) * (1 - 0.85 * band) * sstep(1560, 1300, y + (x - 3600) * 0.3); };
+  hatchField(tool('charside', { r: 26 }), 3570, 0, W, 1690, { cell: 150, ang: 1.5, len: 300, n: 4, gap: 30, mask: mR, p: 0.8, colFn: () => pick([P.ink, P.sk0]) });
+  for (let i = 0; i < 110; i++) {
+    const x = rr(3600, W + 20), y = rr(-40, 1680), I = flashR(x, y), len = rr(140, 380), a = Math.PI / 2 + gauss() * 0.14; if (I < 0.1 && chance(0.7)) continue;
+    handLine(x - Math.cos(a) * len / 2, y - Math.sin(a) * len / 2, x + Math.cos(a) * len / 2, y + Math.sin(a) * len / 2, { p: rr(0.15, 0.3) + I * 0.5, wob: 3, step: 7 });
+    stroke(tool('pside', { r: rr(20, 36) }), ramp([P.sk0, P.sk1, P.sk1, P.sk2, [66, 84, 134]], I * 1.0));
+  }
+  hatchField(tool('pencilS'), 3570, 0, W, 1690, { cell: 135, angFn: (x, y) => -0.6 + 0.5 * (vn(x * 0.004, y * 0.004, 61) - 0.5), angJit: 0.3, len: 170, n: 9, gap: 10, skip: 0.35, mask: mR, pres: (x, y) => flashR(x, y) * (0.5 + vn(x * 0.01, y * 0.006, 63)), p: 0.42, colFn: (x, y) => ramp([P.sk1, P.sk2, [66, 84, 134], P.sk4, P.sk6], flashR(x, y) * 1.0) });
+  CLIP = null;
+});
+
+stage('frame', function () {
+  const frameClip0 = clipSoft(clipSub(clipSub(clipAdd(clipNew(0), M.window), M.glass), M.front), 2), frameClip = () => frameClip0;
+  CLIP = frameClip();
+  // 1. charcoal first: the bars as dark shapes against the weather
+  for (const m of MEMBERS) {
+    const du = m.u[1] - m.u[0], dv = m.v[1] - m.v[0], wpx = m.vert ? du * 3360 : dv * 1500, lpx = m.vert ? dv * 1500 : du * 3360;
+    const n = Math.round(lpx / 150 * (wpx / 40) * 1.6);
+    for (let i = 0; i < n; i++) {
+      const a = wq(rr(m.u[0], m.u[1]), rr(m.v[0], m.v[1])), len = rr(180, 460), an = (m.vert ? Math.PI / 2 : 0) + gauss() * 0.03;
+      handLine(a[0] - Math.cos(an) * len / 2, a[1] - Math.sin(an) * len / 2, a[0] + Math.cos(an) * len / 2, a[1] + Math.sin(an) * len / 2, { p: rr(0.7, 1.05), wob: 2, step: 7, bow: 0.005 });
+      stroke(tool('charside', { r: rr(18, 30), K: 0.72 }), pick([P.ink, P.ink, P.sk0]));
+    }
+  }
+  // 2. the old paint, in whatever light reaches it
+  for (const m of MEMBERS) {
+    const du = m.u[1] - m.u[0], dv = m.v[1] - m.v[0], wpx = m.vert ? du * 3360 : dv * 1500, lpx = m.vert ? dv * 1500 : du * 3360;
+    const n = Math.round(lpx / 110 * (wpx / 26) * 2.3);
+    for (let i = 0; i < n; i++) {
+      const a = wq(rr(m.u[0], m.u[1]), rr(m.v[0], m.v[1])), I = lampF(a[0], a[1]), cf = coolF(a[0], a[1]);
+      if (I < 0.07 && cf < 0.1 && chance(0.6)) continue;
+      const len = rr(90, 330), an = (m.vert ? Math.PI / 2 : 0) + gauss() * 0.035;
+      let col = ramp(PAINT, 0.1 + I * 1.25), p = 0.22 + I * 0.75;
+      if (I < 0.16 && rnd() < cf) { col = ramp([P.sk1, P.sk2, [64, 84, 132], [84, 100, 150]], cf * 1.2); p = 0.2 + cf * 0.4; }
+      handLine(a[0] - Math.cos(an) * len / 2, a[1] - Math.sin(an) * len / 2, a[0] + Math.cos(an) * len / 2, a[1] + Math.sin(an) * len / 2, { p: p * rr(0.8, 1.15), wob: 1.8, step: 5, bow: 0.004 });
+      stroke(tool(chance(0.6) ? 'pside' : 'ptip', { r: rr(7, 17) }), col);
+    }
+  }
+  // 3. the thickness of the bars: faces looking sideways, down and up
+  for (const pn of PANES) for (const s of pn.strips) {
+    const q = s.q, sm = mask((c) => { wpoly(c, flat(q)); c.fill(); }, [Math.min(q[0][0], q[3][0]) - 4, Math.min(q[0][1], q[1][1]) - 4, Math.max(q[1][0], q[2][0]) + 4, Math.max(q[2][1], q[3][1]) + 4]);
+    CLIP = clipSub(clipAdd(clipNew(0), sm), M.front);
+    const cx = (q[0][0] + q[2][0]) / 2, cy = (q[0][1] + q[2][1]) / 2, vert = s.side === 'L' || s.side === 'R';
+    const n = Math.round((vert ? Math.abs(q[3][1] - q[0][1]) : Math.abs(q[1][0] - q[0][0])) / 26);
+    for (let i = 0; i < n; i++) {
+      const t = rr(0, 1), t2 = rr(0.2, 0.8);
+      let x, y; if (vert) { x = lerp(lerp(q[0][0], q[1][0], t2), lerp(q[3][0], q[2][0], t2), t); y = lerp(q[0][1], q[3][1], t); } else { x = lerp(q[0][0], q[1][0], t); y = lerp(lerp(q[0][1], q[3][1], t2), lerp(q[1][1], q[2][1], t2), t); }
+      let I = lampI(x, y), col, p;
+      const faces = (s.side === 'L' && x < FLAME[0]) || (s.side === 'R' && x > FLAME[0]) || s.side === 'B' || (s.side === 'T' && y < FLAME[1]);
+      const k = s.side === 'B' ? 1.9 : s.side === 'T' ? 1.1 : 1.6;
+      if (faces && I * k > 0.1) { col = ramp([[44, 44, 54], [92, 84, 78], [150, 128, 96], [206, 176, 120], [240, 208, 142], [252, 232, 178]], I * k * 1.05 + rr(-0.08, 0.05)); p = 0.3 + I * k * 0.65; if (chance(0.22)) continue; }
+      else { const cf = coolF(x, y); if (chance(0.3)) continue; col = ramp([P.ink, P.sk0, P.sk1, P.sk2, [70, 88, 140]], cf * rr(0.2, 1.0)); p = 0.4 + cf * 0.3; }
+      const len = rr(60, 200), an = vert ? Math.PI / 2 : 0;
+      handLine(x - Math.cos(an) * len / 2, y - Math.sin(an) * len / 2, x + Math.cos(an) * len / 2, y + Math.sin(an) * len / 2, { p: Math.min(1, p), wob: 1.2, bow: 0.004 });
+      stroke(tool('ptip', { r: rr(4, 8) }), col);
+    }
+  }
+  CLIP = frameClip();
+  // 4. edges: every arris restated, dark where it meets weather, bright where the lamp finds it
+  const edge = (u0, v0, u1, v1, k) => {
+    const a = wq(u0, v0), b = wq(u1, v1), segs = Math.max(2, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 260));
+    for (let i = 0; i < segs; i++) {
+      if (chance(0.14)) continue;
+      const t0 = i / segs - rr(0, 0.03), t1 = (i + 1) / segs + rr(0, 0.03), x0 = lerp(a[0], b[0], t0), y0 = lerp(a[1], b[1], t0), x1 = lerp(a[0], b[0], t1), y1 = lerp(a[1], b[1], t1);
+      const I = lampF((x0 + x1) / 2, (y0 + y1) / 2);
+      L(tool('char', { r: 3.2 }), P.ink, x0 + rr(-1.5, 1.5), y0 + rr(-1.5, 1.5), x1 + rr(-1.5, 1.5), y1 + rr(-1.5, 1.5), { p: rr(0.5, 0.95), wob: 1.4, bow: 0.003 });
+      if (I > 0.2 && chance(0.75)) L(tool('pencilS', { r: 2.6 }), ramp([P.w3, P.w4, P.w5, P.w6], I * 1.2), x0 + k[0] * 5, y0 + k[1] * 5, x1 + k[0] * 5, y1 + k[1] * 5, { p: rr(0.3, 0.9) * I + 0.15, wob: 1.2, bow: 0.003 });
+    }
+  };
+  for (const m of MEMBERS) {
+    if (m.vert) { edge(m.u[0], m.v[0], m.u[0], m.v[1], [1, 0]); edge(m.u[1], m.v[0], m.u[1], m.v[1], [-1, 0]); }
+    else { edge(m.u[0], m.v[0], m.u[1], m.v[0], [0, 1]); edge(m.u[0], m.v[1], m.u[1], m.v[1], [0, -1]); }
+  }
+  // 5. paint letting go: bare wood, lifted edges, cracks along the grain
+  for (const m of MEMBERS) {
+    const du = m.u[1] - m.u[0], dv = m.v[1] - m.v[0], lpx = m.vert ? dv * 1500 : du * 3360, wpx = m.vert ? du * 3360 : dv * 1500;
+    for (let i = 0; i < lpx / 20; i++) {
+      const a = wq(rr(m.u[0] + du * 0.12, m.u[1] - du * 0.12), rr(m.v[0] + dv * 0.1, m.v[1] - dv * 0.1)), I = lampF(a[0], a[1]), cf = coolF(a[0], a[1]) * 0.5, vis = Math.max(I, cf);
+      if (rnd() > 0.22 + vis * 1.1) continue;
+      const gx = m.vert ? 0 : 1, gy = m.vert ? 1 : 0, len = rr(16, 100), wd = rr(5, Math.min(30, wpx * 0.3));
+      const k = Math.max(2, Math.round(wd / 3.2)), warm = I >= cf;
+      for (let j = 0; j < k; j++) { // bare wood, stroke by stroke along the grain
+        const o = (j / (k - 1) - 0.5) * wd, l2 = len * (1 - Math.pow(Math.abs(j / (k - 1) - 0.5) * 2, 2) * 0.7) * rr(0.7, 1.1), sh = rr(-0.2, 0.2) * len;
+        L(tool('pencilS', { r: rr(2, 3.2) }), warm ? ramp(WOOD, 0.15 + I * 1.3) : ramp([P.ink, P.sk0, P.sk1], cf * 2), a[0] + gy * o + gx * (sh - l2 / 2), a[1] + gx * o + gy * (sh - l2 / 2), a[0] + gy * o + gx * (sh + l2 / 2), a[1] + gx * o + gy * (sh + l2 / 2), { p: rr(0.45, 0.9), wob: 1, bow: 0.02 });
+      }
+      // the curled lip of paint: light on the lamp side's far edge, a line of shadow under it
+      const side = (m.vert ? (a[0] < FLAME[0] ? 1 : -1) : (a[1] < FLAME[1] ? 1 : -1));
+      const ex = gy * (wd / 2 + 2) * side, ey = gx * (wd / 2 + 2) * side;
+      if (vis > 0.12) C(tool('pencilS', { r: 2.2 }), warm ? ramp(PAINT, 0.55 + I * 0.9) : P.sk6, [a[0] + ex - gx * len * 0.4, a[1] + ey - gy * len * 0.4, a[0] + ex * 1.25, a[1] + ey * 1.25, a[0] + ex + gx * len * 0.4, a[1] + ey + gy * len * 0.4], { p: rr(0.5, 1) * (0.4 + vis), wob: 1.5 });
+      C(tool('pencil', { r: 1.7 }), P.ink, [a[0] - ex - gx * len * 0.45, a[1] - ey - gy * len * 0.45, a[0] - ex * 1.1, a[1] - ey * 1.1, a[0] - ex + gx * len * 0.45, a[1] - ey + gy * len * 0.45], { p: rr(0.5, 0.95), wob: 1.5 });
+      if (vis > 0.25 && chance(0.5)) dot(tool('chalk', { r: rr(1.6, 3) }), warm ? P.w6 : P.sk7, a[0] + ex * rr(1, 1.8) + gx * rr(-0.4, 0.4) * len, a[1] + ey * rr(1, 1.8) + gy * rr(-0.4, 0.4) * len, rr(0.6, 1));
+    }
+    for (let i = 0; i < lpx / 90; i++) { // long cracks
+      const u = rr(m.u[0] + du * 0.1, m.u[1] - du * 0.1), v = rr(m.v[0], m.v[1]), a = wq(u, v), len = rr(80, 420), gx = m.vert ? 0 : 1, gy = m.vert ? 1 : 0;
+      C(tool('pencil', { r: 1.5 }), P.ink, [a[0], a[1], a[0] + gx * len * 0.3 + gy * rr(-4, 4), a[1] + gy * len * 0.3 + gx * rr(-4, 4), a[0] + gx * len * 0.7 + gy * rr(-5, 5), a[1] + gy * len * 0.7 + gx * rr(-5, 5), a[0] + gx * len, a[1] + gy * len], { p: rr(0.3, 0.8), wob: 1.4 });
+    }
+  }
+  // 6. the flash catching the arrises on the right
+  for (const pn of PANES) if (pn.c >= 1) {
+    const g = pn.g;
+    for (const e of [[g[0], g[3]], [g[1], g[2]], [g[0], g[1]]]) {
+      const mx = (e[0][0] + e[1][0]) / 2, my = (e[0][1] + e[1][1]) / 2, li = boltI(mx, my) + coolF(mx, my) * 0.4; if (li < 0.22) continue;
+      for (let k = 0; k < 2; k++) { const t0 = rr(0, 0.4), t1 = rr(0.6, 1); L(tool('pencilS', { r: 2.3 }), pick([P.sk6, P.sk7, P.white]), lerp(e[0][0], e[1][0], t0) + rr(-3, 3), lerp(e[0][1], e[1][1], t0) + rr(-3, 3), lerp(e[0][0], e[1][0], t1) + rr(-3, 3), lerp(e[0][1], e[1][1], t1) + rr(-3, 3), { p: rr(0.25, 0.7) * Math.min(1, li * 1.6), wob: 1.4, bow: 0.003 }); }
+    }
+  }
+  CLIP = null;
+});
+
+stage('sill', function () {
+  const inFrontOfSill = () => clipSoft(clipSub(clipSub(clipSub(clipSub(clipAdd(clipNew(0), M.sill), M.blanket), M.mug), M.lamp), M.cat), 2);
+  CLIP = inFrontOfSill();
+  const sm = (x, y) => M.sill.at(x, y);
+  rubIn(M.sill, (x, y) => sillI(x, y) * 1.1 + 0.03, STONE, 0.5, 0.03);
+  // 1. stone, laid in with the side of the stick along the depth of the sill
+  for (let pass = 0; pass < 2; pass++) for (let y = 1580; y < SILL_FRONT + 10; y += 46) for (let x = -80; x < W + 80; x += 150) {
+    const cx = x + rr(-70, 70), cy = y + rr(-22, 22), I = sillI(cx, cy), cf = coolF(cx, cy) * 0.45 * (1 - 0.6 * sillShadow(cx, cy));
+    if (I < 0.05 && cf < 0.08 && chance(0.5)) continue;
+    let col = ramp(STONE, I * 1.15 + 0.04), p = 0.45 + I * 0.6;
+    if (I < 0.14 && rnd() < cf * 2) { col = ramp([P.sk0, P.sk1, P.sk2, [66, 84, 134]], cf * 1.6); p = 0.25 + cf * 0.45; }
+    const len = rr(140, 420), a = gauss() * 0.05 + (cx - VP[0]) * 0.00002 * (pass ? 1 : -1);
+    handLine(cx - Math.cos(a) * len / 2, cy - Math.sin(a) * len / 2, cx + Math.cos(a) * len / 2, cy + Math.sin(a) * len / 2, { p: p * rr(0.8, 1.15), wob: 2.5, step: 6, bow: 0.01 });
+    stroke(tool('pside', { r: rr(16, 32), K: 0.64 }), col);
+  }
+  for (let i = 0; i < 170; i++) { const x = rr(0, W), y = rr(1590, SILL_FRONT - 20); if (sillI(x, y) < 0.1 && chance(0.7)) continue; const len = rr(140, 360), a = gauss() * 0.12; handLine(x, y, x + Math.cos(a) * len, y + Math.sin(a) * len, { p: 1, env: 2, wob: 6, step: 5 }); smudge(rr(22, 40), rr(0.4, 0.62), 0.3); }
+  // 2. a tighter layer of pencil over it, pulled toward the vanishing point
+  hatchField(tool('pencilS'), 0, 1570, W, SILL_FRONT, { cell: 105, angFn: (x, y) => Math.atan2(y - VP[1], x - VP[0]), angJit: 0.07, len: 150, n: 10, gap: 9, mask: sm, pres: (x, y) => 0.12 + sillI(x, y) * 1.1, p: 0.75, colFn: (x, y) => ramp(STONE, sillI(x, y) * 1.3 + 0.1) });
+  hatchField(tool('pencilS'), 0, 1570, W, SILL_FRONT, { cell: 115, ang: 0.02, angJit: 0.05, len: 170, n: 9, gap: 10, mask: sm, pres: (x, y) => 0.1 + sillI(x, y) * 0.9, p: 0.6, colFn: (x, y) => ramp([P.s2, P.s3, [206, 150, 110], P.w4, P.w5], sillI(x, y) * 1.25), skip: 0.25 });
+  // 3. shadows in charcoal and violet: under the mug, round the lamp's foot, behind the cat
+  hatchField(tool('char', { r: 5 }), 0, 1570, W, SILL_FRONT, { cell: 90, ang: -0.5, angJit: 0.15, len: 130, n: 10, gap: 10, mask: sm, pres: (x, y) => sillShadow(x, y) * (0.5 + 0.5 * lampI(x, y) * 2) + sstep(0.2, 0.0, lampI(x, y) * 1.4) * 0.6, p: 0.85, colFn: () => pick([P.ink, P.s1, P.sk0]) });
+  hatchField(tool('pencilS'), 0, 1570, W, SILL_FRONT, { cell: 100, ang: 0.6, angJit: 0.15, len: 120, n: 9, gap: 9, mask: sm, pres: (x, y) => sillShadow(x, y) * 0.9, p: 0.55, colFn: (x) => x > 2900 ? pick([P.s1, P.sk1, P.sk0, P.ink]) : pick([P.s2, P.sk3, P.s1, P.w0]) });
+  // 4. joints between the slabs
+  const joint = (xb) => { const xf = VP[0] + (xb - VP[0]) * (SILL_FRONT - VP[1]) / (1570 - VP[1]); const I = sillI((xb + xf) / 2, 1800); L(tool('char', { r: 3 }), P.ink, xb, 1572, xf, SILL_FRONT, { p: rr(0.55, 0.85), wob: 2.2, bow: 0.004 }); L(tool('pencilS', { r: 2.2 }), ramp(STONE, I + 0.35), xb + 6, 1576, xf + 7, SILL_FRONT, { p: 0.2 + I * 0.6, wob: 2.2, bow: 0.004 }); };
+  joint(905); joint(3240);
+  L(tool('char', { r: 2.6 }), P.ink, 0, 1812, 380, 1806, { p: 0.6, wob: 2 }); L(tool('pencilS', { r: 2.2 }), STONE[4], 0, 1818, 370, 1812, { p: 0.35, wob: 2 });
+  // 5. the stone's own history: pits, a chipped corner, scratches
+  for (let i = 0; i < 150; i++) {
+    const x = rr(0, W), y = rr(1580, SILL_FRONT - 8); if (sm(x, y) < 0.5) continue; const I = sillI(x, y);
+    dot(tool('char', { r: rr(1.6, 4.2) }), pick([P.ink, P.s1]), x, y, rr(0.5, 0.9));
+    if (I > 0.2) dot(tool('pencil', { r: 1.5 }), ramp(STONE, I + 0.4), x + 2, y + 4, rr(0.5, 0.9));
+  }
+  for (let i = 0; i < 40; i++) { const x = rr(0, W), y = rr(1590, SILL_FRONT - 10), I = sillI(x, y); if (I < 0.08) continue; L(tool('pencil', { r: 1.4 }), chance(0.5) ? P.s1 : ramp(STONE, I + 0.3), x, y, x + rr(-70, 70), y + rr(-16, 16), { p: rr(0.2, 0.5), wob: 1.5 }); }
+  CLIP = null;
+  // 6. the front of the sill: a worn nosing that takes the light, then dark
+  CLIP = clipSoft(clipSub(clipAdd(clipNew(0), M.sillFront), M.blanket), 2);
+  const fade = (x, y) => (0.3 + 0.7 * sstep(H - 8, H - 70, y)) * (0.35 + 0.65 * sstep(0, 420, Math.min(x, W - x)));   // let it trail off at the edge of the sheet
+  hatchField(tool('charside', { r: 24, K: 0.75 }), 0, SILL_FRONT, W, H, { cell: 140, ang: 0.02, len: 300, n: 3, gap: 30, p: 0.9, colFn: () => pick([P.ink, P.ink, P.sk0]), skip: 0.12, dens: fade });
+  hatchField(tool('pencilS'), 0, SILL_FRONT, W, H, { cell: 110, ang: 1.1, angJit: 0.2, len: 110, n: 9, gap: 9, p: 0.5, pres: (x, y) => 0.3 + lampI(x, 1950) * 1.2, colFn: (x) => ramp([P.s1, P.s2, P.w0, P.w1, [170, 120, 90]], lampI(x, 1950) * 1.9), skip: 0.2, dens: fade });
+  hatchField(tool('pencilS'), 0, SILL_FRONT, W, H, { cell: 130, ang: -0.9, angJit: 0.2, len: 100, n: 8, gap: 10, p: 0.4, colFn: () => pick([P.sk1, P.sk3, P.sk0]), skip: 0.35, dens: fade });
+  CLIP = null;
+  CLIP = clipSub(clipSub(clipNew(255), M.blanket), M.cat);
+  for (let x = -40; x < W; x += rr(110, 260)) {
+    const len = rr(140, 380), I = Math.min(1, lampI(x + len / 2, 1960) * 1.7) * (1 - sillShadow(x + len / 2, SILL_FRONT - 12));
+    L(tool('char', { r: 4 }), P.ink, x, SILL_FRONT + 7 + rr(-2, 2), x + len, SILL_FRONT + 7 + rr(-2, 2), { p: rr(0.6, 0.95), wob: 1.8, bow: 0.004 });
+    if (I > 0.06) L(tool('ptip', { r: rr(3, 6) }), ramp(STONE, I * 1.2 + 0.25), x + rr(0, 30), SILL_FRONT - 3 + rr(-2, 2), x + len * rr(0.6, 1), SILL_FRONT - 3 + rr(-2, 2), { p: 0.25 + I * 0.75, wob: 1.6, bow: 0.004 });
+  }
+  CLIP = null;
+});
+
+// =====================================================================================
+// The things on the sill: the folded wool blanket, the chipped enamel mug, the oil lamp.
+// =====================================================================================
+const WOOL = [[58, 40, 66], [104, 66, 92], [160, 108, 106], [212, 160, 118], [240, 204, 148], [253, 232, 182], [255, 246, 216]];
+const ENAMEL = [[50, 52, 92], [96, 100, 150], [168, 166, 186], [232, 222, 204], [252, 244, 222], [255, 252, 244]];
+const BRASS = [[44, 27, 28], [94, 56, 32], [154, 98, 40], [212, 154, 60], [246, 200, 96], [255, 236, 170], [255, 252, 240]];
+const blkLeftX = (y) => lerp(BLK.bl[0], BLK.fl[0], (y - BLK.bl[1]) / (BLK.fl[1] - BLK.bl[1]));
+const blkRightX = (y) => lerp(BLK.br[0], BLK.fr[0], (y - BLK.br[1]) / (BLK.fr[1] - BLK.br[1]));
+const blkPersp = (y) => (y - VP[1]) / (BLK.bl[1] - VP[1]);
+function blanketI(x, y) {
+  const behind = sstep(2900, 3090, x - (y - 1900) * 0.45);            // the cat's shadow on the far end
+  const contact = M.catSoft.at(x - 4, y - 20) * 0.75;                  // tucked in under the cat
+  return Math.min(1, lampI(x, y) * 1.65) * (1 - 0.92 * behind) * (1 - contact);
+}
+
+stage('blanket', function () {
+  const clip = () => clipSoft(clipSub(clipAdd(clipNew(0), M.blanket), M.cat), 2);
+  CLIP = clip();
+  const b = BLK, top = (x, y) => M.blanketTop.at(x, y), any = (x, y) => M.blanket.at(x, y);
+  rubIn(M.blanket, (x, y) => blanketI(x, y) * 1.05 + 0.04, WOOL, 0.62, 0.05);
+  // 1. the wool, laid in broad and pressed
+  for (let pass = 0; pass < 2; pass++) for (let y = 1650; y < 2140; y += 26) for (let x = 1200; x < 3520; x += 70) {
+    const cx = x + rr(-34, 34), cy = y + rr(-12, 12); if (any(cx, cy) < 0.5) continue;
+    const I = blanketI(cx, cy), cf = coolF(cx, cy) * 0.5;
+    let col = ramp(WOOL, I * 1.12 + 0.03), p = 0.5 + I * 0.5;
+    if (I < 0.12 && rnd() < cf * 1.6) { col = ramp([P.sk1, P.sk2, [70, 88, 140], [120, 130, 184]], cf * 1.7); p = 0.3 + cf * 0.5; }
+    const a = pass ? Math.atan2(cy - VP[1], cx - VP[0]) + gauss() * 0.1 : gauss() * 0.08, len = rr(60, 190);
+    handLine(cx - Math.cos(a) * len / 2, cy - Math.sin(a) * len / 2, cx + Math.cos(a) * len / 2, cy + Math.sin(a) * len / 2, { p: p * rr(0.8, 1.1), wob: 2, step: 4, bow: 0.02 });
+    stroke(tool('pside', { r: rr(10, 20), K: 0.6 }), col);
+  }
+  for (let i = 0; i < 70; i++) { const x = rr(1240, 3450), y = rr(1660, 2080); if (any(x, y) < 0.5) continue; const a = gauss() * 0.2, len = rr(80, 220); handLine(x, y, x + Math.cos(a) * len, y + Math.sin(a) * len, { p: 1, env: 2, wob: 5 }); smudge(rr(16, 28), rr(0.4, 0.6), 0.3); }
+  // 2. the weave: short pencil marks, warp then weft
+  hatchField(tool('pencilS', { r: 2.6 }), 1200, 1640, 3500, 2020, { cell: 62, ang: 0.0, angJit: 0.06, len: 54, n: 9, gap: 6.5, mask: top, pres: (x, y) => 0.25 + blanketI(x, y) * 0.8, p: 0.7, colFn: (x, y) => ramp(WOOL, blanketI(x, y) * 1.2 + rr(-0.06, 0.2)) });
+  hatchField(tool('pencilS', { r: 2.4 }), 1200, 1640, 3500, 2020, { cell: 70, angFn: (x, y) => Math.atan2(y - VP[1], x - VP[0]), angJit: 0.06, len: 50, n: 8, gap: 7, mask: top, pres: (x, y) => 0.2 + blanketI(x, y) * 0.7, p: 0.6, colFn: (x, y) => ramp(WOOL, blanketI(x, y) * 1.1 - 0.12), skip: 0.2 });
+  // 3. the end stripes, woven across
+  const bands = [[46, 90, 0], [102, 126, 1], [138, 184, 0]];
+  const TEAL = [[18, 56, 78], [28, 104, 116], [52, 160, 164], [120, 214, 204]], CRIM = [[84, 24, 42], [156, 40, 52], [226, 74, 66], [250, 138, 110]];
+  for (const side of [0, 1]) for (const bd of bands) for (let y = 1652; y < b.fl[1] + b.thick - 4; y += rr(5, 8)) {
+    const ps = blkPersp(Math.min(y, b.fl[1])), yy = Math.min(y, b.fl[1]), x0 = side ? blkRightX(yy) - bd[1] * ps : blkLeftX(yy) + bd[0] * ps, x1 = side ? blkRightX(yy) - bd[0] * ps : blkLeftX(yy) + bd[1] * ps;
+    const I = blanketI((x0 + x1) / 2, y); if (side && I < 0.03 && chance(0.6)) continue;
+    L(tool('pencilS', { r: rr(2.6, 3.8) }), ramp(bd[2] ? CRIM : TEAL, I * 1.25 + 0.08), x0 + rr(-4, 4), y + rr(-2, 2), x1 + rr(-4, 4), y + rr(-2, 2), { p: rr(0.55, 1) * (0.55 + 0.45 * I), wob: 1, bow: 0.03, env: pick([1, 2, 2]) });
+  }
+  // 4. the folded front: three thicknesses, each a soft roll
+  const sagS = (rnd() * 65535) | 0, sag = (x) => 7 * (vn(x * 0.004, 3, sagS) - 0.5) + 4 * (vn(x * 0.013, 9, sagS) - 0.5);   // wool sags; no fold is a ruled line
+  for (let k = 0; k < 3; k++) {
+    const y0 = b.fl[1] + 2 + k * b.thick / 3 + (k === 1 ? 3 : 0);
+    for (let x = b.fl[0] - 4; x < b.fr[0] + 6; x += rr(40, 110)) {
+      const len = rr(70, 210), I = blanketI(x + len / 2, y0 - 4), yy = y0 + (x - b.fl[0]) * 0.002;
+      L(tool('ptip', { r: 4.5 }), ramp(WOOL, I * 1.2 + 0.18), x, yy + 5 + rr(-1.5, 1.5), x + len, yy + 5 + rr(-1.5, 1.5), { p: 0.35 + I * 0.6, wob: 1.6, bow: 0.006 });
+      L(tool('ptip', { r: 4 }), ramp(WOOL, I * 0.6), x + rr(-10, 10), yy + 12 + rr(-1.5, 1.5), x + len, yy + 12 + rr(-1.5, 1.5), { p: rr(0.4, 0.8), wob: 1.6, bow: 0.006 });
+      if (chance(0.86)) L(tool('pencilS', { r: rr(2, 3) }), pick([P.s1, P.s2, P.w0, P.s1]), x + rr(-14, 10), yy + rr(-3.5, 3.5) + sag(x), x + len * rr(0.7, 1.05), yy + rr(-3.5, 3.5) + sag(x + len), { p: rr(0.4, 0.95), wob: 2.4, bow: 0.03 });
+    }
+    // where the fold turns, at the lamp end
+    C(tool('pencilS', { r: 2.8 }), P.s1, arcPts(b.fl[0] + 5, y0 + b.thick / 6, 12, b.thick / 6, Math.PI * 0.5, Math.PI * 1.5, 5), { p: 0.9, wob: 0.8 }); C(tool('pencilS', { r: 2.4 }), WOOL[5], arcPts(b.fl[0] + 13, y0 + b.thick / 6 - 2, 10, b.thick / 7, Math.PI * 0.75, Math.PI * 1.45, 4), { p: 0.6, wob: 0.8 });
+  }
+  // 5. creases pressed into it by a heavy cat
+  const creases = [[1560, 1930, 1470, 1968, 1380, 1996], [1980, 1960, 1950, 1990, 1900, 2008], [2500, 1964, 2540, 1990, 2600, 2010], [3000, 1880, 3120, 1900, 3260, 1960], [2960, 1930, 3080, 1970, 3200, 2008], [1500, 1700, 1440, 1740, 1360, 1780]];
+  for (const c of creases) { const I = blanketI(c[2], c[3]); C(tool('pencilS', { r: 2.6 }), ramp(WOOL, I * 0.5), c, { p: rr(0.5, 0.85), wob: 2, env: 0 }); C(tool('pencilS', { r: 2.6 }), ramp(WOOL, I * 1.2 + 0.3), c.map((v, i) => v + (i % 2 ? -7 : 2)), { p: (0.3 + I * 0.7) * rr(0.6, 1), wob: 2, env: 0 }); }
+  CLIP = null;
+  // 6. its edges: blanket-stitch in red wool along the lamp end, a soft outline, loose fibres
+  CLIP = clipSub(clipNew(255), M.cat);
+  for (let y = 1656; y < 2006; y += rr(17, 25)) { const x = blkLeftX(y), ps = blkPersp(y), I = blanketI(x + 20, y); L(tool('pencilS', { r: 2.5 }), ramp(CRIM, I * 1.2 + 0.2), x - 3, y + rr(-2, 2), x + 17 * ps, y + rr(-3, 3), { p: rr(0.6, 1), wob: 0.8, env: 2 }); }
+  C(tool('pencilS', { r: 2.2 }), CRIM[1], [b.bl[0] - 2, b.bl[1], blkLeftX(1800) - 2, 1800, b.fl[0] - 3, b.fl[1] + 4], { p: 0.7, wob: 2 });
+  C(tool('pencilS', { r: 2.6 }), P.s1, [b.fl[0] - 8, b.fl[1] + 6, b.fl[0] - 12, b.fl[1] + b.thick * 0.5, b.fl[0], b.fl[1] + b.thick, b.fl[0] + 500, b.fl[1] + b.thick + 3, b.fl[0] + 1100, b.fl[1] + b.thick + 4], { p: 0.8, wob: 2, env: 2 });
+  C(tool('pencilS', { r: 2.6 }), P.ink, [b.fl[0] + 1050, b.fl[1] + b.thick + 4, b.fr[0] - 520, b.fr[1] + b.thick + 6, b.fr[0] - 300, b.fr[1] + b.thick + 32, b.fr[0] - 30, b.fr[1] + b.thick + 44, b.fr[0] + 14, b.fr[1] + b.thick * 0.6, b.fr[0] + 2, b.fr[1] - 6], { p: 0.75, wob: 2, env: 2 });
+  for (let i = 0; i < 170; i++) { // wool is never a clean edge
+    const t = rnd(), e = chance(0.35); let x, y, a;
+    if (e) { y = lerp(b.bl[1], b.fl[1], t); x = blkLeftX(y); a = Math.PI + gauss() * 0.5; } else { x = lerp(b.fl[0], b.fr[0], t); y = b.fl[1] + b.thick + rr(-4, 6) + (x > b.fr[0] - 500 ? sstep(b.fr[0] - 520, b.fr[0] - 60, x) * 36 : 0); a = Math.PI / 2 + gauss() * 0.6; }
+    const I = blanketI(x + 10, y - 10), l = rr(6, 20);
+    L(tool('pencil', { r: 1.4 }), ramp(WOOL, I * 1.2 + 0.2), x, y, x + Math.cos(a) * l, y + Math.sin(a) * l, { p: rr(0.25, 0.6) * (0.4 + I), wob: 0.8, bow: 0.2 });
+  }
+  CLIP = null;
+});
+
+stage('mug', function () {
+  const g = MUG, hw = (y) => lerp(g.rt, g.rb, (y - g.top) / (g.bot - g.top));
+  const tone = (u) => 0.1 + 0.9 * sstep(-0.95, 0.5, u) - 0.28 * sstep(0.7, 1, u) + 0.12 * sstep(-0.8, -1, u);
+  CLIP = clipAdd(clipNew(0), M.mug);
+  // handle first (it sits behind the body's edge): in shadow, one soft light along its top
+  const hpts = []; for (let i = 0; i <= 10; i++) { const t = i / 10, a = 1 - t; hpts.push(a * a * a * (g.x - g.rt + 4) + 3 * a * a * t * (g.x - g.rt - 108) + 3 * a * t * t * (g.x - g.rt - 112) + t * t * t * (g.x - g.rb + 2), a * a * a * (g.top + 54) + 3 * a * a * t * (g.top + 36) + 3 * a * t * t * (g.bot - 48) + t * t * t * (g.bot - 74)); }
+  for (let k = 0; k < 5; k++) C(tool('ptip', { r: rr(5, 8) }), ramp(ENAMEL, rr(0.1, 0.42)), hpts.map((v, i) => v + rr(-5, 5)), { p: rr(0.6, 1), wob: 1.5 });
+  C(tool('pencilS', { r: 2.6 }), ENAMEL[3], hpts.slice(0, 10).map((v, i) => v + (i % 2 ? -7 : 2)), { p: 0.7, wob: 1.2, env: 0 });
+  // body: upright strokes round the cylinder, lit from the lamp side
+  for (let i = 0; i < 130; i++) {
+    const u = rr(-1, 1), t = tone(u) + rr(-0.05, 0.05), y0 = g.top + g.ry * Math.sqrt(1 - u * u) + rr(-4, 30), y1 = g.bot - 8 + g.ry * 0.9 * Math.sqrt(1 - u * u) - rr(-4, 40);
+    const ya = lerp(y0, y1, rr(0, 0.5)), yb = lerp(y0, y1, rr(0.55, 1));
+    handLine(g.x + u * hw(ya), ya, g.x + u * hw(yb), yb, { p: rr(0.65, 1.02), wob: 1.4, bow: 0.012 });
+    stroke(tool('ptip', { r: rr(5, 9) }), ramp(ENAMEL, t));
+  }
+  for (let i = 0; i < 6; i++) { const u = rr(-0.8, 0.2); handLine(g.x + u * g.rt, rr(g.top + 30, g.top + 90), g.x + u * g.rb + rr(-8, 8), rr(g.bot - 90, g.bot - 30), { p: 1, env: 2, wob: 3 }); smudge(rr(12, 20), 0.45, 0.3); }
+  for (let i = 0; i < 26; i++) { const u = rr(-0.9, 0.9), y = rr(g.top + 30, g.bot - 30); hatchPatch(tool('pencilS', { r: 2.3 }), g.x + u * hw(y), y, { ang: Math.PI / 2 + 0.1 * u, len: rr(40, 90), n: ri(4, 8), gap: 5.5, p: rr(0.3, 0.6), col: ramp(ENAMEL, tone(u) + rr(-0.12, 0.08)), mask: (x, y) => M.mug.at(x, y) }); }
+  // the glare of the lamp down its side, and warm light bouncing off the stone
+  for (let k = 0; k < 3; k++) L(tool('chalk', { r: rr(3, 5) }), P.white, g.x + 0.5 * g.rt + rr(-5, 5), g.top + rr(34, 60), g.x + 0.5 * g.rb + rr(-5, 5), g.bot - rr(60, 110), { p: rr(0.7, 1.05), wob: 1.6, env: pick([0, 1]) });
+  for (let k = 0; k < 5; k++) L(tool('pencilS'), pick([P.w3, P.w4, P.s3]), g.x - g.rb * rr(0.2, 0.9), g.bot - rr(18, 46), g.x + g.rb * rr(-0.1, 0.7), g.bot - rr(14, 40), { p: rr(0.25, 0.5), wob: 1.5, bow: 0.05 });
+  // inside: far wall, dark coffee, one bright crescent
+  const el = (rx, ry, a0, a1, dy) => arcPts(g.x, g.top + (dy || 0), rx, ry, a0, a1, 7);
+  for (let k = 0; k < 7; k++) C(tool('ptip', { r: 5 }), ramp(ENAMEL, k < 4 ? rr(0.5, 0.8) : rr(0.15, 0.4)), el(g.rt * rr(0.82, 0.95), g.ry * rr(0.7, 0.92), k < 4 ? Math.PI * 1.02 : Math.PI * 1.5, k < 4 ? Math.PI * 1.55 : Math.PI * 1.98, 0), { p: rr(0.6, 0.95), wob: 1 });
+  for (let k = 0; k < 9; k++) { const yy = g.top + 3 + k * 2.4, w2 = g.rt * 0.84 * Math.sqrt(Math.max(0.05, 1 - Math.pow((yy - g.top - 6) / (g.ry * 0.8), 2))); L(tool('ptip', { r: 4.5 }), pick([[38, 24, 24], [54, 32, 28], [30, 20, 26]]), g.x - w2, yy + rr(-1, 1), g.x + w2, yy + rr(-1, 1), { p: rr(0.8, 1.05), wob: 1, bow: 0.01 }); }
+  C(tool('pencilS', { r: 2.6 }), P.w3, el(g.rt * 0.72, g.ry * 0.55, Math.PI * 0.62, Math.PI * 0.98, 8), { p: 0.75, wob: 1, env: 1 });
+  dot(tool('chalk', { r: 2.4 }), P.w6, g.x - g.rt * 0.5, g.top + 12, 1);
+  CLIP = null;
+  // rim: the dark blue lip of old enamelware, gone over twice
+  const NAVY = [26, 34, 84];
+  for (let k = 0; k < 3; k++) C(tool('pencilS', { r: rr(2.6, 3.6) }), NAVY, arcPts(g.x + rr(-2, 2), g.top + rr(-1.5, 1.5), g.rt + rr(-1, 2), g.ry + rr(-1, 2), rr(0, TAU), rr(0, TAU) + TAU * rr(0.55, 0.9), 12), { p: rr(0.65, 1), wob: 1.2 });
+  C(tool('pencilS', { r: 2.2 }), P.white, arcPts(g.x, g.top - 2, g.rt - 3, g.ry - 2, -0.5, 0.35, 5), { p: 0.9, wob: 1, env: 1 });
+  // contours: dark and firm on the shadow side and underneath, let go where the light eats it
+  const side = (s, p, col) => C(tool('pencilS', { r: 2.5 }), col, [g.x + s * g.rt, g.top + 6, g.x + s * hw((g.top + g.bot) / 2), (g.top + g.bot) / 2, g.x + s * g.rb, g.bot - 10], { p, wob: 1.6 });
+  side(-1, 0.9, P.ink); side(-1, 0.6, NAVY); side(1, 0.4, ENAMEL[1]);
+  C(tool('pencilS', { r: 2.8 }), P.ink, arcPts(g.x, g.bot - 8, g.rb, g.ry * 0.9, Math.PI * 0.98, Math.PI * 0.05, 8), { p: 0.9, wob: 1.4 });
+  C(tool('pencilS', { r: 2.6 }), P.ink, hpts.map((v, i) => v + (i % 2 ? 0 : -13)), { p: 0.75, wob: 1.5 });
+  // chips: black steel showing through, a ring of rust, a nick of white beside it
+  for (const c of [[g.x + 66, g.top + g.ry * 0.72 + 3, 9], [g.x + 34, g.top + 128, 12], [g.x - 52, g.bot - 20, 10], [g.x - 86, g.top + 30, 7], [g.x + 92, g.bot - 46, 6], [g.x - 20, g.top + g.ry + 6, 5]]) {
+    for (let k = 0; k < 5; k++) dot(tool('pencilS', { r: rr(2, 3.4) }), [128, 62, 34], c[0] + gauss() * c[2] * 0.6, c[1] + gauss() * c[2] * 0.5, rr(0.6, 1));
+    for (let k = 0; k < 6; k++) dot(tool('char', { r: rr(2, 4) }), P.ink, c[0] + gauss() * c[2] * 0.35, c[1] + gauss() * c[2] * 0.28, rr(0.8, 1.05));
+    dot(tool('pencil', { r: 1.5 }), P.white, c[0] + c[2] * 0.7, c[1] - c[2] * 0.5, 1);
+  }
+  // steam: barely there, thumbed upward, with two or three wisps put back
+  for (let k = 0; k < 5; k++) {
+    const x0 = g.x + rr(-50, 50), sw = rr(18, 40) * (chance(0.5) ? 1 : -1), top = g.top - rr(240, 420);
+    const pts = []; for (let i = 0; i <= 6; i++) { const t = i / 6; pts.push(x0 + Math.sin(t * rr(4, 6)) * sw * (0.4 + t) + t * rr(40, 90), lerp(g.top - 14, top, t)); }
+    C(tool('chalk', { r: rr(5, 10) }), pick([P.w6, P.white, [255, 226, 170]]), pts, { p: rr(0.1, 0.2), wob: 3, env: 1 });
+    handCurve(pts, { p: 1, env: 1, wob: 4 }); smudge(rr(14, 24), 0.5, 0.35);
+    if (k < 3) C(tool('pencil', { r: 1.5 }), P.w6, pts.map((v, i) => v + (i % 2 ? 0 : rr(-6, 6))), { p: rr(0.14, 0.3), wob: 2, env: 1 });
+  }
+});
+
+stage('lamp', function () {
+  const yh = ly_, FX = FLAME[0];
+  // --- the brass font: level strokes round its belly
+  CLIP = clipAdd(clipNew(0), M.lampFont);
+  const btone = (u, h) => 0.3 + 0.36 * sstep(96, 176, h) * (1 - 0.55 * u * u) - 0.16 * sstep(64, 20, h) + 0.34 * Math.exp(-Math.pow((u + 0.34) / 0.13, 2)) + 0.14 * Math.exp(-Math.pow((u - 0.58) / 0.08, 2)) - 0.42 * Math.pow(Math.abs(u), 3) + 0.22 * sstep(18, 6, h) * sstep(0.9, 0.2, Math.abs(u));
+  for (let i = 0; i < 260; i++) {
+    const h = rr(0, 200), hw = lampHalf(LAMP_FONT, h), u0 = rr(-1, 0.8), u1 = Math.min(1, u0 + rr(0.25, 0.7)), um = (u0 + u1) / 2, ry = hw * 0.16;
+    const pts = []; for (let k = 0; k <= 4; k++) { const u = lerp(u0, u1, k / 4); pts.push(LAMPX + u * hw, yh(h) + ry * (Math.sqrt(Math.max(0, 1 - u * u)) - 0.6)); }
+    C(tool('ptip', { r: rr(4.5, 8) }), ramp(BRASS, btone(um, h) + rr(-0.05, 0.05)), pts, { p: rr(0.7, 1.02), wob: 1.2 });
+  }
+  for (let i = 0; i < 5; i++) { const h = rr(40, 170); handLine(LAMPX - lampHalf(LAMP_FONT, h) * 0.7, yh(h), LAMPX + lampHalf(LAMP_FONT, h) * 0.7, yh(h) + rr(-6, 6), { p: 1, env: 2, wob: 3 }); smudge(rr(10, 18), 0.4, 0.3); }
+  for (let k = 0; k < 4; k++) { const hA = rr(60, 110), hB = rr(150, 186); L(tool('chalk', { r: rr(2.6, 4.4) }), pick([P.w6, P.white]), LAMPX - 0.34 * lampHalf(LAMP_FONT, hA) + rr(-5, 5), yh(hA), LAMPX - 0.34 * lampHalf(LAMP_FONT, hB) + rr(-4, 4), yh(hB), { p: rr(0.7, 1.05), wob: 1.4, env: pick([0, 1]) }); }
+  for (let k = 0; k < 3; k++) L(tool('pencilS', { r: 2.4 }), pick([P.sk4, P.sk6]), LAMPX + lampHalf(LAMP_FONT, 60) * rr(0.9, 0.97), yh(rr(40, 70)), LAMPX + lampHalf(LAMP_FONT, 140) * rr(0.9, 0.97), yh(rr(130, 160)), { p: rr(0.3, 0.6), wob: 1.2, bow: 0.05 });
+  // --- the burner: darker metal, pierced
+  CLIP = clipAdd(clipNew(0), M.lampBurn);
+  for (let i = 0; i < 90; i++) {
+    const h = rr(200, 296), hw = lampHalf(LAMP_BURN, h), u0 = rr(-1, 0.7), u1 = Math.min(1, u0 + rr(0.3, 0.8)), um = (u0 + u1) / 2;
+    L(tool('ptip', { r: rr(3.5, 6) }), ramp(BRASS, 0.2 + 0.3 * Math.exp(-Math.pow((um + 0.3) / 0.16, 2)) + 0.25 * sstep(270, 296, h) - 0.3 * Math.pow(Math.abs(um), 3) + rr(-0.05, 0.05)), LAMPX + u0 * hw, yh(h) + rr(-1, 1), LAMPX + u1 * hw, yh(h) + rr(-1, 1), { p: rr(0.7, 1), wob: 1, bow: 0.02 });
+  }
+  for (let k = -5; k <= 5; k++) dot(tool('char', { r: rr(2.2, 3.2) }), P.ink, LAMPX + k * 11.5 * LS, yh(274) + Math.abs(k) * 0.3, rr(0.8, 1));
+  const kx = LAMPX + 96 * LS, ky = yh(236);
+  for (let k = 0; k < 6; k++) dot(tool('ptip', { r: rr(5, 8) }), ramp(BRASS, rr(0.2, 0.5)), kx + rr(-5, 5), ky + rr(-5, 5), 1);
+  dot(tool('chalk', { r: 2.6 }), P.w6, kx - 5, ky - 6, 1);
+  CLIP = null;
+  L(tool('pencilS', { r: 2.6 }), BRASS[1], LAMPX + 66 * LS, ky + 2, kx - 12, ky, { p: 0.9, wob: 0.8 });
+  C(tool('pencilS', { r: 2.2 }), P.ink, arcPts(kx, ky, 19, 19, 0.2, Math.PI * 1.3, 6), { p: 0.8, wob: 0.8 });
+  // --- the glass chimney: mostly light and two or three lines
+  CLIP = clipAdd(clipNew(0), M.lampChim);
+  const fy = FLAME[1];
+  veil(900, 1000, 1200, 1620, (x, y) => { const u = (x - LAMPX) / 100; return 0.72 * Math.exp(-Math.pow((y - fy - 10) / 150, 2)) * (1 - 0.45 * u * u); }, P.w4, 0.4, 1.57);
+  veil(900, 1100, 1200, 1620, (x, y) => 0.8 * Math.exp(-Math.pow((y - fy) / 80, 2) - Math.pow((x - LAMPX) / 62, 2)), P.w5, 0.3, 1.57);
+  for (let i = 0; i < 44; i++) { // the glow inside, stroked upward like heat
+    const u = gauss() * 0.42, h = rr(300, 480), hw = lampHalf(LAMP_CHIM, h), len = rr(30, 86), t = 1 - Math.abs(yh(h) - fy) / 200 - Math.abs(u) * 0.5;
+    L(tool('ptip', { r: rr(4, 8) }), ramp([P.w2, P.w3, P.w4, P.w5, P.w6], t + rr(-0.1, 0.1)), LAMPX + u * hw, yh(h), LAMPX + u * hw * 0.92, yh(h) - len, { p: rr(0.3, 0.7), wob: 1.5, env: 0 });
+  }
+  for (let i = 0; i < 12; i++) L(tool('pencilS'), pick([P.sk0, P.s1]), LAMPX + rr(-30, 30), yh(rr(690, 760)), LAMPX + rr(-30, 30), yh(rr(600, 680)), { p: rr(0.15, 0.35), wob: 1.5 }); // soot at the throat
+  CLIP = null;
+  const chL = lampSide(LAMP_CHIM, -1), chR = lampSide(LAMP_CHIM, 1);
+  C(tool('pencilS', { r: 2.8 }), [255, 226, 164], chL, { p: 0.86, wob: 1.6, pw: [1, 1, 0.6, 0.4, 0.7, 1, 1, 0.9, 0.8] });
+  C(tool('pencilS', { r: 2.8 }), [255, 214, 150], chR, { p: 0.84, wob: 1.6, pw: [1, 0.9, 0.5, 0.4, 0.8, 1, 0.9, 0.8, 0.8] });
+  C(tool('pencilS', { r: 2.2 }), P.sk6, chL.slice(8).map((v, i) => v + (i % 2 ? 0 : 5)), { p: 0.5, wob: 1.4, env: 1 });   // the storm, caught in the glass
+  C(tool('pencilS', { r: 2.2 }), [255, 232, 180], chR.slice(8).map((v, i) => v + (i % 2 ? 0 : -5)), { p: 0.55, wob: 1.4, env: 1 });
+  C(tool('pencil', { r: 1.6 }), P.w1, chL.map((v, i) => v + (i % 2 ? 0 : -4)), { p: 0.5, wob: 1.6, pw: [0.3, 0.4, 0.8, 1, 0.8, 0.5, 0.6, 0.9, 1] });
+  C(tool('pencil', { r: 1.6 }), P.s1, chR.map((v, i) => v + (i % 2 ? 0 : 4)), { p: 0.6, wob: 1.6, pw: [0.3, 0.4, 0.8, 1, 0.8, 0.6, 0.8, 1, 1] });
+  for (let k = 0; k < 2; k++) C(tool('pencilS', { r: 2.2 }), pick([P.w6, [255, 226, 164]]), arcPts(LAMPX, yh(770), 47 * LS, 11, rr(0, TAU), rr(0, TAU) + TAU * 0.8, 9), { p: rr(0.5, 0.85), wob: 1 });
+  // long glare down the glass on the room side, a short one opposite
+  const glare = (uf, h0, h1, r, p) => { const pts = []; for (let k = 0; k <= 5; k++) { const h = lerp(h0, h1, k / 5); pts.push(LAMPX + uf * lampHalf(LAMP_CHIM, h) + rr(-1.5, 1.5), yh(h)); } C(tool('chalk', { r }), P.white, pts, { p, wob: 1.2, env: 1 }); };
+  glare(-0.66, 330, 560, 3.6, 0.9); glare(-0.56, 350, 470, 2.4, 0.7); glare(0.72, 400, 480, 2.6, 0.75); glare(-0.5, 600, 730, 2.2, 0.5);
+  // --- the flame
+  const fb = yh(302), ft = yh(452), fw = 31 * LS;
+  for (let i = 0; i < 30; i++) { const u = gauss() * 0.5, c = Math.abs(u); L(tool('ptip', { r: rr(4, 7) }), c > 0.6 ? P.w3 : c > 0.3 ? P.w4 : P.w5, FX + u * fw, fb - rr(0, 16), FX + u * fw * 0.15 + rr(-2, 2), lerp(fb, ft, rr(0.6, 1) * (1 - c * 0.4)), { p: rr(0.75, 1.05), wob: 1, env: 0, bow: 0.05 }); }
+  for (let i = 0; i < 12; i++) { const u = gauss() * 0.22; L(tool('chalk', { r: rr(4, 7) }), pick([P.white, P.w6]), FX + u * fw, fb - rr(8, 24), FX + u * fw * 0.2, lerp(fb, ft, rr(0.45, 0.82)), { p: rr(0.9, 1.1), wob: 0.8, env: 0 }); }
+  for (const sd of [-1, 1]) for (let k = 0; k < 2; k++) C(tool('pencilS', { r: 2.4 }), pick([P.w2, P.w3]), [FX + sd * fw * 0.5, fb - 6, FX + sd * fw * rr(0.8, 0.95), lerp(fb, ft, 0.3), FX + sd * fw * 0.45, lerp(fb, ft, 0.72), FX + sd * 2, ft - rr(0, 10)], { p: rr(0.5, 0.85), wob: 1, env: 0 });   // the flame's orange skin
+  for (let i = 0; i < 4; i++) dot(tool('pencilS', { r: 2.4 }), P.sk2, FX + rr(-12, 12), fb + rr(-4, 3), 0.9);
+  L(tool('char', { r: 3 }), P.ink, FX - 8, fb + 6, FX + 8, fb + 6, { p: 0.9, wob: 0.5, env: 2 });
+  // --- the little star a flame makes in tired eyes
+  const ray = (a, len, p) => { const fx = FX, fyy = (fb + ft) / 2 + 6; L(tool('chalk', { r: 2.3 }), pick([P.white, P.w6]), fx + Math.cos(a) * 20, fyy + Math.sin(a) * 20, fx + Math.cos(a) * len, fyy + Math.sin(a) * len, { p, wob: 1.2, env: 0, bow: 0.004 }); };
+  ray(0, rr(190, 240), 0.62); ray(Math.PI, rr(190, 240), 0.62); ray(-Math.PI / 2, rr(150, 190), 0.5); ray(Math.PI / 2, rr(70, 100), 0.42);
+  ray(0.02, 120, 0.5); ray(Math.PI - 0.02, 120, 0.5);
+  for (const a of [0.78, 2.36, -0.78, -2.36]) ray(a + rr(-0.05, 0.05), rr(56, 84), 0.32);
+  // --- contours and the foot's contact with the stone
+  const fL = lampSide(LAMP_FONT, -1), fR = lampSide(LAMP_FONT, 1);
+  C(tool('pencilS', { r: 2.6 }), P.w0, fL, { p: 0.7, wob: 1.4 }); C(tool('pencilS', { r: 2.8 }), P.ink, fR, { p: 0.9, wob: 1.4 });
+  C(tool('pencilS', { r: 3 }), P.ink, arcPts(LAMPX, LAMPBASE - 2, 130 * LS, 18, Math.PI * 0.96, Math.PI * 0.04, 8), { p: 0.95, wob: 1.2 });
+  C(tool('pencilS', { r: 2.4 }), P.ink, lampSide(LAMP_BURN, 1), { p: 0.8, wob: 1 }); C(tool('pencilS', { r: 2.2 }), P.w0, lampSide(LAMP_BURN, -1), { p: 0.6, wob: 1 });
+  for (const h of [22, 186, 214, 246, 262]) C(tool('pencil', { r: 1.7 }), P.ink, arcPts(LAMPX, yh(h), (h < 200 ? lampHalf(LAMP_FONT, h) : lampHalf(LAMP_BURN, h)), 7, Math.PI * 0.92, Math.PI * 0.08, 6), { p: rr(0.5, 0.8), wob: 1 });
+});
+
+// the keeper's spyglass, left on the dark end of the sill where the flash just finds it
+stage('spyglass', function () {
+  const A = [3384, 1902], B = [3806, 1762], dx = B[0] - A[0], dy = B[1] - A[1], l = Math.hypot(dx, dy), ux = dx / l, uy = dy / l, nx = -uy, ny = ux;
+  const secs = [[0, 0.33, 22], [0.33, 0.61, 29], [0.61, 1.0, 37]];
+  const at = (t, s) => [A[0] + dx * t + nx * s, A[1] + dy * t + ny * s];
+  // its shadow first
+  for (let k = 0; k < 9; k++) { const a = at(rr(0, 0.3), rr(22, 40)), b = at(rr(0.7, 1.02), rr(30, 52)); L(tool('char', { r: 5 }), P.ink, a[0], a[1], b[0], b[1], { p: rr(0.5, 0.85), wob: 2 }); }
+  for (const sc of secs) {
+    const r = sc[2];
+    for (let k = 0; k < 30; k++) {
+      const s = rr(-1, 1), t0 = lerp(sc[0], sc[1], rr(0, 0.35)), t1 = lerp(sc[0], sc[1], rr(0.65, 1)), a = at(t0, s * r), b = at(t1, s * r);
+      const tone = 0.1 + 0.55 * Math.exp(-Math.pow((s + 0.5) / 0.2, 2)) + 0.12 * sstep(0.3, 1, s) * 0 - 0.1 * s;
+      L(tool('ptip', { r: rr(3.5, 5.5) }), tone > 0.42 ? ramp([P.sk3, P.sk4, P.sk6, P.sk7], (tone - 0.4) * 3) : ramp([P.ink, BRASS[0], BRASS[1], [84, 70, 86]], tone * 3.2), a[0], a[1], b[0], b[1], { p: rr(0.7, 1), wob: 1.2, bow: 0.004 });
+    }
+    for (const t of [sc[0], sc[1]]) { const a = at(t, -r - 1), m = at(t + 0.008, 0), b = at(t, r + 1); C(tool('pencilS', { r: 2.4 }), P.ink, [a[0], a[1], m[0], m[1], b[0], b[1]], { p: 0.9, wob: 0.8 }); const a2 = at(t + 0.012, -r), b2 = at(t + 0.016, -r * 0.2); L(tool('pencil', { r: 1.6 }), P.sk6, a2[0], a2[1], b2[0], b2[1], { p: 0.6, wob: 0.6 }); }
+    const e0 = at(sc[0], -r), e1 = at(sc[1], -r), f0 = at(sc[0], r), f1 = at(sc[1], r);
+    L(tool('pencilS', { r: 2.2 }), P.ink, f0[0], f0[1], f1[0], f1[1], { p: 0.9, wob: 1.2, bow: 0.004 }); L(tool('pencilS', { r: 2 }), P.sk4, e0[0], e0[1], e1[0], e1[1], { p: 0.5, wob: 1.2, bow: 0.004 });
+  }
+  // the object glass, a dark eye with one cold glint
+  const c = at(1.0, 0), ang = Math.atan2(ny, nx), ell = (rx, ry, a0, a1) => { const o = []; for (let i = 0; i <= 8; i++) { const a = a0 + (a1 - a0) * i / 8, ex = Math.cos(a) * rx, ey = Math.sin(a) * ry; o.push(c[0] + ux * ex + nx * ey, c[1] + uy * ex + ny * ey); } return o; };
+  for (let k = 0; k < 9; k++) { const p = at(1.0 + rr(-0.012, 0.012), rr(-27, 27)); dot(tool('ptip', { r: rr(5, 8) }), pick([P.ink, P.sk0, P.sk1]), p[0], p[1], 1); }
+  C(tool('pencilS', { r: 2.6 }), P.ink, ell(13, 37, 0, TAU), { p: 0.9, wob: 0.8 }); C(tool('pencilS', { r: 2.2 }), P.sk6, ell(13, 37, 3.4, 4.6), { p: 0.8, wob: 0.6, env: 1 });
+  dot(tool('chalk', { r: 2.4 }), P.white, c[0] - 3, c[1] - 12, 1);
+  const g1 = at(0.72, -19), g2 = at(0.93, -19); L(tool('chalk', { r: 2.2 }), P.sk7, g1[0], g1[1], g2[0], g2[1], { p: 0.8, wob: 1, env: 1 });
+  const g3 = at(0.38, -15), g4 = at(0.55, -15); L(tool('pencilS', { r: 2 }), P.sk6, g3[0], g3[1], g4[0], g4[1], { p: 0.6, wob: 1, env: 1 });
+});
+
+// small things that say someone lives here: the window catch, a box of matches
+stage('details', function () {
+  const pcS = (r) => tool('pencilS', { r: r || 2.4 }), pcl = (r) => tool('pencil', { r: r || 1.6 });
+  // --- brass casement catch on the mullion nearest the lamp
+  const cx = 1393, cy = 1128;
+  for (let k = 0; k < 10; k++) L(tool('char', { r: 4 }), P.ink, cx + 16 + rr(-4, 10), cy - 66 + rr(0, 110), cx + 34 + rr(0, 14), cy - 84 + rr(0, 110), { p: rr(0.4, 0.75), wob: 1 });   // its shadow, thrown up and away from the lamp
+  for (let k = 0; k < 22; k++) { const y = cy - 58 + rr(0, 116), u = rr(-1, 1); L(tool('ptip', { r: rr(3, 4.5) }), ramp(BRASS, 0.42 + 0.3 * Math.exp(-Math.pow((u + 0.4) / 0.3, 2)) - 0.15 * u + rr(-0.06, 0.06)), cx + u * 15, y - rr(4, 14), cx + u * 15 + rr(-1, 1), y + rr(4, 14), { p: rr(0.75, 1), wob: 0.8 }); }
+  C(pcS(2.3), P.ink, [cx - 17, cy - 56, cx - 18, cy, cx - 17, cy + 58, cx - 8, cy + 66, cx + 10, cy + 66, cx + 18, cy + 56, cx + 19, cy, cx + 18, cy - 56, cx + 8, cy - 66, cx - 9, cy - 66, cx - 17, cy - 56], { p: 0.85, wob: 1 });
+  for (const sy of [-44, 46]) { dot(tool('char', { r: 2.6 }), P.ink, cx + rr(-1, 1), cy + sy, 1); dot(pcl(1.3), P.w6, cx - 2, cy + sy - 2, 0.9); }
+  const hdl = [cx + 2, cy - 4, cx - 22, cy + 10, cx - 50, cy + 34, cx - 70, cy + 66, cx - 74, cy + 92];
+  C(tool('ptip', { r: 6.5 }), BRASS[2], hdl, { p: 1, wob: 1, env: 2 }); C(tool('ptip', { r: 4 }), BRASS[4], hdl.map((v, i) => v + (i % 2 ? -2 : -2)), { p: 0.9, wob: 1, env: 1 });
+  C(pcS(2), P.ink, hdl.map((v, i) => v + (i % 2 ? 5 : 6)), { p: 0.8, wob: 1 }); C(pcl(1.5), P.w6, hdl.slice(2, 8).map((v, i) => v + (i % 2 ? -4 : -4)), { p: 0.8, wob: 0.8, env: 1 });
+  for (let k = 0; k < 7; k++) dot(tool('ptip', { r: rr(5, 8) }), ramp(BRASS, rr(0.35, 0.7)), cx - 75 + rr(-4, 4), cy + 100 + rr(-4, 4), 1);
+  C(pcS(2), P.ink, arcPts(cx - 75, cy + 100, 12, 12, 0.3, 4.2, 6), { p: 0.8, wob: 0.6 }); dot(tool('chalk', { r: 2 }), P.white, cx - 79, cy + 96, 1);
+  // --- a box of matches by the lamp, one struck
+  const q = [[716, 1972], [800, 1964], [816, 1996], [728, 2006]], th = 15;
+  for (let k = 0; k < 9; k++) L(tool('char', { r: 3.5 }), pick([P.ink, P.s1]), q[0][0] - rr(4, 40), q[0][1] + rr(6, 44), q[3][0] - rr(0, 20), q[3][1] + rr(4, 20), { p: rr(0.4, 0.75), wob: 1 });
+  for (let k = 0; k < 16; k++) { const t = rr(0.04, 0.96), a = [lerp(q[0][0], q[3][0], t), lerp(q[0][1], q[3][1], t)], b = [lerp(q[1][0], q[2][0], t), lerp(q[1][1], q[2][1], t)]; L(pcS(2.6), t > 0.3 && t < 0.7 ? pick([[226, 60, 50], [200, 44, 44]]) : pick([P.w5, P.w6, P.w4]), a[0] + 2, a[1], b[0] - 2, b[1], { p: rr(0.7, 1), wob: 0.8 }); }
+  for (let k = 0; k < 7; k++) { const t = rr(0, 1); L(pcS(2.6), pick([P.s1, P.s2, P.w0]), lerp(q[3][0], q[2][0], t) - 6, lerp(q[3][1], q[2][1], t) + rr(3, th - 2), lerp(q[3][0], q[2][0], t) + 14, lerp(q[3][1], q[2][1], t) + rr(3, th - 2) - 1, { p: rr(0.7, 1), wob: 0.6 }); }
+  C(pcl(1.7), P.ink, [q[0][0], q[0][1], q[1][0], q[1][1], q[2][0], q[2][1], q[2][0] + 1, q[2][1] + th, q[3][0] + 1, q[3][1] + th, q[3][0], q[3][1], q[0][0], q[0][1]], { p: 0.85, wob: 0.9 });
+  L(pcl(1.5), P.ink, q[3][0], q[3][1], q[2][0], q[2][1], { p: 0.7, wob: 0.8 }); L(pcl(1.4), P.w6, q[0][0] + 3, q[0][1] + 2, q[1][0] - 3, q[1][1] + 2, { p: 0.7, wob: 0.6 });
+  // matches: one fresh, one burnt and bent
+  L(pcS(2.2), P.w6, 846, 2014, 908, 1992, { p: 0.9, wob: 0.6, env: 2 }); dot(pcS(2.6), [200, 44, 44], 910, 1991, 1); L(pcl(1.4), P.s1, 848, 2019, 906, 1998, { p: 0.5, wob: 0.6 });
+  C(pcS(2), [150, 120, 90], [866, 1958, 890, 1950, 908, 1946], { p: 0.8, wob: 0.6 }); C(pcS(2.2), P.ink, [908, 1946, 920, 1941, 928, 1933], { p: 0.95, wob: 0.6 }); L(pcl(1.4), P.s1, 868, 1963, 906, 1951, { p: 0.4, wob: 0.6 });
+});
+
+// =====================================================================================
+// The cat. Fat, orange, striped, and entirely asleep. Built the way a pastellist builds
+// fur: a pressed underpainting, a thumb through it, then thousands of short pencil
+// strokes that follow the lie of the coat, dark first, lights last.
+// =====================================================================================
+const FUR = [[46, 26, 46], [86, 42, 66], [130, 54, 52], [176, 80, 36], [226, 118, 40], [246, 150, 54], [255, 188, 84], [255, 220, 140], [255, 242, 200]];
+const FURS = [[40, 22, 42], [70, 32, 54], [106, 38, 44], [148, 56, 30], [192, 86, 30], [224, 120, 42], [244, 158, 68], [252, 196, 110]];   // in a stripe
+const CREAM = [[58, 42, 72], [110, 78, 108], [168, 122, 128], [222, 170, 140], [246, 208, 160], [255, 232, 190], [255, 248, 226]];
+const COOLRIM = [[96, 104, 176], [150, 160, 226], [200, 212, 250], [240, 244, 255]];
+const LC = (function () { const v = [0.42, -0.78, -0.32], l = Math.hypot(v[0], v[1], v[2]); return [v[0] / l, v[1] / l, v[2] / l]; })();
+const SH = { warm: 0, rim: 0, f: 0, gx: 0, gy: 0 };
+
+// form and light for one part of the cat
+function catShade(pt, x, y) {
+  const B = pt.B, zh = pt.zh, e = pt.e || 6, pw = 0.62;
+  const f0 = Math.pow(sstep(0.4, 1.0, B.at(x, y)), pw);
+  const gx = (Math.pow(sstep(0.4, 1.0, B.at(x + e, y)), pw) - Math.pow(sstep(0.4, 1.0, B.at(x - e, y)), pw)) / (2 * e) * zh;
+  const gy = (Math.pow(sstep(0.4, 1.0, B.at(x, y + e)), pw) - Math.pow(sstep(0.4, 1.0, B.at(x, y - e)), pw)) / (2 * e) * zh;
+  const nl = Math.sqrt(gx * gx + gy * gy + 1), nx = -gx / nl, ny = -gy / nl, nz = 1 / nl;
+  const z = pt.z0 + zh * f0, lx = FLAME[0] - x, ly = FLAME[1] - 40 - y, lz = 680 - z, d = Math.sqrt(lx * lx + ly * ly + lz * lz);
+  let dif = (nx * lx + ny * ly + nz * lz) / d; if (dif < 0) dif = 0;
+  const att = 1 / (1 + Math.pow(d / 2300, 2));
+  let warm = dif * att * 1.95 + 0.06 + 0.1 * Math.max(0, ny) * sstep(1700, 1900, y);
+  if (pt.shadow) warm *= 1 - pt.shadow(x, y);
+  let rim = nx * LC[0] + ny * LC[1] + nz * LC[2]; rim = rim > 0 ? Math.pow(rim, 1.4) : 0;
+  SH.warm = warm; SH.rim = rim * (pt.rimK === undefined ? 1 : pt.rimK) * sstep(0.62, 0.3, f0); SH.f = f0; SH.gx = gx; SH.gy = gy;
+  return SH;
+}
+// two-tone it a little, the way a cel painter would: a readable edge between light and shade
+function celTone(t) { return lerp(t, sstep(0.16, 0.4, t) * 0.72 + 0.08 + 0.2 * sstep(0.55, 0.9, t), 0.5); }
+
+const HIP = [2668, 1716], NOSE = [1706, 1748];
+let TAILP = null;
+function tailNear(x, y) { let best = 1e9, bi = 0; for (let i = 0; i < TAILP.length; i++) { const q = TAILP[i], d = (x - q[0]) * (x - q[0]) + (y - q[1]) * (y - q[1]); if (d < best) { best = d; bi = i; } } return bi; }
+function catParts() {
+  TAILP = tailPts(90);
+  const tangent = (gx, gy, bx, by, w) => { let tx = -gy, ty = gx; const l = Math.hypot(tx, ty); if (l < 1e-4) return Math.atan2(by, bx); tx /= l; ty /= l; if (tx * bx + ty * by < 0) { tx = -tx; ty = -ty; } const k = Math.min(1, l * w); return Math.atan2(ty * k + by * (1 - k), tx * k + bx * (1 - k)); };
+  return {
+    earR: { m: M.cEarR, B: M.cEarR, flat: true, z0: 150, zh: 10, len: [18, 40], dir: (x, y) => Math.atan2(1328 - 1500, 1918 - 1880) + gauss() * 0.15, cream: () => 0, stripe: () => 0, tone: (x, y) => 0.4 + 0.25 * sstep(1930, 1790, x), rim: (x, y) => 0.5 * sstep(1860, 1930, x) },
+    body: { m: M.cBody, B: M.cBodyB, z0: 0, zh: 330, len: [50, 120],
+      dir: (x, y, s) => tangent(s.gx, s.gy, 0.88, 0.42, 2.2),
+      cream: (x, y) => 0,
+      stripe: (x, y) => { const s = (x - 1880) + 0.5 * (y - 1300) + 40 * Math.sin(y / 74 + 1.3) + 26 * Math.sin(x / 150), b = s / 124 - Math.floor(s / 124); return sstep(0.0, 0.1, b) * sstep(0.46, 0.34, b) * sstep(0.28, 0.5, vn(x * 0.005, y * 0.012, 31) + 0.18) * sstep(1900, 1780, y); },
+      shadow: (x, y) => Math.min(0.75, 0.75 * M.cHeadB.at(x - 120, y + 24) + 0.55 * M.cHaunchB.at(x - 70, y + 30) * sstep(2400, 2520, x)) },
+    haunch: { m: M.cHaunch, B: M.cHaunchB, z0: 110, zh: 230, len: [44, 100], rimK: 0.3,
+      dir: (x, y, s) => { const a = Math.atan2(y - HIP[1], x - HIP[0]) + Math.PI / 2 + 0.25; return Math.atan2(Math.sin(a) * 0.68 + 0.42 * 0.32, Math.cos(a) * 0.68 + 0.9 * 0.32); },   // round the hip, but not a whirlpool
+      cream: () => 0,
+      stripe: (x, y) => { const d = Math.hypot(x - HIP[0] + 60, (y - HIP[1]) * 1.1 - 40), a = Math.atan2(y - HIP[1], x - HIP[0]), s = (a + Math.PI) * 300 + d * 0.2, b = s / 150 - Math.floor(s / 150); return sstep(0.0, 0.12, b) * sstep(0.44, 0.32, b) * sstep(60, 130, d) * sstep(0.3, 0.5, vn(x * 0.006, y * 0.006, 37) + 0.2); },
+      shadow: (x, y) => 0 },
+    head: { m: M.cHead, B: M.cHeadB, z0: 190, zh: 210, len: [16, 44],
+      dir: (x, y) => Math.atan2(y - NOSE[1], x - NOSE[0]),
+      cream: (x, y) => Math.max(sstep(1.0, 0.55, Math.hypot((x - 1670) / 190, (y - 1806) / 92)), 0.6 * sstep(1.0, 0.6, Math.hypot((x - 1716) / 60, (y - 1716) / 50))),
+      stripe: (x, y) => { // the M on the brow, bars back from the eyes
+        let s = 0; for (const k of [-1, 0, 1]) { const cx = 1722 + k * 44 + (1650 - y) * k * 0.2; s = Math.max(s, sstep(15, 6, Math.abs(x - cx)) * sstep(1642, 1610, y) * sstep(1470, 1510, y)); }
+        s = Math.max(s, sstep(11, 4, Math.abs((y - 1640) + (x - 1560) * 0.42)) * sstep(1600, 1560, x) * sstep(1490, 1520, x));
+        s = Math.max(s, sstep(11, 4, Math.abs((y - 1618) - (x - 1880) * 0.36)) * sstep(1850, 1890, x) * sstep(1960, 1930, x));
+        s = Math.max(s, sstep(10, 4, Math.abs((y - 1700) - (x - 1890) * 0.1)) * sstep(1860, 1900, x));
+        return s; },
+      shadow: (x, y) => 0.7 * M.cPawB.at(x - 16, y - 26) },
+    earL: { m: M.cEarL, B: M.cEarL, flat: true, z0: 200, zh: 10, len: [16, 40], dir: (x, y) => Math.atan2(1340 - 1500, 1534 - 1590) + gauss() * 0.15, cream: () => 0, stripe: () => 0, tone: (x, y) => 0.62 + 0.3 * sstep(1520, 1680, x), rim: () => 0 },
+    tail: { m: M.cTail, B: M.cTailB, z0: 280, zh: 70, e: 4, len: [26, 60], rimK: 0.3,
+      dir: (x, y) => { const i = tailNear(x, y), a = TAILP[Math.max(0, i - 1)], b = TAILP[Math.min(TAILP.length - 1, i + 1)]; return Math.atan2(b[1] - a[1], b[0] - a[0]) + 0.25 * (chance(0.5) ? 1 : -1); },
+      cream: (x, y) => sstep(0.86, 0.94, tailNear(x, y) / (TAILP.length - 1)),
+      stripe: (x, y) => { const t = tailNear(x, y) / (TAILP.length - 1) * 12.2, b = t - Math.floor(t); return sstep(0.02, 0.14, b) * sstep(0.5, 0.38, b) * sstep(0.88, 0.8, t / 12.2); },
+      shadow: (x, y) => 0.88 * sstep(2680, 2860, x) },   // its root lies in the body's own shadow
+    paw: { m: M.cPaw, B: M.cPawB, z0: 340, zh: 70, e: 4, len: [14, 36], rimK: 0.2,
+      dir: (x, y) => Math.PI + 0.16 + gauss() * 0.1,
+      cream: (x, y) => sstep(1900, 1790, x), stripe: (x, y) => sstep(0.5, 0.6, Math.sin(x / 13)) * sstep(1850, 1900, x) * 0.8, shadow: () => 0 },
+  };
+}
+
+function furColor(pt, x, y, s, lift) {
+  let tone = pt.flat ? pt.tone(x, y) * (0.55 + 0.9 * lampI(x, y)) : celTone(s.warm);
+  tone += (lift || 0);
+  const cr = pt.cream(x, y), st = pt.stripe(x, y);
+  if (rnd() < cr) return ramp(CREAM, tone * 1.02 + 0.02);
+  if (rnd() < st) return ramp(FURS, tone * 0.8);
+  return ramp(FUR, tone);
+}
+
+stage('cat', function () {
+  const parts = catParts();
+  const soft2 = (mk) => { const o = { x0: mk.x0, y0: mk.y0, w: mk.w, h: mk.h, m: new Uint8Array(mk.m.length) }; for (let i = 0; i < mk.m.length; i++) o.m[i] = Math.min(255, mk.m[i] * 2.2); return o; };
+  const order = ['earR', 'body', 'haunch', 'earL', 'head', 'tail', 'paw'];
+  for (const name of order) {
+    const pt = parts[name], mk = pt.m, inside = (x, y) => mk.at(x, y) > 0.5;
+    // the clip lets fur run a few pixels past the edge: coats are soft
+    const fuzzy = mask((c) => { c.drawImage ? 0 : 0; }, [mk.x0, mk.y0, mk.x0 + mk.w, mk.y0 + mk.h]);   // placeholder to size; filled below
+    { const bl = boxBlur8(mk.m, mk.w, mk.h, 5); for (let i = 0; i < bl.length; i++) fuzzy.m[i] = Math.min(255, bl[i] * 2.1); }
+    CLIP = clipAdd(clipNew(0), fuzzy);
+    const X0 = mk.x0, Y0 = mk.y0, X1 = mk.x0 + mk.w, Y1 = mk.y0 + mk.h;
+    let bx0 = X1, by0 = Y1, bx1 = X0, by1 = Y0;
+    for (let y = Y0; y < Y1; y += 8) for (let x = X0; x < X1; x += 8) if (inside(x, y)) { if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y; }
+    const big = name === 'body' || name === 'haunch';
+    // 0. underpainting with the side of a stick, pressed
+    const g0 = big ? 24 : 15;
+    for (let y = by0; y <= by1 + g0; y += g0) for (let x = bx0; x <= bx1 + g0; x += g0) {
+      const cx = x + rr(-0.5, 0.5) * g0, cy = y + rr(-0.5, 0.5) * g0; if (!inside(cx, cy)) continue;
+      const s = catShade(pt, cx, cy), a = pt.dir(cx, cy, s) + gauss() * 0.2, len = rr(pt.len[0], pt.len[1]) * 1.3;
+      handLine(cx - Math.cos(a) * len / 2, cy - Math.sin(a) * len / 2, cx + Math.cos(a) * len / 2, cy + Math.sin(a) * len / 2, { p: rr(0.8, 1.05), wob: 2, step: 4, bow: 0.06 });
+      stroke(tool('pside', { r: big ? rr(12, 22) : rr(7, 12), K: 0.62 }), furColor(pt, cx, cy, s, -0.04));
+    }
+    // a thumb along the coat
+    const ns = big ? 70 : 22;
+    for (let i = 0; i < ns; i++) { const cx = rr(bx0, bx1), cy = rr(by0, by1); if (!inside(cx, cy)) continue; const s = catShade(pt, cx, cy), a = pt.dir(cx, cy, s) + gauss() * 0.2, len = rr(60, 160) * (big ? 1 : 0.5); handLine(cx, cy, cx + Math.cos(a) * len, cy + Math.sin(a) * len, { p: 1, env: 0, wob: 4 }); smudge(big ? rr(16, 28) : rr(9, 14), rr(0.35, 0.55), 0.3); }
+    // 1..3 fur: darks and stripes, then the local colour, then the lights
+    const layers = [{ g: big ? 13 : 9, lift: -0.13, sel: (s, st) => st > 0.3 || s.warm < 0.34, p: [0.55, 0.95], r: [2.6, 3.8] }, { g: big ? 10 : 7.5, lift: 0, sel: () => true, p: [0.5, 0.95], r: [2.3, 3.4] }, { g: big ? 11 : 8, lift: 0.1, sel: (s, st) => s.warm > 0.3 && st < 0.5, p: [0.6, 1.02], r: [2.0, 3.0] }];
+    for (const ly of layers) {
+      for (let y = by0; y <= by1 + ly.g; y += ly.g) for (let x = bx0; x <= bx1 + ly.g; x += ly.g) {
+        const cx = x + rr(-0.6, 0.6) * ly.g, cy = y + rr(-0.6, 0.6) * ly.g; if (!inside(cx, cy)) continue;
+        const s = catShade(pt, cx, cy), st = pt.stripe(cx, cy); if (!ly.sel(s, st)) continue;
+        const a = pt.dir(cx, cy, s) + gauss() * 0.16, len = rr(pt.len[0], pt.len[1]);
+        const col = furColor(pt, cx, cy, s, ly.lift + rr(-0.03, 0.03));
+        handLine(cx - Math.cos(a) * len * 0.4, cy - Math.sin(a) * len * 0.4, cx + Math.cos(a) * len * 0.6, cy + Math.sin(a) * len * 0.6, { p: rr(ly.p[0], ly.p[1]), env: pick([0, 0, 0, 1]), wob: 0.9, bow: 0.09 });
+        stroke(tool('pencilS', { r: rr(ly.r[0], ly.r[1]) }), col);
+      }
+    }
+    // tabby stripes, restated as bands of darker fur across the lie of the coat
+    if (name === 'body') for (let k = 0; k < 9; k++) {
+      const x0 = 2000 + k * 106 + rr(-16, 16); let yt = 1150; while (yt < 1700 && mk.at(x0, yt) < 0.5) yt += 4;
+      const Ls = rr(230, 380) * (1 - 0.35 * Math.abs(k - 4) / 4), wdt = rr(11, 19), bend = rr(40, 90);
+      for (let t = 0.02; t < 1; t += rr(0.012, 0.022)) {
+        const cx = x0 + bend * t + 26 * Math.sin(t * 2.4 + k) + gauss() * wdt * (1 - 0.6 * t), cy = yt + 12 + t * Ls; if (!inside(cx, cy)) continue;
+        const s = catShade(pt, cx, cy), a = pt.dir(cx, cy, s) + gauss() * 0.14, len = rr(26, 56);
+        handLine(cx - Math.cos(a) * len * 0.4, cy - Math.sin(a) * len * 0.4, cx + Math.cos(a) * len * 0.6, cy + Math.sin(a) * len * 0.6, { p: rr(0.55, 1) * (1 - 0.5 * t), env: 0, wob: 0.9, bow: 0.09 });
+        stroke(tool('pencilS', { r: rr(2.4, 3.6) }), ramp(FURS, celTone(s.warm) * 0.74 + rr(-0.04, 0.04)));
+      }
+    }
+    if (name === 'haunch') for (const rad of [124, 196]) for (let a0 = -2.6; a0 < 0.2; a0 += rr(0.012, 0.03)) {
+      if (vn(a0 * 2.2, rad, 71) < 0.3) continue;   // broken, like real stripes
+      const cx = HIP[0] - 30 + Math.cos(a0) * rad * 1.05 + gauss() * 11, cy = HIP[1] + 20 + Math.sin(a0) * rad + gauss() * 11; if (!inside(cx, cy)) continue;
+      const s = catShade(pt, cx, cy), a = pt.dir(cx, cy, s) + gauss() * 0.16, len = rr(26, 54);
+      handLine(cx - Math.cos(a) * len * 0.5, cy - Math.sin(a) * len * 0.5, cx + Math.cos(a) * len * 0.5, cy + Math.sin(a) * len * 0.5, { p: rr(0.5, 0.95), env: 0, wob: 0.9, bow: 0.09 });
+      stroke(tool('pencilS', { r: rr(2.4, 3.4) }), ramp(FURS, celTone(s.warm) * 0.74));
+    }
+    // a few strokes of pure colour for the eye to mix: lemon and rose in the light, blue and teal in the shade
+    for (let y = by0; y <= by1; y += 30) for (let x = bx0; x <= bx1; x += 30) {
+      const cx = x + rr(-15, 15), cy = y + rr(-15, 15); if (!inside(cx, cy)) continue;
+      const s = catShade(pt, cx, cy), a = pt.dir(cx, cy, s) + gauss() * 0.2, len = rr(pt.len[0], pt.len[1]) * 0.8;
+      const col = s.warm > 0.5 ? pick([[255, 228, 124], [255, 174, 124], [250, 124, 64], [255, 240, 190]]) : s.warm < 0.26 ? pick([[70, 62, 134], [36, 92, 112], [150, 60, 96], [96, 78, 160]]) : pick([[214, 84, 52], [236, 150, 90]]);
+      handLine(cx, cy, cx + Math.cos(a) * len, cy + Math.sin(a) * len, { p: rr(0.4, 0.75), env: 0, wob: 0.9, bow: 0.09 }); stroke(tool('pencilS', { r: rr(2, 2.8) }), col);
+    }
+    // 4. cold light from the storm along whatever faces the glass, warm glints on the lamp side
+    if (!pt.flat) for (let y = by0; y <= by1; y += 7) for (let x = bx0; x <= bx1; x += 7) {
+      const cx = x + rr(-3, 3), cy = y + rr(-3, 3); if (!inside(cx, cy)) continue;
+      const s = catShade(pt, cx, cy);
+      if (s.rim > 0.36 && rnd() < s.rim * 0.45 * sstep(1900, 2500, cx + 300 * (pt.rimK === undefined ? 1 : 0))) { const a = pt.dir(cx, cy, s) + gauss() * 0.2, len = rr(pt.len[0], pt.len[1]) * 0.7; handLine(cx, cy, cx + Math.cos(a) * len, cy + Math.sin(a) * len, { p: rr(0.4, 0.9) * Math.min(1, s.rim * 1.3), env: 0, wob: 0.8, bow: 0.1 }); stroke(tool('pencilS', { r: rr(2, 2.8) }), ramp(COOLRIM, s.rim * 1.25 + rr(-0.15, 0.1))); }
+      else if (s.warm > 0.74 && chance(0.3)) { const a = pt.dir(cx, cy, s) + gauss() * 0.2, len = rr(pt.len[0], pt.len[1]) * 0.6; handLine(cx, cy, cx + Math.cos(a) * len, cy + Math.sin(a) * len, { p: rr(0.6, 1), env: 0, wob: 0.8, bow: 0.1 }); stroke(tool('pencilS', { r: rr(1.9, 2.6) }), pick([P.w6, P.w5, P.white, CREAM[6]])); }
+    }
+    else for (let i = 0; i < 26; i++) { const cx = rr(bx0, bx1), cy = rr(by0, by1); if (!inside(cx, cy)) continue; const r = pt.rim(cx, cy); if (rnd() > r) continue; L(tool('pencilS', { r: 2.2 }), ramp(COOLRIM, rr(0.3, 0.9)), cx, cy, cx + rr(-8, 8), cy - rr(14, 34), { p: rr(0.4, 0.8), env: 0, wob: 0.8 }); }
+    CLIP = null;
+  }
+});
+
+stage('catdetail', function () {
+  const pc = (r) => tool('pencilS', { r: r || 2.6 }), DK = [52, 26, 40], SIEN = [112, 44, 38];
+  // --- contour: firm and dark underneath and on the shadow side, let go on the lit side
+  const line = (pts, col, p, r, pw) => C(pc(r), col, pts, { p, wob: 1.6, pw, env: pick([1, 2]) });
+  const body = CAT.body, bl = (i0, i1) => { const o = []; for (let i = i0; i <= i1; i++) { const k = ((i % 15) + 15) % 15; o.push(body[2 * k], body[2 * k + 1]); } return o; };
+  line(bl(3, 9), DK, 0.75, 2.8); line(bl(5, 9), P.ink, 0.6, 2.4);              // over the back and down the rump
+  line(bl(1, 4), SIEN, 0.5, 2.4);                                              // shoulder to the top of the back, lighter
+  const hn = CAT.haunch, hl = (i0, i1) => { const o = []; for (let i = i0; i <= i1; i++) { const k = ((i % 10) + 10) % 10; o.push(hn[2 * k], hn[2 * k + 1]); } return o; };
+  line(hl(0, 4), DK, 0.7, 2.6); line(hl(0, 3), SIEN, 0.5, 2.2);                // the thigh's upper curve
+  for (let k = 0; k < 14; k++) { const t = rr(0.05, 0.9), i = Math.floor(t * 4), f = t * 4 - i, x = lerp(hn[2 * i], hn[2 * i + 2], f), y = lerp(hn[2 * i + 1], hn[2 * i + 3], f); L(pc(2.4), pick([DK, SIEN, FUR[1]]), x + rr(-8, 4), y + rr(-10, 2), x + rr(14, 40), y + rr(-6, 16), { p: rr(0.4, 0.8), env: 0, wob: 0.8 }); }
+  const hd = CAT.head, hdl = (i0, i1) => { const o = []; for (let i = i0; i <= i1; i++) { const k = ((i % 12) + 12) % 12; o.push(hd[2 * k], hd[2 * k + 1]); } return o; };
+  line(hdl(5, 8), DK, 0.85, 2.8); line(hdl(6, 8), P.ink, 0.5, 2.2);            // the head's far cheek, against the body
+  line(hdl(8, 12), SIEN, 0.6, 2.4); line(hdl(0, 2), SIEN, 0.45, 2.2);          // chin, near cheek
+  // shadow the head throws back onto the shoulder: hatched
+  hatchField(pc(2.6), 1900, 1480, 2140, 1900, { cell: 52, ang: 1.15, angJit: 0.12, len: 70, n: 8, gap: 7, mask: (x, y) => (M.cBody.at(x, y) > 0.5 && M.cHead.at(x, y) < 0.5 && M.cHeadB.at(x - 96, y + 20) > 0.42) ? 1 : 0, p: 0.6, colFn: () => pick([DK, FUR[1], P.s1, FURS[2]]) });
+  // tail: both edges, the under one heavy
+  const tp = tailPts(22), up = [], dn = [];
+  for (let i = 0; i < tp.length; i++) { const a = tp[Math.max(0, i - 1)], b = tp[Math.min(tp.length - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, sgn = ny > 0 ? 1 : -1; dn.push(tp[i][0] + nx * sgn * tp[i][2], tp[i][1] + ny * sgn * tp[i][2]); up.push(tp[i][0] - nx * sgn * tp[i][2], tp[i][1] - ny * sgn * tp[i][2]); }
+  line(up.slice(8), DK, 0.7, 2.6); line(dn.slice(6), P.ink, 0.8, 2.8);
+  // --- ears: pink inside, pale tufts, dark rims
+  const ear = (pts, tip, inner, lit) => {
+    for (let k = 0; k < 16; k++) { const t = rr(0.1, 0.8), bx = lerp(inner[0], inner[2], rr(0, 1)), by = lerp(inner[1], inner[3], rr(0, 1)); L(pc(2.8), ramp([[110, 54, 70], [176, 96, 100], [228, 146, 132], [250, 190, 160]], lit + rr(-0.2, 0.2)), bx, by, lerp(bx, tip[0], t), lerp(by, tip[1], t), { p: rr(0.6, 0.95), env: 0, wob: 0.8 }); }
+    for (let k = 0; k < 9; k++) { const bx = lerp(inner[0], inner[2], rr(0, 1)), by = lerp(inner[1], inner[3], rr(0, 1)); L(tool('pencil', { r: 1.6 }), ramp(CREAM, 0.6 + lit * 0.4), bx, by, lerp(bx, tip[0], rr(0.3, 0.6)) + rr(-10, 10), lerp(by, tip[1], rr(0.3, 0.6)), { p: rr(0.5, 0.9), env: 0, wob: 0.6, bow: 0.15 }); }
+    C(pc(2.6), DK, pts, { p: 0.8, wob: 1.2 });
+  };
+  ear([1522, 1551, 1513, 1424, 1534, 1340, 1604, 1378, 1688, 1443], [1540, 1356], [1548, 1520, 1650, 1462], 0.75);
+  ear([1774, 1440, 1861, 1376, 1918, 1328, 1940, 1412, 1933, 1524], [1912, 1346], [1826, 1440, 1916, 1500], 0.35);
+  C(pc(2.2), P.w6, [1516, 1420, 1532, 1348, 1596, 1376], { p: 0.7, wob: 1, env: 1 });      // lamp on the near ear's edge
+  C(pc(2.2), COOLRIM[2], [1922, 1334, 1942, 1410, 1936, 1500], { p: 0.7, wob: 1, env: 1 }); // storm on the far ear's edge
+  // --- the face: two closed eyes, and that is all it needs
+  const eye = (pts) => { C(pc(4.4), DK, pts, { p: 1.05, wob: 0.8, env: 1 }); C(pc(2.4), P.ink, pts.map((v, i) => v + (i % 2 ? 1.5 : 0)), { p: 0.85, wob: 0.6, env: 1 }); C(tool('pencil', { r: 1.6 }), CREAM[5], pts.map((v, i) => v + (i % 2 ? 8 : 0)), { p: 0.45, wob: 0.8, env: 1 }); };
+  eye([1576, 1648, 1596, 1666, 1622, 1676, 1650, 1678, 1668, 1672]);
+  eye([1768, 1668, 1790, 1672, 1816, 1664, 1838, 1650, 1856, 1632]);
+  for (const e of [[1580, 1648, -1], [1856, 1632, 1]]) for (let k = 0; k < 3; k++) L(tool('pencil', { r: 1.6 }), DK, e[0], e[1], e[0] + e[2] * rr(10, 22), e[1] - rr(2, 12) + k * 4, { p: 0.6, env: 0, wob: 0.5 });
+  // the bridge of the nose going under the paw
+  C(pc(2.2), SIEN, [1690, 1670, 1696, 1700, 1700, 1722], { p: 0.45, wob: 1, env: 0 }); C(pc(2.2), SIEN, [1742, 1668, 1738, 1698, 1732, 1720], { p: 0.4, wob: 1, env: 0 });
+  // --- the paw laid over the nose: outline, toes, a shadow under it
+  const pw = CAT.paw, pl = (i0, i1) => { const o = []; for (let i = i0; i <= i1; i++) { const k = ((i % 11) + 11) % 11; o.push(pw[2 * k], pw[2 * k + 1]); } return o; };
+  line(pl(4, 9), DK, 0.85, 2.8); line(pl(1, 4), SIEN, 0.6, 2.4);
+  for (const t of [[1606, 1752, 1634, 1750, 1650, 1762], [1600, 1780, 1630, 1782, 1648, 1794], [1618, 1806, 1642, 1806, 1656, 1816]]) C(pc(2.3), [150, 96, 100], t, { p: 0.7, wob: 0.8, env: 0 });
+  hatchField(pc(2.4), 1600, 1800, 2000, 1900, { cell: 44, ang: 0.3, len: 50, n: 7, gap: 6, mask: (x, y) => (M.cHead.at(x, y) > 0.5 && M.cPaw.at(x, y) < 0.5 && M.cPaw.at(x - 6, y - 22) > 0.5) ? 1 : 0, p: 0.6, colFn: () => pick([CREAM[1], CREAM[2], [120, 70, 90]]) });
+  // --- whiskers: the last thing, one breath each
+  for (const w of [[1560, 1790, 1470, 1760, 1372, 1752], [1556, 1802, 1462, 1800, 1366, 1818], [1562, 1814, 1476, 1846, 1392, 1888], [1570, 1778, 1494, 1728, 1420, 1690]]) C(tool('pencil', { r: 1.7 }), P.white, w, { p: rr(0.6, 0.85), wob: 1.2, env: 0 });
+  for (const w of [[1660, 1640, 1640, 1590, 1600, 1548], [1676, 1636, 1668, 1582, 1650, 1530], [1776, 1630, 1800, 1578, 1840, 1540]]) C(tool('pencil', { r: 1.3 }), CREAM[5], w, { p: rr(0.16, 0.3), wob: 1, env: 0 });
+  for (const w of [[1850, 1790, 1930, 1770, 2010, 1772], [1852, 1804, 1936, 1806, 2004, 1824]]) C(tool('pencil', { r: 1.5 }), CREAM[5], w, { p: rr(0.3, 0.5), wob: 1.2, env: 0 });
+  // --- stray guard hairs standing up off the back, catching the storm light and the lamp
+  for (let i = 0; i < 96; i++) {
+    const t = Math.pow(rnd(), 0.8) * (0.7 + 0.3 * vn(i * 0.37, 2, 91)), k = 1 + t * 7, i0 = Math.floor(k), f = k - i0, x = lerp(body[2 * i0], body[2 * i0 + 2], f), y = lerp(body[2 * i0 + 1], body[2 * i0 + 3], f);
+    const warm = x < 2200, a = -Math.PI / 2 + (x - 2400) / 900 + 0.45 + gauss() * 0.45, len = rr(6, 20) * (chance(0.2) ? 2 : 1);
+    L(tool('pencil', { r: 1.5 }), warm ? pick([P.w5, P.w6, FUR[6]]) : ramp(COOLRIM, rr(0.2, 1)), x + rr(-3, 3), y + rr(0, 10), x + Math.cos(a) * len, y + Math.sin(a) * len, { p: rr(0.4, 0.85), env: 0, wob: 0.5, bow: 0.15 });
+  }
+});
+
+// =====================================================================================
+// Last things: the lamp's bloom, the construction that never got rubbed out, what the
+// eraser did, dust, a thumbprint, a signature.
+// =====================================================================================
+stage('glow', function () {
+  // the lamp's light hanging in the air around it, rubbed in with a fingertip, then rayed
+  const fx = FLAME[0], fy = FLAME[1];
+  CLIP = clipSub(clipNew(255), M.catSoft);
+  veil(fx - 420, fy - 420, fx + 420, fy + 420, (x, y) => 0.2 * Math.exp(-((x - fx) * (x - fx) + (y - fy) * (y - fy) * 0.9) / (2 * 150 * 150)), P.w5, 0.35);
+  veil(fx - 200, fy - 220, fx + 200, fy + 200, (x, y) => 0.26 * Math.exp(-((x - fx) * (x - fx) + (y - fy) * (y - fy) * 0.8) / (2 * 62 * 62)), P.w6, 0.3);
+  for (let i = 0; i < 46; i++) {
+    const a = rr(0, TAU), r0 = rr(70, 130), r1 = r0 + rr(60, 230);
+    L(tool('pencil', { r: rr(1.4, 2) }), pick([P.w5, P.w6, P.w4]), fx + Math.cos(a) * r0, fy + Math.sin(a) * r0 * 0.96, fx + Math.cos(a) * r1, fy + Math.sin(a) * r1 * 0.96, { p: rr(0.12, 0.34), env: 0, wob: 1, bow: 0.004 });
+  }
+  CLIP = null;
+});
+
+stage('finish', function () {
+  const pc = tool('pencil', { r: 1.6, op: 0.62 }), o = () => ({ p: rr(0.14, 0.27), wob: 1.8, bow: 0.006, env: pick([1, 2, 0]) });
+  // construction that still shows: the horizon ruled across the bars, depth lines on the stone,
+  // the cat's first egg standing clear of its back, the centre line of the face
+  for (const u of [[0.0, 0.05], [0.325, 0.36], [0.64, 0.675], [0.95, 1.02]]) { const a = wq(u[0], 0.527), b = wq(u[1], 0.527); L(pc, P.ghost, a[0] - 14, HORIZON + rr(-2, 2), b[0] + 14, HORIZON + rr(-2, 2), o()); }
+  for (const c of [[620, 1570], [1150, 1570]]) { const dx = c[0] - VP[0], dy = c[1] - VP[1], k0 = rr(1.0, 1.1), k1 = rr(1.45, 1.75); L(pc, P.ghost, VP[0] + dx * k0, VP[1] + dy * k0, VP[0] + dx * k1, VP[1] + dy * k1, o()); }
+  C(pc, P.sang, arcPts(2390, 1575, 628, 384, -2.5, -0.5, 9), { p: 0.3, wob: 2.5, env: 1 });
+  C(pc, P.sang, arcPts(2396, 1570, 640, 392, -1.2, 0.5, 8), { p: 0.24, wob: 2.5, env: 1 });
+  C(pc, P.sang, arcPts(1722, 1656, 252, 232, 2.2, 4.0, 7), { p: 0.26, wob: 2, env: 1 });
+  L(pc, P.sang, 1712, 1300, 1722, 1470, o()); L(pc, P.sang, 1440, 1668, 1530, 1662, o());
+  L(pc, P.sang, LAMPX + 1, ly_(900), LAMPX - 1, ly_(790), o()); L(pc, P.sang, MUG.x, MUG.top - 150, MUG.x + 1, MUG.top - 40, o());
+  for (const c of [wq(0, 0), wq(1, 0), wq(0, 1), wq(1, 1)]) { L(pc, P.ghost, c[0] - rr(40, 90), c[1] + rr(-3, 3), c[0] + rr(40, 90), c[1] + rr(-3, 3), o()); L(pc, P.ghost, c[0] + rr(-3, 3), c[1] - rr(40, 70), c[0] + rr(-3, 3), c[1] + rr(40, 90), o()); }
+  // the eraser: a spot wiped for the signature, the mug's first ellipse, and three dark
+  // runs of rain dragged through the beam
+  const er = tool('ptip', { r: 9, soft: 0.3, stri: 0.6 });
+  handLine(3530, 2098, 3790, 2120, { p: 0.9, env: 1, wob: 4 }); erase(tool('ptip', { r: 22, soft: 0.34, stri: 0.7 }), 0.6);   // a place wiped clean to sign in
+  C(pc, P.sang, arcPts(MUG.x - 66, MUG.top + 6, MUG.rt * 0.96, MUG.ry, 0.4, 5.2, 10), { p: 0.34, wob: 1.5, env: 1 });
+  handLine(MUG.x - 210, MUG.top - 6, MUG.x - 130, MUG.top + 26, { p: 0.9, env: 2, wob: 3 }); erase(er, 0.6, 1.6);
+  for (let k = 0; k < 3; k++) { const x = rr(700, 1900), y = rr(300, 520), len = rr(200, 420); handLine(x, y, x + WINDDX * len, y + WINDDY * len, { p: rr(0.6, 0.95), env: 0, wob: 2 }); erase(tool('pencilS', { r: 4, soft: 0.3 }), 0.75); }
+  // dust: chalk that fell and settled on ledges and along the bottom of the sheet
+  for (let i = 0; i < 260; i++) {
+    const zone = rnd(); let x, y, col;
+    if (zone < 0.3) { x = 2950 + gauss() * 260; y = 880 + Math.abs(gauss()) * 240; col = pick([P.sk7, P.white, P.sk6]); }
+    else if (zone < 0.5) { x = 1640 + gauss() * 220; y = 1240 + Math.abs(gauss()) * 120; col = pick([P.foam, P.white]); }
+    else if (zone < 0.75) { x = rr(0, W); y = H - Math.abs(gauss()) * 40 - 3; col = pick([P.foam, P.w4, P.sk6, P.w3, P.se4]); }
+    else { x = FLAME[0] + gauss() * 200; y = FLAME[1] + 330 + Math.abs(gauss()) * 90; col = pick([P.w5, P.w4, P.white]); }
+    dot(tool('pencil', { r: rr(0.9, 1.9) }), col, x, y, rr(0.3, 0.9));
+  }
+  // a thumb left on the margin, and where sticks were tried before use
+  const thumb = (cx, cy, r, col, a, rot) => veil(cx - r * 1.4, cy - r * 1.8, cx + r * 1.4, cy + r * 1.8, (x, y) => { const dx = (x - cx) * Math.cos(rot) + (y - cy) * Math.sin(rot), dy = -(x - cx) * Math.sin(rot) + (y - cy) * Math.cos(rot), q = Math.hypot(dx / r, dy / (r * 1.35)); if (q > 1) return 0; const ridge = 0.5 + 0.5 * Math.sin(dy * 0.7 + 0.012 * dx * dx + 5 * vn(x * 0.03, y * 0.03, 77)); return a * (1 - q * q) * (0.3 + 0.7 * ridge) * (0.4 + 0.6 * vn(x * 0.06, y * 0.06, 79)); }, col, 0.7);
+  thumb(96, 2098, 30, P.w3, 0.13, -0.4);
+  for (const t of [[150, 2118, P.w3], [240, 2124, P.se3], [322, 2116, P.sk5], [400, 2126, P.w5]]) hatchPatch(tool('pencilS', { r: 3 }), t[0], t[1], { ang: 0.9 + rr(-0.2, 0.2), len: rr(44, 62), n: ri(5, 8), gap: 6, p: rr(0.5, 0.85), col: t[2], flipP: 0.5 });
+  // signed, small, bottom right
+  const sx = 3566, sy = 2122, sc = 1.25, sig = [0, 14, 9, -4, 15, -22, 8, -25, 6, -2, 7, 24, 15, 9, 25, 5, 31, 13, 26, 17, 25, 9, 37, 7, 41, 15, 46, -18, 47, 13, 55, 9, 61, 3, 57, 13, 65, 15, 82, 7];
+  C(tool('pencil', { r: 1.7 }), [226, 196, 156], sig.map((v, i) => (i % 2 ? sy : sx) + v * sc), { p: 0.72, wob: 0.8, env: 1 });
+  L(tool('pencil', { r: 1.5 }), [226, 196, 156], sx - 6, sy + 30, sx + 118, sy + 22, { p: 0.5, wob: 1.2, env: 0 });
+  C(tool('pencil', { r: 1.6 }), [226, 196, 156], [sx + 124, sy - 12, sx + 126, sy - 4, sx + 123, sy + 2], { p: 0.6, wob: 0.4 });
+  C(tool('pencil', { r: 1.6 }), [226, 196, 156], [sx + 132, sy - 4, sx + 139, sy - 9, sx + 146, sy - 3, sx + 133, sy + 15, sx + 149, sy + 14], { p: 0.66, wob: 0.6 });
+  C(tool('pencil', { r: 1.6 }), [226, 196, 156], [sx + 166, sy - 9, sx + 156, sy + 3, sx + 158, sy + 13, sx + 166, sy + 13, sx + 167, sy + 6, sx + 158, sy + 5], { p: 0.66, wob: 0.6 });
+});
+
+runAll();
+
+})(Math, document, console, Date, OffscreenCanvas, requestAnimationFrame, Float32Array, Float64Array, Uint8Array, Int32Array, Uint32Array);
+</script>
+</body>
+</html>

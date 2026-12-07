@@ -1,0 +1,759 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The Moment His Feet Stop</title><style>*{box-sizing:border-box}html,body{margin:0;background:#191e25;min-height:100%}body{min-height:100vh;display:grid;place-items:center}canvas{display:block;width:100%;height:auto;max-height:100vh;object-fit:contain}</style><canvas id="art" width="3840" height="2160" aria-label="Two children on a timber bridge below an erupting volcano at dusk"></canvas><script id="draw">
+'use strict';
+const canvas=document.getElementById('art'), g=canvas.getContext('2d');
+g.scale(3.2,3.2);
+let seed=0x69ac70ed;
+function rng(){seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return (seed>>>0)/4294967296}
+function R(a,b){return a+(b-a)*rng()}
+function pick(a){return a[Math.floor(rng()*a.length)]}
+const ink='#20282c', black='#19242a', soot='#30363c', pale='#ead3a8', skin='#e2bc91', skinShadow='#b88670', rouge='#ad5946', red='#cc5035';
+const P=s=>new Path2D(s);
+function shape(s,c){g.fillStyle=c;g.fill(typeof s==='string'?P(s):s)}
+function poly(a,c){g.beginPath();g.moveTo(...a[0]);for(let i=1;i<a.length;i++)g.lineTo(...a[i]);g.closePath();g.fillStyle=c;g.fill()}
+function clip(s,fn){g.save();g.clip(typeof s==='string'?P(s):s);fn();g.restore()}
+function keyed(s,c,w=1.1,k=ink){let p=P(s);g.lineJoin='round';g.lineWidth=w*2;g.strokeStyle=k;g.stroke(p);shape(p,c)}
+function cut(col,w,...pts){
+ const a=typeof pts[0]==='number'?Array.from({length:pts.length/2},(_,i)=>[pts[2*i],pts[2*i+1]]):pts;
+ if(a.length<2)return;
+ const v=[];let len=0;
+ for(let i=0;i<a.length-1;i++){
+ const p=a[Math.max(0,i-1)],q=a[i],r=a[i+1],s=a[Math.min(i+2,a.length-1)];
+ const n=Math.max(3,Math.ceil(Math.hypot(r[0]-q[0],r[1]-q[1])/3.3));
+ for(let j=0;j<n;j++){const t=j/n,b=t*t,d=b*t;let x=.5*((2*q[0])+(-p[0]+r[0])*t+(2*p[0]-5*q[0]+4*r[0]-s[0])*b+(-p[0]+3*q[0]-3*r[0]+s[0])*d),y=.5*(2*q[1]+(-p[1]+r[1])*t+(2*p[1]-5*q[1]+4*r[1]-s[1])*b+(-p[1]+3*q[1]-3*r[1]+s[1])*d);if(v.length)len+=Math.hypot(x-v.at(-1)[0],y-v.at(-1)[1]);v.push([x,y,len])}}
+ const end=a.at(-1);len+=Math.hypot(end[0]-v.at(-1)[0],end[1]-v.at(-1)[1]);v.push([...end,len]);
+ const left=[],right=[],ph=R(0,6.28);
+ for(let i=0;i<v.length;i++){const a=v[i],b=v[Math.min(i+1,v.length-1)],c=v[Math.max(0,i-1)],dx=b[0]-c[0],dy=b[1]-c[1],l=Math.hypot(dx,dy)||1,t=a[2]/(len||1);const width=w*(.08+.92*Math.pow(Math.max(0,Math.sin(Math.PI*t)),.53))*(.47+.11*Math.sin(7*t+ph)+.07*Math.sin(19*t+ph));const j=R(-.15,.15)*Math.min(1.2,w);left.push([a[0]-dy/l*(width+j),a[1]+dx/l*(width+j)]);right.push([a[0]+dy/l*(width-j),a[1]-dx/l*(width-j)])}poly([...left,...right.reverse()],col)
+}
+function hatch(s,box,dirs,cols,count){clip(s,()=>{for(let i=0;i<count;i++){let x=R(box[0],box[2]),y=R(box[1],box[3]),d=pick(dirs),l=R(.27,1.18),dx=d[0]*l,dy=d[1]*l;cut(pick(cols),R(.22,.72),x,y,x+dx*.53,y+dy*.52+R(-.65,.65),x+dx,y+dy)}})}
+function splint(x,y,dx,dy,w,c){poly([[x,y],[x+dx*.39-dy*.009,y+dy*.39+w*.55],[x+dx,y+dy],[x+dx*.68,y+dy*.68-w*.48]],c)}
+function stains(x,y,w,h,n,cs){for(let i=0;i<n;i++){let a=R(x,x+w),b=R(y,y+h);splint(a,b,R(.25,2),R(-.3,.3),R(.14,.6),pick(cs))}}
+const frame='M8 9 Q320 8 575 9 L941 8.4 1191 9.3 1190.6 665.5 Q819 667 589 665.8 L8.4 666.5Z';
+shape('M0 0H1200V675H0Z','#d8bf97');
+g.save();g.clip(P(frame));
+const sky=g.createLinearGradient(0,0,0,358);for(const [a,c] of [[0,'#253c55'],[.36,'#3f5468'],[.65,'#6c6774'],[.84,'#ac7b71'],[1,'#a98075']])sky.addColorStop(a,c);g.fillStyle=sky;g.fillRect(0,0,1200,410);
+for(let i=0;i<950;i++){let x=R(-120,1210),y=R(0,355);cut(pick(['#ead6b120','#28496617','#7e868524']),R(.3,2.5),x,y,x+R(9,32),y+R(-.5,.5),x+R(35,125),y+R(-1.1,1.1))}
+// In successive blocks the ceiling turns over above the crater and descends behind the far bank.
+const storm='M-20 -15H1220V316 Q1199 315 1180 306 Q1151 315 1129 298 Q1101 302 1091 285 Q1060 285 1044 267 Q1025 269 1005 252 Q979 252 975 231 Q948 234 937 213 Q910 220 889 201 Q864 203 851 187 Q834 189 816 174 Q800 193 774 183 Q757 197 734 184 Q719 199 690 193 Q667 208 642 195 Q614 210 583 196 Q552 210 534 195 Q510 208 480 197 Q456 211 437 200 Q406 214 383 201 Q345 218 319 206 Q285 221 262 212 Q237 224 209 218 Q169 234 141 222 Q107 233 78 223 Q42 241 22 229 L-20 235Z';
+shape(storm,'#5d5760');
+shape('M-20 -16H1220V292 Q1171 304 1142 280 Q1109 282 1095 260 Q1053 269 1036 243 Q1007 250 990 224 Q958 228 941 201 Q901 211 881 187 Q842 196 822 163 Q784 177 763 163 Q726 184 707 166 Q670 191 637 176 Q610 191 579 178 Q551 193 520 178 Q473 198 443 185 Q405 200 377 187 Q335 202 309 191 Q265 212 237 201 Q195 220 162 207 Q118 226 91 216 Q55 228 14 218 L-20 227Z','#464a57');
+shape('M-20 -20H1210V252 Q1171 272 1142 256 Q1106 267 1084 238 Q1049 243 1027 210 Q995 222 967 191 Q919 205 895 164 Q851 183 828 142 Q793 166 763 139 Q719 165 690 145 Q649 173 614 153 Q575 174 536 156 Q496 178 458 162 Q407 186 371 167 Q328 187 293 172 Q246 194 212 179 Q167 204 126 189 Q80 209 43 198 Q10 216 -20 208Z','#343c4b');
+shape('M-20 -20H1210V185 Q1173 212 1136 195 Q1094 221 1064 186 Q1019 197 997 163 Q953 185 926 150 Q877 165 847 125 Q811 151 779 117 Q735 145 698 124 Q651 152 614 129 Q571 160 529 138 Q476 164 441 147 Q385 169 351 148 Q302 169 260 151 Q202 181 167 163 Q107 187 75 173 Q21 194 -20 185Z','#273343');
+// An impression is a folded volume, with continuous gouges following the turnover.
+function curlBlock(x,y,w,h,turn,body,low,lit,shadow,bend=0){
+ g.save();g.translate(x,y);g.rotate(turn);g.scale(w,h);
+ const a=R(-.09,.08),b=R(-.1,.07),d=R(-.09,.10);
+ shape(`M-1.45 -.44 C-1.0 -.71 -.79 -.82 -.52 -.78 Q-.29 -1.05 .06 -.89 C.47 -1.04 .92 -.67 .87 -.28 Q1.13 .08 .88 .38 C.82 .68 .48 .81 .22 .69 Q-.09 1 -.45 .79 Q-.79 .93 -1.03 .68 Q-1.36 .77 -1.59 .51 L-1.14 .27 Q-.98 -.10 -1.45 -.44Z`,body);
+ shape(`M-1.55 .44 C-1.10 .49 -.81 .22 -.71 -.14 Q-.54 -.76 ${-.11+a} -.66 C.22 -.8 .61 -.54 .59 -.24 Q.73 -.01 .52 .17 Q.68 -.13 .36 -.27 C.04 -.42 -.26 -.08 -.30 .23 Q-.41 .67 -.81 .74 Q-1.22 .83 -1.55 .44Z`,shadow);
+ shape(`M-1.50 .51 Q-1.11 .77 -.77 .54 Q-.46 .47 -.32 .12 Q-.16 -.27 .14 -.22 Q.44 -.30 .57 -.02 Q.72 .27 .47 .4 Q.62 .17 .43 .08 Q.19 -.07 .02 .14 Q-.09 .30 -.16 .46 Q-.38 .85 -.72 .78 Q-1.14 .99 -1.50 .51Z`,low);
+ shape(`M-.53 .75 Q-.25 .73 -.04 .36 Q.10 .08 .30 .13 Q.51 .11 .52 .29 Q.37 .19 .23 .29 Q.11 .37 .02 .54 Q-.21 .83 -.53 .75Z`,lit);
+ g.restore();
+ const co=Math.cos(turn),si=Math.sin(turn);
+ const pp=(u,v)=>[x+u*w*co-v*h*si,y+u*w*si+v*h*co];
+ for(let j=0;j<27;j++){let t=R(-.04,.45),side=R(-.15,.20),jitter=R(.6,1.05),pts=[];
+ for(let k=0;k<6;k++){let f=t+k*.14*jitter,u=-1.17+f*1.37,v=.64+side-.46*Math.sin(f*3.86-.91)+bend*(f-.4)*.13;
+ pts.push(pp(u,v))}
+ cut(pick([low+'a3',lit+'78',shadow+'99']),R(.2,1.03),...pts)}
+}
+// Model the overlapping ash lobes in relief, then cut their illumination into ink values.
+// Large rolls and the little lobes they carry share the same warped surface.
+function printAsh(){
+ const scale=1.25,ww=1504,hh=430,base=new Float32Array(ww*hh),relief=new Float32Array(ww*hh);
+ const grain=new Float32Array(256*256);for(let i=0;i<grain.length;i++)grain[i]=rng()-.5;
+ function noise(x,y){let ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy;fx=fx*fx*(3-2*fx);fy=fy*fy*(3-2*fy);
+ let a=grain[((iy&255)<<8)+(ix&255)],b=grain[((iy&255)<<8)+((ix+1)&255)],c=grain[(((iy+1)&255)<<8)+(ix&255)],d=grain[(((iy+1)&255)<<8)+((ix+1)&255)];return (a+(b-a)*fx)*(1-fy)+(c+(d-c)*fx)*fy}
+ function dome(x,y,rx,ry,peak,a){
+ let cs=Math.cos(a),sn=Math.sin(a),x0=Math.max(0,Math.floor((x-rx-ry*.55)*scale)),x1=Math.min(ww-1,Math.ceil((x+rx+ry*.55)*scale)),y0=Math.max(0,Math.floor((y-rx-ry)*scale)),y1=Math.min(hh-1,Math.ceil((y+rx+ry)*scale));
+ for(let j=y0;j<=y1;j++){let dy=j/scale-y;
+ for(let i=x0;i<=x1;i++){let dx=i/scale-x,u=(dx*cs+dy*sn)/rx,v=(dy*cs-dx*sn)/ry,m=1-u*u-v*v;if(m<=0)continue;
+ let z=peak*Math.sqrt(m),p=i+j*ww,old=base[p],blend=Math.max(0,1-Math.abs(z-old)/4);
+ base[p]=Math.max(old,z)+blend*blend*.88
+ }}}
+ function cluster(x,y,rx,ry,h,a){
+ dome(x,y,rx,ry,h,a);
+ for(let j=0;j<9;j++){let r=R(.32,.91),theta=R(-3.12,3.12),k=R(.19,.54),u=Math.cos(theta)*rx*r,v=Math.sin(theta)*ry*r,cs=Math.cos(a),sn=Math.sin(a),xx=x+cs*u-sn*v,yy=y+sn*u+cs*v;
+ let sh=h*Math.sqrt(1-r*r)+ry*k*R(.24,.58);
+ dome(xx,yy,rx*k,ry*k*R(.77,1.35),sh,a+R(-.56,.57));
+ if(j%3!==0){let k2=R(.34,.6);dome(xx+rx*k*R(-.69,.69),yy+ry*k*R(-.72,.72),rx*k*k2,ry*k*k2,sh*R(.85,1.03),a+R(-.7,.8))}
+ }}
+ for(const a of [
+ [-22,62,142,123,120,-.29],[83,80,134,114,127,-.33],[213,56,127,104,107,-.65],[325,34,141,106,127,-.44],[435,21,137,98,104,-.35],
+ [20,150,112,60,60,-.14],[177,141,92,41,62,-.57],[301,136,91,48,62,-.46],[418,114,78,57,72,-.35],
+ [527,63,139,103,134,-.42],[661,29,155,132,155,.18],[782,-12,148,159,153,.79],
+ [883,37,151,146,147,.06],[987,38,138,119,134,.47],[1106,43,135,127,142,1.03],[1216,74,174,139,155,.5],
+ [900,130,95,63,96,.71],[964,157,97,71,103,.72],[1051,200,109,81,112,.59],[1145,221,112,73,110,.58],[1219,242,89,70,105,.45],
+ [1114,258,67,38,59,.29],[1012,220,62,34,50,.81],[1201,271,94,40,74,.31]
+ ])cluster(...a);
+ const sat=(x,a,b)=>Math.max(a,Math.min(b,x));
+ for(let j=0;j<hh;j++)for(let i=0;i<ww;i++){
+ let x=i/scale,y=j/scale,wx=x+43*noise(x*.015+11,y*.015+73)+13*noise(x*.042+24,y*.042+19)+3*noise(x*.112,y*.112+114);
+ let wy=y+30*noise(x*.014+87,y*.014+21)+11*noise(x*.045+48,y*.045+38)+2.9*noise(x*.123+54,y*.123+7);
+ // The eastern head rolls forward, turning the surface normals through its hollow.
+ let u=(wx-1008)/158,v=(wy-121)/116,twist=.97*Math.exp(-(u*u+v*v)*1.85),ct=Math.cos(twist),st=Math.sin(twist);wx=1008+158*(u*ct-v*st);wy=121+116*(u*st+v*ct);
+ let xx=sat(wx*scale,0,ww-1.01),yy=sat(wy*scale,0,hh-1.01),l=Math.floor(xx),m=Math.floor(yy),fx=xx-l,fy=yy-m,k=m*ww+l;
+ relief[j*ww+i]=((base[k]*(1-fx)+base[k+1]*fx)*(1-fy)+(base[k+ww]*(1-fx)+base[k+ww+1]*fx)*fy);
+ }
+ const img=g.getImageData(0,0,3840,1024),pixels=img.data;
+ // The warm plate fades towards the cold, windward side. The roll has both shadow and halftone cuts.
+ const shade=new Float32Array(ww*hh),warm=new Float32Array(ww*hh);
+ for(let j=1;j<hh-1;j++)for(let i=1;i<ww-1;i++){
+ let k=j*ww+i,x=i/scale,y=j/scale,z=relief[k];if(z<1)continue;
+ let dx=(relief[k-1]-relief[k+1])*scale*.53,dy=(relief[k-ww]-relief[k+ww])*scale*.53,inv=1/Math.sqrt(1+dx*dx+dy*dy);
+ let lx=(797-x)/Math.sqrt((797-x)*(797-x)+170*170),ly=.76-(y-160)*.0011;
+ let s=.43+.46*(dx*lx*.84+dy*ly-.2)*inv+.125*noise(x*.035+17,y*.035+66)+.025*noise(x*.17,y*.17);
+ shade[k]=sat(s,.015,.97);
+ warm[k]=sat(.06+.94*Math.exp(-((x-807)*(x-807)/86500+(y-128)*(y-128)/21200))+.21*Math.exp(-((x-1075)*(x-1075)/23300+(y-229)*(y-229)/6500)),0,1)
+ }
+ const cool=[[24,35,49],[32,44,58],[42,52,67],[52,60,73],[64,70,81],[78,82,91],[95,95,100]];
+ const fire=[[49,37,46],[66,43,50],[85,50,54],[109,59,57],[139,72,63],[168,87,70],[192,108,82]];
+ for(let y=30;y<1024;y++){let gy=y*scale/3.2,iy=Math.floor(gy),fy=gy-iy;
+ for(let x=29;x<3806;x++){
+ let gx=x*scale/3.2,ix=Math.floor(gx),fx=gx-ix,k=iy*ww+ix,z=relief[k];if(z<.8)continue;
+ let val=(shade[k]*(1-fx)+shade[k+1]*fx)*(1-fy)+(shade[k+ww]*(1-fx)+shade[k+ww+1]*fx)*fy;
+ let t=sat(val*6.75,0,5.999),n=Math.floor(t),u=t-n,v=.10*u+.90*sat((u-.47)*16,0,1),a=warm[k],blend=sat(z*.48,0,1),p=(y*3840+x)*4;
+ for(let c=0;c<3;c++){let cold=cool[n][c]*(1-v)+cool[n+1][c]*v,hot=fire[n][c]*(1-v)+fire[n+1][c]*v;
+ pixels[p+c]=pixels[p+c]*(1-blend)+(cold+(hot-cold)*a)*blend}
+ }}
+ g.putImageData(img,0,0);
+// Short runs of the knife follow equal-height contours until they fall into a hollow.
+for(const [ox,oy,rx,ry] of [[79,101,29,18],[175,156,35,12],[269,96,25,17],[390,127,25,13],[457,144,39,19],[513,83,33,28],[857,47,28,29],[937,137,41,22],[995,87,23,25],[1045,167,34,27],[994,219,29,14],[1148,199,29,28],[1172,260,38,18]]){
+ for(let j=0;j<30;j++){
+ let x=ox+R(-rx,rx),y=oy+R(-ry,ry),k=0,pts=[],travel=R(.68,1.64);const n=Math.floor(R(6,22));
+ for(let h=0;h<n;h++){let ix=Math.round(x*scale),iy=Math.round(y*scale);if(ix<3||ix>=ww-3||iy<3||iy>=hh-3)break;k=ix+iy*ww;if(relief[k]<9)break;
+ pts.push([x,y]);let vx=relief[k+ww*2]-relief[k-ww*2],vy=relief[k-2]-relief[k+2],mag=Math.hypot(vx,vy)+.6;x+=vx/mag*travel;y+=vy/mag*travel
+ }
+ if(pts.length>3){let color=warm[k]>.48?pick(['#e8a17c49','#b78f8047','#4b404548']):pick(['#a3a7a44c','#827e843b','#2936468c']);cut(color,R(.23,.77),...pts)}
+ }}
+
+}
+printAsh();
+
+// Cold light caught through a tear between two blocks, with slivers of the upper lip in silhouette.
+shape('M308 53 Q333 38 358 33 L352 34 Q378 17 411 14 L401 18 Q439 11 463 2 L490 1 Q471 18 450 23 L456 21 Q439 32 405 35 L412 31 Q376 47 352 45 L361 41 Q333 46 308 53Z','#6589a1');
+shape('M328 45 Q363 27 388 23 L382 26 Q401 18 420 17 Q388 31 364 36Z','#9aaeb4');
+shape('M351 45 Q369 38 384 37 L378 40 396 35 390 39 367 45Z','#344753');
+cut('#a6b4b5',.84,327,46,345,38,367,30,389,24);
+
+seed=-268864085;
+// Foothills, with an indigo ridge left in reserve.
+shape('M-20 276 Q35 269 85 255 Q114 243 150 248 L202 234 219 238 257 226 277 227 296 221 320 224 359 213 386 217 416 210 445 214 464 211 503 228 560 238 605 256 680 274 758 300 940 326 1208 339 V405H-20Z','#767581');
+shape('M-12 288 L45 280 93 264 137 264 167 258 186 260 227 246 255 247 277 241 312 246 355 237 403 241 449 231 477 235 504 229 537 238 569 239 614 260 661 278 711 290 797 324 1207 355 V410H-12Z','#586273');
+shape('M-12 302 Q63 291 104 277 L133 275 152 267 178 273 214 263 249 270 273 263 302 269 329 264 350 271 390 267 433 281 472 280 511 296 581 315 662 338 1200 345 V416H-12Z','#465665');
+const cone='M226 351 Q338 328 442 306 Q529 288 614 262 Q667 245 723 212 Q751 199 776 181 L789 175 796 178 803 174 808 178 814 175 823 180 Q847 208 887 227 L939 255 Q1005 286 1096 308 Q1141 321 1210 324 V382H226Z';
+shape(cone,'#454451');
+shape('M326 335 Q538 289 614 262 Q707 227 779 178 L789 175 793 178 Q738 223 695 249 Q728 234 757 216 Q738 236 687 262 Q608 280 584 290 L631 278 Q584 306 480 325Z','#7c6770');
+shape('M566 304 Q655 274 716 237 L774 199 747 226 720 244 741 234 Q703 270 638 292Z','#68616e');
+shape('M791 183 L804 178 810 180 Q818 211 882 246 L864 244 902 269 Q853 253 824 234 Q801 207 798 202 L801 225 789 213 778 226Z','#454856');
+for(let i=0;i<144;i++){let s=R(0,1),dir=s<.7?-1:1,t=R(0,1),amp=dir<0?R(93,490):R(75,310),x=801+dir*(amp*t),y=183+Math.pow(t,.81)*(amp*(dir<0?.36:.44))+R(2,22);clip(cone,()=>cut(pick(['#99818a','#464c5a','#666375','#b18684']),R(.3,1.4),x,y,x+dir*R(5,15),y+R(3,8),x+dir*R(19,58),y+R(10,21)))}
+// Fissures in the cooled cone fan out into sparse bands of sunken scree.
+for(const [x,y,a,b,thick] of [[789,186,675,260,4],[788,191,708,254,6],[780,205,610,284,5],[733,234,594,292,4],[796,191,764,246,4],[804,186,853,245,5],[808,190,910,256,5],[822,211,939,265,3],[818,215,864,262,2]]){
+ let pts=[[x,y]],n=8;
+ for(let i=1;i<=n;i++){let t=i/n;pts.push([x+(a-x)*t+R(-2,2),y+(b-y)*t+Math.sin(t*3.14)*2.3+R(-1.3,1.3)])}
+ cut(pick(['#484b58','#6e6068','#8b7479']),thick,...pts);
+ for(let i=0;i<14;i++){let j=Math.floor(R(1,n)),u=pts[j],v=pts[j+1];cut(pick(['#988085','#716b77','#464c5a']),R(.22,.78),u[0]+R(-6,6),u[1]+R(-2,2),v[0],v[1],v[0]+(a-x)*R(.015,.05),v[1]+R(.8,4))}
+}
+
+// Fused, still-incandescent knots tear free of a tilted column. Shadow passes through the gaps.
+shape('M779 181 Q774 164 761 159 L762 154 Q742 151 738 138 Q725 142 717 131 L711 133 698 120 Q684 124 674 114 Q655 118 650 105 Q636 109 623 98 Q608 101 597 91 Q578 93 567 80 Q545 79 544 62 Q523 51 537 33 Q546 13 570 18 Q574 2 600 6 Q621 -8 647 0 Q665 -13 683 -4 Q711 -10 731 6 Q753 -1 766 16 Q793 6 806 29 Q826 22 838 40 Q854 34 864 54 Q880 57 879 79 Q892 94 878 111 Q881 126 858 133 Q859 147 839 155 Q826 169 820 179 L803 176Z','#88474b70');
+shape('M783 176 Q777 159 761 150 Q749 151 744 139 Q725 138 718 121 Q701 126 691 112 Q668 116 655 102 Q640 105 632 89 Q611 94 602 78 Q581 79 578 63 Q567 60 571 48 Q588 42 602 51 Q606 27 631 36 Q646 18 664 30 Q680 19 695 36 Q715 22 729 44 Q748 36 761 51 Q779 36 791 58 Q813 47 826 67 Q850 64 850 84 Q866 88 854 106 Q857 119 839 128 Q834 149 823 154 L811 176Z','#b34b42a1');
+shape('M780 172 Q771 151 753 140 Q739 140 736 126 Q717 129 709 112 Q686 119 680 99 Q665 104 659 87 Q641 92 636 76 Q622 79 619 67 Q612 63 607 59 Q624 58 633 60 L632 53 Q651 56 658 66 Q669 56 685 70 Q694 57 704 75 Q718 65 730 86 Q740 76 754 95 Q762 80 776 99 Q787 81 794 96 L801 80 810 99 Q826 81 840 82 Q826 96 824 108 Q841 101 849 105 Q830 124 828 136 Q814 156 811 176Z','#c94935c5');
+// Broad pressure marks describe the axes of lift. Each one flakes apart before the apex.
+function scoria(x,y,dx,dy,r,c){
+ const l=Math.hypot(dx,dy)||1,nx=-dy/l,ny=dx/l,edge=(t,o)=>[x+t*dx+nx*o*r,y+t*dy+ny*o*r];
+ const sh=rng()*.25;
+ poly([edge(0,-.04),edge(.16,-.34),edge(.3,-.24),edge(.36,-.54),edge(.55,-.4),edge(.66,-.65+sh),edge(.8,-.14),edge(.89,-.28),edge(1,.02),edge(.76,.26),edge(.58,.53),edge(.5,.41),edge(.36,.67),edge(.22,.27)],c)
+}
+const hotColors=['#e75432','#e95d35','#da452e','#f16c3a','#cd4431'];
+const emberColors=['#ae4940','#c44c39','#d6593e','#b94f40','#d84d34'];
+for(const [span,up,count,weight] of [[-183,166,30,1.35],[-134,177,27,1.38],[-74,177,24,1.28],[-27,194,15,.85],[36,156,20,1.05],[103,130,16,.84],[-201,115,11,.74],[132,105,9,.74]]){
+ for(let j=0;j<count;j++){
+ const dx=span+R(-27,27),lift=up*R(.79,1.14),x0=799+R(-10,10),phase=R(0,6.28),end=R(.73,1.16),wid=R(2.1,7.4)*weight;
+ const pos=t=>[x0+dx*(.59*t+.41*t*t)+Math.sin(t*17+phase)*4*t,178-lift*t*(1.72-.72*t)+17.5*t*t*t+Math.sin(t*28+phase)*t*2.4];
+ for(let t=R(0,.15);t<end;){const q=Math.min(t+R(.019,.101),end),a=pos(t),b=pos(q);
+ scoria(a[0],a[1],b[0]-a[0],b[1]-a[1],wid*(1.3-.67*t)*R(.55,1.3),pick(t<.72?hotColors:emberColors));
+ t=q+R(.008,.058)*(.5+t*1.5)
+ }
+ }}
+for(let i=0;i<1200;i++){
+ let t=rng(),d=R(-222,129),h=R(55,219),x=799+d*t+R(-8,8),y=177-h*t*(1.84-.84*t)+24*t*t+R(-4,4);
+ scoria(x,y,d*R(.004,.03),(-h*1.7*(1-t)+t*40)*R(.006,.045),R(.45,2.8),pick(t<.45?hotColors:emberColors))
+}
+// Small slugs cool to black in flight. Some streams hide behind the nearer ash, then break out again.
+for(const [x,y,vx,vy,n] of [[686,83,-42,-12,52],[754,65,-9,-32,49],[829,91,23,-26,35],[645,50,-53,-5,46],[714,31,-25,-17,21]]){
+ for(let i=0;i<n;i++){
+ let t=rng(),j=(rng()+rng()-1)*(1.0+t)*5.1,xx=x+vx*t+j,yy=y+vy*t+Math.sin(t*4)*2.6+R(-3,3),s=R(.035,.27);
+ scoria(xx,yy,vx*s,vy*s, R(.7,4.8)*(1-.54*t),pick(['#963e36','#8a4440','#a04437','#a54837','#783f3c']))
+ }}
+
+for(const pts of [[780,162,764,144,748,132,738,115],[792,168,785,146,771,121,763,102],[804,170,806,148,812,133,813,121],[793,172,782,157,776,147],[808,169,817,150,826,142]])cut('#f4884a',3.1,...pts);
+shape('M782 180 Q789 177 792 172 L795 174 796 164 799 170 800 161 801 172 805 166 803.5 173.8 810 169 807 175 814 172 811 177 801 179 795 177Z','#ffdb89');
+shape('M777 183 Q787 178 791 178 L796 179 801 177 806 178 813 175 820 176 Q814 181 808 181 L799 180 790 183Z','#8a4036');
+cut('#bf4c36',3.35,798,182,785,193,772,199,759,211,745,215,722,230);
+cut('#e77946',1.3,796,182,785,192,768,202,758,209);
+
+// A separate, lower avalanche of ash overruns the eastern foothill before the cypress line.
+shape('M908 207 Q929 212 941 226 Q962 226 975 242 Q1003 233 1022 252 Q1050 245 1070 263 Q1098 254 1115 273 Q1141 266 1166 285 Q1191 275 1210 281 L1210 326 Q1177 331 1143 316 Q1113 324 1080 309 Q1047 314 1019 301 Q989 304 962 291 Q939 290 927 278 Q947 280 950 272 Q933 264 931 250 Q918 250 916 236 Q902 232 902 221Z','#655f6b');
+shape('M927 231 Q945 233 954 247 Q972 244 983 259 Q1004 247 1028 267 Q1049 255 1071 277 Q1092 271 1112 286 Q1132 279 1155 294 Q1189 282 1210 294 L1210 315 Q1183 322 1155 311 Q1126 318 1094 303 Q1063 310 1040 294 Q1012 300 992 284 Q968 290 951 275 Q962 276 963 269 Q942 265 941 254 Q923 250 927 231Z','#424855');
+for(const e of [[966,259,24,13,.54],[1011,274,32,15,.23],[1046,281,25,18,.59],[1114,289,41,22,.35],[1172,299,36,14,.30]])curlBlock(...e,'#51525c','#6d626a','#857275','#424956');
+
+seed=-1591239021;
+// River fog collects in the valleys, leaving the ridge of cypress almost black.
+shape('M-12 317 Q96 302 164 293 Q252 282 325 290 Q424 293 494 304 Q586 317 679 309 Q755 305 847 294 Q941 281 1033 292 Q1112 300 1211 290 V380 H-12Z','#676774');
+for(let i=0;i<97;i++){let x=R(-80,1197),y=R(294,323);cut(pick(['#b69d95','#a19896','#797e84']),R(.4,1.5),x,y,x+R(12,32),y-.4,x+R(40,104),y+R(-1.7,.9))}
+function ridge(b,c,a,f){let pts=[[-12,373]];for(let x=-12;x<1215;x+=R(1.1,3.2)){let v=b+a*(.4*Math.cos(x*.026)+.6*Math.sin(x*.011+f))+(Math.sin(x*.056+f))*3;pts.push([x,v-R(0,4)])}pts.push([1213,385],[-12,385]);poly(pts,c)}
+ridge(318,'#59636b',8,.4);ridge(331,'#3d4d55',10,3);
+function cedar(x,b,h,c){let a=[[x-1,b],[x-.7,b-h*.15]];for(let j=0;j<6;j++){let t=j/6;a.push([x-h*(1-t)*R(.12,.21),b-h*(.18+j*.13)],[x-h*(1-t)*.07,b-h*(.28+j*.13)])}a.push([x+.45,b-h]);for(let j=5;j>=0;j--){let t=j/6;a.push([x+h*(1-t)*.07,b-h*(.28+j*.13)],[x+h*(1-t)*R(.10,.18),b-h*(.18+j*.13)])}a.push([x+.9,b]);poly(a,c)}
+for(let i=0;i<345;i++){let x=R(-4,1202),y=339+8*Math.sin(x*.009)+4*Math.sin(x*.047);cedar(x,y,R(9,30)*(x>850?1.12:.8),pick(['#38494f','#47555d','#414f56']))}
+const water=g.createLinearGradient(0,345,0,675);water.addColorStop(0,'#626b70');water.addColorStop(.18,'#3f515b');water.addColorStop(.58,'#233844');water.addColorStop(1,'#172a34');g.fillStyle=water;g.fillRect(0,345,1200,340);
+for(let i=0;i<1780;i++){let y=R(344,673),x=R(-100,1201),t=(y-344)/330,w=R(2,35)*(t+1.1),h=R(.3,1.25)*(t+.5);cut(pick(['#1b3038aa','#82949670','#63798375','#273941bb','#657d8555']),h,x,y,x+w*.4,y+R(-1,1)*(t+.2),x+w*.78,y-.4,x+w,y+R(-.7,.7))}
+// Long currents turn around the footings. The unprinted trough is wider as it nears us.
+for(const [cx,cy,len,amp,slant] of [[79,385,255,1.4,-.009],[342,404,185,2.8,.007],[976,412,203,2.2,-.011],[971,486,328,4.5,-.018],[1116,553,283,6.6,-.008],[944,627,349,7.1,-.012],[698,662,241,5.4,-.021],[1163,652,242,9.1,-.023]]){
+ for(let j=0;j<25;j++){
+ let a=R(-.87,.35),b=a+R(.08,1.22),dy=R(-1,1)*amp*1.8,pts=[];
+ for(let q=0;q<8;q++){let t=a+(b-a)*q/7;pts.push([cx+t*len,cy+dy+slant*t*len+amp*Math.sin(t*5.7+dy*.115)+amp*.33*Math.sin(t*9.6+dy*.26)])}
+ cut(pick(['#182d36','#1e333d','#4a626a','#506871','#364e59']),R(.45,2.05),...pts)
+ }}
+for(let i=0;i<157;i++){let y=R(373,415),x=R(948,1212),dy=(y-373)/42;cut(pick(['#2f424c','#3a4b54','#53636a']),R(.4,2.1)*(1-dy*.6),x,y,x+R(5,18),y-.6,x+R(22,80),y+R(-1.5,1.5))}
+
+for(let i=0;i<420;i++){
+ let y=R(347,677),t=(y-347)/330,spread=10+91*t,x=816+30*Math.sin(t*4.8)+12*Math.sin(21*t)+(rng()+rng()+rng()-1.5)*spread+R(-7,7),w=R(2,12+58*t),v=R(.5,1.4+t*2);
+ if(Math.sin(y*.112+Math.sin(y*.33)*.9)>.81)continue;
+ let c=pick(['#995347','#bd644c','#914f47','#b55843','#cf7654','#734b49']);poly([[x-w*.6,y],[x-w*.26,y-.45*v],[x-w*.15,y-v],[x+w*.11,y-.79*v],[x+w*.25,y-1.25*v],[x+w*.53,y-.83*v],[x+w*.32,y],[x+w*.15,y+.1],[x+w*.06,y+v*.5],[x-w*.33,y+.35*v]],c)
+}
+for(let i=0;i<70;i++){let y=R(363,670),x=R(775,892);cut('#31434b',R(.6,2.1),x,y,x+R(9,20),y-.45,x+R(24,55),y)}
+// Houses have their shutters, gable ends, rain battens and occupied alley mouths.
+function house(x,y,w,h,sk,wall,roof,opt=0){
+ g.save();g.translate(x,y);g.scale(w/48,h/34);const e=sk;
+ shape('M-23 -15 L8 -15 24 -20 24 0 8 4 -23 2Z',wall);
+ shape('M8 -15 L24 -20 24 0 8 4Z','#3b4246');
+ shape('M-22 -13 L8 -12 8 -9 -22 -10Z','#504c4d');
+ keyed('M-28 -13 Q-20 -16 -14 -27 L12 -30 Q13 -24 28 -20 L25 -18 7 -11 Q-10 -13 -28 -12Z',roof,.55,'#414247');
+ shape('M-14 -27 Q-7 -21 7 -13 L24 -20 Q15 -24 12 -30Z','#48535b');
+ cut('#c4b4a0',1.35,-29,-13,-19,-14,-10,-13,7,-12,25,-19);
+ cut('#9f9990',1.05,-15,-27,-2,-28,13,-30);
+ for(let i=0;i<10;i++){let a=-12+i*2.5;cut(pick(['#79828a','#777981','#515960']),.62,a,-26+(i%3)*.3,a-3.2,-22,a-8,-15)}
+ for(let a of [-20,-5,7,22])cut('#434447',1.15,a,-11,a+.1,-4,a,2);
+ if(opt===2){shape('M-16 -11 L-6 -11 -6 2 -16 1Z','#a89579');shape('M-16 1 L-6 2 2 4 -11 4Z','#9b8d7b');cut('#715c4e',.8,-11,-11,-11,1)}
+ else if(opt===1){shape('M-16 -9 L-2 -9 -2 -3 -16 -4Z','#aa927e');for(let j=-14;j<-1;j+=3)cut('#4d4d4e',.8,j,-9,j,-3)}
+ else shape('M-10 -10 L-3 -10 -3 2 -10 2Z','#484b4b');
+ for(let i=0;i<7;i++){let a=R(10,22);cut('#687174',.35,a,-13,a+e*.03,-1)}
+ g.restore()
+}
+shape('M-8 342 Q185 333 348 343 Q501 337 617 343 Q713 336 812 342 Q899 331 989 336 Q1092 332 1210 325 L1210 350 Q1099 354 1017 353 Q891 348 826 354 Q735 351 634 351 Q428 356 318 351 Q147 352 -8 354Z','#4b5053');
+for(let i=0,x=-8;x<1210;i++){const w=R(14,33),y=R(339,345)+2*Math.sin(x*.022);if(x>668||(x<344&&rng()<.68))house(x,y,w,R(11,19),R(-8,9),pick(['#92867c','#83807a','#ae9a86']),pick(['#666871','#65666a','#59616b']),i%3);x+=R(12,28)}
+const bank='M697 356 Q752 349 802 352 Q856 343 892 348 Q923 337 969 341 Q1093 324 1208 326 L1208 383 Q1113 382 1053 375 L1014 379 972 373 944 376 910 367 862 369 824 364 747 366Z';
+shape(bank,'#41484c');
+shape('M729 360 Q868 351 887 353 L969 347 1158 341 1212 340 1211 358 1130 359 1053 368 975 369 946 364 887 365 839 362Z','#ac9680');
+// One wind-trained pine breaks the band of roofs at the right-hand turn of the river.
+function pine(){
+ const trunk='#38464a';
+ shape('M1172 342 Q1175 324 1169 314 Q1163 306 1164 299 Q1165 289 1152 283 Q1145 279 1142 275 Q1150 278 1157 280 L1167 286 Q1175 293 1172 302 Q1171 309 1179 316 L1184 327 1187 342Z',trunk);
+ lines(trunk,2.9,[[1173,317,1174,309,1184,303,1190,294],[1167,299,1157,299,1146,295,1136,295],[1166,293,1165,283,1168,275,1164,267],[1166,286,1153,281,1144,278,1133,278],[1177,319,1185,316,1196,314,1206,309]]);
+ cut('#85908b',1.35,1180,337,1179,325,1171,314,1168,305,1168,296);
+ for(const [x,y,w,h] of [[1163,264,15,8],[1147,275,22,8],[1130,279,18,6],[1159,283,19,6],[1188,292,20,8],[1199,287,16,6],[1143,293,21,7],[1125,296,14,5],[1204,308,19,7]]){
+ let pts=[[x-w,y+1]];for(let j=0;j<=28;j++){let t=j/28;pts.push([x+(t*2-1)*w,y-h*Math.sin(Math.PI*t)**.7-R(.1,2.6)])}
+ for(let j=12;j>=0;j--){let t=j/12;pts.push([x+(t*2-1)*w,y+Math.sin(t*Math.PI)*2+R(-.6,1.6)])}poly(pts,pick(['#3f4f54','#435257','#3c4b50']));
+ for(let j=0;j<55;j++){let t=rng(),u=Math.sin(t*Math.PI),xx=x+(t*2-1)*w,yy=y-h*u*.95+R(-1,3);cut(pick(['#69756f','#37464c','#586660']),R(.28,.8),xx,yy+2.4,xx+R(-1.4,.8),yy+.5,xx+R(-2.8,1.7),yy-1.1)}
+ }}
+pine();
+
+for(let i=0;i<17;i++){let x=755+i*29+R(-11,11),s=R(.6,1.07);house(x,350+R(-3,2),45*s,30*s,5,pick(['#a89580','#a79487','#857e79']),pick(['#62646a','#555d64']),i%3)}
+house(932,355,55,38,4,'#a6957d','#656975',1);
+house(993,355,56,36,4,'#a7907c','#505b64',0);
+house(1157,353,83,50,8,'#ad977e','#5e6066',1);
+house(1210,356,55,42,-5,'#a7907b','#4c565d',1);
+// One open doorway faces us across the empty step.
+shape('M1024 332 L1080 328 1101 319 1101 351 1081 359 1024 359Z','#b3a18b');
+shape('M1080 328 L1101 318 1101 352 1080 359Z','#646362');
+keyed('M1016 332 Q1028 328 1037 310 L1081 305 Q1088 315 1108 318 L1102 322 1080 332 Q1057 337 1016 334Z','#535d66',1);
+shape('M1037 310 Q1053 327 1079 331 L1104 319 Q1090 315 1081 306Z','#454d57');
+cut('#b7b1a2',1.9,1015,332,1030,333,1061,333,1080,332,1104,321);
+for(let i=0;i<14;i++){let x=1038+i*3.1;cut('#78828a',.73,x,311-(x-1038)*.11,x-3,317,x-11,330)}
+shape('M1033 336 L1054 336 1054 358 1033 359Z','#494749');
+shape('M1036 337 L1052.5 337 1052.5 357 1036 357.3Z','#f1c185');
+shape('M1036 357 L1052.5 357 1065 363 1045 363.3Z','#d8b982');
+shape('M1044 364 L1066 364 1069 365.5 1047 366Z','#ab957c');
+for(let x of [1025,1031,1055,1069,1078,1092,1099])cut('#5e5751',1.25,x,334,x+.15,348,x-.1,357);
+shape('M1061 337 L1074 336 1074 345 1061 346Z','#585754');
+for(let x of [1064,1067,1071])cut('#b9a58d',.9,x,337,x,345);
+for(let i=0;i<240;i++){let x=R(716,1205),y=R(353,377);clip(bank,()=>splint(x,y,R(2,17),R(-1.4,.55),R(.3,1.15),pick(['#626362','#7b746a','#b3a08a','#3d474d'])))}
+function villager(x,y,s,dir,v){
+ g.save();g.translate(x,y);g.scale(s*dir,s);let robe=pick(['#334653','#675955','#805f56','#696a62','#454b50']);let lean=R(-1,1.2),stride=R(1.4,4.1);
+ cut('#4a4744',1.55,0,-5,-1,-3,-stride,0,-stride-1.5,.4);
+ cut('#42454a',1.5,1,-5,2.6,-2,stride+1.3,-.1,stride+2.5,0);
+ shape('M-1 -12 Q1 -14 2 -11 L2.8 -7 4.4 -4.1 2 -3 .5 -3.6 -3 -3.1 -1.5 -8Z',robe);
+ cut('#4c4c4a',1.3,-.1,-11,-2,-8,-3.9,-8.4);
+ cut(robe,2,1,-10.7,2.8,-9.4,4.2,-10.3);
+ if(v%4===0)shape('M-3.5 -12 Q-2 -13.3 0 -15.6 L3.4 -13.8 4 -13Z','#b49a78');
+ else shape('M-1.6 -12.4 Q-2.6 -14.9 -.5 -15.7 Q1.2 -16.2 1.8 -14.4 L1.3 -12.5Z','#333e45');
+ cut('#c9ae90',1.15,-1.5,-13.8,-1.3,-12.7,-.6,-12.3);g.restore()
+}
+for(let i=0;i<26;i++){let x=R(887,1174);if(x>1028&&x<1068)continue;villager(x,351+R(1,12),R(.48,.93),rng()<.81?1:-1,i)}
+const L=t=>[953-1360*t,366+239*t],D=t=>[977-510*t,370+338*t];
+function pile(x,y,w,h){
+ keyed(`M${x-w*.55} ${y} l${w} ${-w*.11} -.8 ${h*.55} 1.1 ${h*.45} -${w*1.09} ${w*.12}Z`,'#333738',.7,black);
+ for(let j=0;j<13;j++){let xx=x-w*.49+w*rng();cut(pick(['#716b5e','#4a4943','#202b30','#8b7e67']),R(.3,1.35),xx,y+R(0,5),xx+R(-1.1,1),y+h*.44,xx+R(-1.7,1.9),y+h*R(.57,.99))}
+}
+for(const t of [.1,.205,.37,.63,1]){let [x,y]=D(t),h=17+222*t;pile(x-17*t,y+3*t,3+t*24,h);cut('#263238',4+t*9,x+3,y+14*t,x-44*t,y+78*t,x-98*t,y+165*t);cut('#655f53',1.8,x+3,y+16*t,x-42*t,y+78*t,x-97*t,y+164*t);for(let j=0;j<5;j++)cut('#768286',R(.45,.95),x-25*t,y+h+j*1.1,x-4*t,y+h+j*.9,x+19*t,y+h+j*1.3)}
+const side='M977 370 L467 708 401 766 987 374Z';shape(side,'#292e2f');
+for(let i=0;i<105;i++){let t=R(0,1.24),[x,y]=D(t),yy=R(0,15)*t;clip(side,()=>cut(pick(['#686458','#494b44','#242c2f']),R(.4,2),x,y+yy,x-25*t,y+yy+16*t,x-92*t,y+yy+62*t))}
+const steps=[0];let t=.006;while(t<1.52){steps.push(t);t=t*1.093+.0049}steps.push(1.55);
+for(let i=1;i<steps.length;i++){
+ const t=steps[i-1],u=steps[i],[a,b]=L(t),[c,d]=D(t),[e,f]=D(u),[h,k]=L(u);
+ const board=P(`M${a} ${b} L${c} ${d} ${e} ${f+.5} ${h} ${k+.3}Z`);
+ shape(board,pick(['#a39278','#9c8b73','#a49176','#998c78','#ab977a','#9d8f7b','#978978']));
+ clip(board,()=>{
+ for(let j=0;j<Math.ceil(12+46*u);j++){
+ let v=R(t,u),left=L(v),right=D(v),start=R(-.1,1.01),end=start+R(.05,.48);
+ let xx=left[0]+(right[0]-left[0])*start, yy=left[1]+(right[1]-left[1])*start,dx=(right[0]-left[0])*(end-start),dy=(right[1]-left[1])*(end-start);
+ cut(pick(['#766f60','#c0ad8c','#d0bb9799','#5d5e55','#8a7d67']),R(.32,1.5)*(.5+t),xx,yy,xx+dx*.28,yy+dy*.28+R(-1,1)*u,xx+dx*.76,yy+dy*.76+R(-1.3,1.3)*u,xx+dx,yy+dy)}
+ });
+ cut('#4d4d44',(.7+u*3.3),h,k,h+(e-h)*.29,k+(f-k)*.29+.4*u,h+(e-h)*.68,k+(f-k)*.68-.55*u,e,f);
+ cut('#ccb494',.45+u,h,k+(.5+1.4*u),h+(e-h)*.38,k+(f-k)*.38+1.55*u,h+(e-h)*.69,k+(f-k)*.69+2*u);
+ if(u>.18){clip(board,()=>{let size=1.9+14*u,at=R(.12,.84),v=(t+u)*.5,l=L(v),r=D(v),x=l[0]+(r[0]-l[0])*at,y=l[1]+(r[1]-l[1])*at,sl=(r[1]-l[1])/(r[0]-l[0]);
+ g.save();g.translate(x,y);g.transform(1,sl,0,1,0,0);
+ for(let n=0;n<8;n++){let e=(n+1)*size*.056,sign=n%2?1:-1;cut(pick(['#726957','#80745f','#c0a786']),R(.31,1.15),-size*R(3.2,6.4),sign*(e+.5),-size*1.6,sign*e,-size*.4,sign*e*1.72,size*.45,sign*e*1.45,size*1.6,sign*e*.74,size*R(2.1,5),sign*e)}
+ splint(-size*.43,0,size*1.3,-u,.9+u,'#59584d');g.restore()})}
+ if(u>.25){for(const v of [.04,.94]){let x=h+(e-h)*v,y=k+(f-k)*v-(u-t)*78;cut('#55554d',1.4*u,x-2*u,y,x,y-.6*u,x+1.7*u,y+.2*u)}}
+}
+for(const t of [.021,.057,.102,.163,.249,.37,.56,.84,1.15]){
+ const [x,y]=L(t===.37 ? .337 : t),th=2.2+t*21,h=8+35*t;keyed(`M${x-th*.5} ${y+.9} l-1.3 ${-h} ${th*.47} ${-th*.18} ${th*.55} ${th*.12} 2 ${h}Z`,'#58574e',.45+t*.5);
+ cut('#ae9d80',.6+t*2.5,x-th*.39,y-h,x-th*.38,y-h*.57,x-th*.31,y-2);
+ for(let j=0;j<5;j++){let xx=x+R(-.4,.3)*th;cut('#393e3b',R(.27,1.1),xx,y-h*.87,xx+.3,y-h*.45,xx+R(0,1.7),y-.8)}
+}
+keyed('M-65 508 L951 357 954 359 -65 523Z','#787164',1,'#353b3b');
+cut('#c3ac8a',2.1,-60,508,216,466.5,532,421,765,384.9,953,357);
+cut('#484a43',2.8,-20,520,261,470.5,511,431.2,817,381.7,953,358);
+for(let i=0;i<90;i++){let x=R(-15,950),t=(953-x)/1018,y=358+t*151+R(1,9)*t;cut(pick(['#434943','#a39781','#c6b493']),R(.28,.85),x,y,x+10*t,y-1.1*t,x+R(25,86)*t,y-R(2.6,7.5)*t)}
+for(let i=0;i<6;i++){let t=R(.003,.083),[x,y]=D(t);villager(x-11-58*t,y-2-7*t,.52+t*1.5,-1,i)}
+// A mother shields the bundle at her back; two neighbours come abreast behind her.
+function evacuee(x,y,s,pose,robe,apron,headwear){
+ g.save();g.translate(x,y);g.scale(s,s);
+ let o=pose;
+ cut('#333d42',2.8,-.8,-8,-1.8,-4.8,-4.6-o,.1,-6-o,.2);
+ cut('#434748',2.7,1.7,-9,4,-5.8,4.7+o,-1,6.8+o,-.3);
+ keyed('M-2 -20 Q0 -22 2.3 -19 L3.9 -14.7 3 -12.4 Q3.5 -9 6 -6 L3.4 -6.2 1 -4.7 -1.8 -6 -5 -5.6 Q-4.3 -9 -4 -12 L-4.4 -16Z',robe,.48,'#3a4043');
+ shape('M-4 -14 L.6 -14 1.9 -8.5 -2.6 -6.5 -4.8 -7Z',apron);
+ cut('#c0a88e',.8,-3,-18,-1,-16,1,-14);
+ cut(robe,3.2,-2.8,-18,-4,-15.9,-5.5,-13.6,-7,-15);
+ cut('#bd9f82',1.5,-7,-15,-8.3,-16,-8.6,-16.5);
+ keyed('M-3.7 -20.6 Q-5 -22.5 -4.2 -24.1 Q-3.5 -26.1 -1.5 -25.6 Q.7 -25.4 .7 -23.3 L.1 -20.9 -1.9 -19.9Z','#b59a80',.38,'#384347');
+ if(headwear===1){shape('M-8 -23.6 Q-4.6 -26.8 -1.8 -28 Q.5 -27.5 3.5 -24.8 L5 -23.8 Q-1 -24.6 -8 -23.6Z','#b6a382');cut('#434b4a',1.1,-7.5,-23.5,-2,-24.4,4.7,-23.7)}
+ else{shape('M-4.9 -23.7 Q-4.8 -26.7 -2 -27 Q.7 -27.6 1.6 -25 Q3 -23.5 1.2 -21.7 L-.5 -22.1 -.8 -24Z','#323b3e')}
+ if(headwear===2){keyed('M2 -17 Q2 -21 5 -20.6 Q8 -21 9 -16 Q9.9 -13 6 -12.1 L3.5 -12.5Z','#85807a',.65,'#454b4c');cut('#c9ad8d',.8,6,-20,5,-17,3.7,-14)}
+ g.restore()
+}
+evacuee(840,409,.87,.7,'#535e62','#82817c',2);
+evacuee(869,400,.72,-1,'#8a695c','#667374',1);
+evacuee(876,397,.60,.6,'#5e6863','#9a8c79',0);
+evacuee(902,391,.48,1,'#6e6261','#838780',2);
+evacuee(919,383,.47,-.4,'#575d61','#a3947e',1);
+
+// Feet disturb the deck only at their points of contact.
+cut('#68685c',5,493,534,513,533,533,530,550,530,565,528);
+cut('#636359',5.3,603,520,621,519,640,517,651,518);
+cut('#5e6055',4.8,163,598,181,595.5,200,592,221,590,241,588);
+const navy='#354a53',jade='#618181',sea='#879e92',deepGreen='#3e5e61',ivory='#e7d2ad';
+function lines(col,weight,sets){for(const a of sets)cut(col,weight,...a)}
+// Contact shadows lose their edges a few inches from the feet.
+function dryShadow(path,box,tone,angle,count){clip(path,()=>{
+ for(let i=0;i<count;i++){let x=R(box[0],box[2]),y=R(box[1],box[3]),l=R(3,24);cut(tone,R(.45,1.9),x,y,x+l*.5,y+l*angle*.5+R(-.4,.4),x+l,y+l*angle)}
+})}
+dryShadow('M138 600 Q155 597 177 592 L212 585 233 584 246 587 Q236 591 213 591 Q181 598 162 598Z',[136,583,246,600],'#554f446b',.09,190);
+dryShadow('M479 536 Q495 533 511 526 L536 520 552 519 Q545 525 528 528 L512 533Z',[481,518,550,538],'#45463f70',.1,140);
+dryShadow('M584 524 Q603 522 616 516 L632 512 645 514 649 517 Q627 522 614 522 Q599 526 584 524Z',[581,512,649,526],'#47493f91',.1,140);
+
+// The far knee folds beneath the coat; the heel flies back and the toes drop.
+g.save();g.translate(353,499);g.rotate(.133);g.translate(-353,-499);
+const rearCalf='M321 438 Q340 433 355 452 Q363 468 365 476 Q380 475 402 463 L433 446 Q440 444 447 451 L453 460 Q439 471 422 479 L376 507 Q364 515 351 510 Q336 508 328 493 L315 468Z';
+keyed(rearCalf,'#354650',1.55);
+shape('M345 475 Q353 488 359 491 Q374 496 392 484 Q418 469 440 456 L447 458 Q432 471 405 486 Q379 506 361 507 Q348 507 341 497Z','#65777b');
+shape('M329 475 Q339 489 354 490 L364 489 Q353 484 351 477 L345 461Z','#2d3b44');
+lines('#263741',2,[[343,487,353,498,365,500,379,496],[381,486,401,475,425,462],[375,504,396,492,410,483]]);
+hatch(rearCalf,[315,442,451,513],[[6,-3],[6,-5]],['#80908b70','#273b4591'],160);
+keyed('M430 447 Q438 445 442 441 Q448 441 452 445 Q460 450 459 456 Q457 461 448 466 L440 474 Q435 478 430 476 Q427 472 430 467 L437 456Z','#b99378',1.05);
+shape('M441 444 Q446 446 448 451 L444 458 439 460 439 454Z','#d2ad85');
+keyed('M455 446 Q459 446 461 451 Q463 456 459 462 L445 476 Q439 483 430 483 Q425 482 426 478 L430 474 Q435 476 440 471 L451 458 Q456 451 455 446Z','#4c5048',1.05);
+cut('#ceb58e',1.75,428,479,434,479.5,441,476,450,465,457,458);
+cut('#414b45',2,433,469,437,468,442,470);
+g.restore();
+const leadLeg='M279 414 Q300 408 315 431 Q305 450 279 461 L218 483 Q206 487 203 495 Q204 510 214 532 Q225 555 232 573 L229 583 215 586 Q204 566 191 544 Q177 524 169 503 Q164 491 167 479 Q170 465 185 456 L239 427Z';
+keyed(leadLeg,'#465560',1.58);
+shape('M186 463 Q207 450 234 443 L268 433 Q251 450 215 468 Q196 477 190 485 Q185 497 192 509 Q196 518 202 530 Q184 516 176 499 Q168 486 177 474Z','#7e8785');
+shape('M192 502 Q195 522 211 543 L226 571 223 578 Q206 549 197 538 Q183 519 179 504 Q182 501 185 499Z','#6e7c80');
+shape('M175 477 Q178 471 188 469 Q197 467 204 463 Q199 472 192 476 L185 484 Q180 488 179 495 Q172 487 175 477Z','#97a09a');
+lines('#2d3e49',2.4,[[264,434,239,449,209,464,190,478],[170,487,178,483,189,482,198,480],[177,499,184,494,195,491,202,485],[183,506,190,505,197,500],[197,518,206,537,221,558,228,574]]);
+cut('#a5aaa0',1.3,170,480,172,473,178,468,189,464);
+hatch(leadLeg,[166,455,230,578],[[3,5],[5,-2]],['#adb3a458','#34475480'],210);
+// The ankle folds forward and the ball and heel press into the same board.
+keyed('M214 568 Q221 570 230 566 L234 578 Q237 585 230 588 L211 588 Q199 589 190 592 Q183 593 178 590.5 Q176 588 181 585 Q193 582 200 576 L212 575Z',skin,1.13);
+cut('#ac7d63',1.1,216.2,578.2,219.2,575.6,220.6,572.8);
+cut('#ebc49b',1.45,224,572.6,226.4,571.6,228.6,571.5);
+shape('M212 575 Q215 578 220 577 L228 573 Q227 579 231 582 L230 585 219 586 Q218 582 212 581 L201 581Z','#c89c79');
+keyed('M177 588.8 Q185 591.4 196 587.8 L217 583.8 Q228 584.6 234 581 Q238 583 235 588.5 Q231 591.4 221 591.2 Q208 591.4 194 595.4 Q183 599 174 594.4 Q172 592.2 177 588.8Z','#56584d',1.12);
+cut('#d5ba92',2.2,174.8,593,183,595,193,593.7,210,589.5,223,589.1,234,586.8);
+lines('#42534f',2.2,[[187,584.3,194,582.8,199.5,585.4],[194,583.1,201,579.2,207,577.8]]);
+for(let i=0;i<19;i++){let x=177+i*3.05,y=593-(x-177)*.125+Math.sin((x-177)*.07);cut('#978a70',.67,x,y,x+.9,y-.65,x+1.4,y-1.31)}
+const skirt='M292 374 Q321 377 350 376 Q368 385 379 401 Q393 419 417 425 Q434 430 452 426 Q442 437 431 441 L409 445 Q409 455 400 462 L382 463 Q380 482 369 498 Q358 503 342 499 Q331 503 319 494 L307 474 Q301 464 294 461 Q263 475 224 488 L207 488 195 482 Q184 484 176 481 L167 473 Q170 459 184 448 Q211 429 238 418 Q268 404 292 374Z';
+keyed(skirt,'#435963',1.65);
+shape('M292 384 Q284 408 264 420 Q226 445 197 451 Q181 457 170 473 Q170 461 183 449 Q207 431 239 418 Q269 405 286 383Z','#85938c');
+shape('M305 386 Q300 408 281 425 Q261 442 240 450 Q218 458 195 477 L180 479 Q190 462 210 453 Q238 440 265 421 Q281 410 291 387Z','#617b7b');
+shape('M320 390 Q306 416 287 432 Q275 445 251 454 L209 483 199 479 Q226 458 247 446 Q286 423 301 394Z','#748884');
+shape('M344 390 Q346 412 335 438 Q329 465 342 493 L328 495 Q314 470 316 447 Q320 418 327 393Z','#607880');
+shape('M353 391 Q362 410 361 437 Q358 471 350 494 L365 492 Q377 466 375 439 Q373 412 361 397Z','#647a7c');
+shape('M362 387 Q380 408 402 420 Q422 430 448 428 L430 439 Q412 444 395 435 Q377 424 365 405Z','#a36a54');
+shape('M373 400 Q388 416 405 424 Q420 430 436 431 L422 437 Q405 435 392 426Z','#c18b68');
+shape('M312 432 Q307 447 294 462 Q307 463 314 480 Q313 464 319 445Z','#293f49');
+lines('#2b424d',2.8,[[297,389,280,410,254,427,227,440,198,458],[318,394,303,414,284,431,257,448,233,464],[337,391,325,411,320,433,319,459],[350,402,354,431,351,458,344,482],[362,410,370,432,369,456,365,480],[375,408,389,423,405,434,423,440]]);
+hatch(skirt,[169,375,446,500],[[-7,5],[-5,7],[1,7]],['#849590','#354d55','#ac9c85'],540);
+
+// Sedge heads in the dyed hem bend as each fold turns away from the light.
+function sedge(x,y,s,rot,col){
+ g.save();g.translate(x,y);g.rotate(rot);g.scale(s,s);
+ for(const [a,b] of [[-12,-18],[-4,-25],[3,-22],[11,-16]]){
+ cut(col,.72,0,2,a*.42,b*.59,a,b);
+ for(let j=0;j<4;j++){let t=.65+j*.105,xx=a*t,yy=b*t;
+ cut(col,1.18,xx,yy,xx-1.6,yy-1.1,xx-2.2,yy-3.5);
+ cut(col,.96,xx,yy-.7,xx+.8,yy-2,xx+1.3,yy-3.9)}
+ }
+ cut(col,.72,-1,2,-10,-2,-16,-7);g.restore();
+}
+clip(skirt,()=>{
+ for(const [x,y,k,r,c] of [[181,478,.66,.87,'#a6aaa0'],[195,477,.81,.98,'#a8aca2'],[208,484,.72,.91,'#a3ada1'],[225,483,.78,.96,'#9da79b'],[251,471,.75,.94,'#a8b2a6'],[295,454,.59,.63,'#879a94'],[336,495,.68,-.21,'#849992'],[350,499,.73,-.08,'#a1ada1'],[368,491,.69,.17,'#9baba0'],[390,455,.63,-.5,'#bbb09b']])sedge(x,y,k,r,c);
+ lines('#b6b6a0',.8,[[169,471,178,477,188,479,195,479],[198,482,208,485,225,485,250,474],[322,493,334,497,343,497,356,499],[373,485,378,474,381,465],[398,460,406,453,408,447]]);
+});
+
+seed=3722428;
+g.save();g.transform(1.075,0,.61,1,-260.21,0);
+// Her free hand opens into air while the other closes.
+keyed('M230 349 Q219 354 211 355 L200 354 Q194 352 187 354 L169 361 Q165 363 168 365 Q171 366 177 363 L187 361 176 368 166 375 Q164 379 169 378 L186 369 176 378 Q173 381 176 382 Q179 382 187 375 L194 371 188 378 Q187 382 191 380 L202 370 Q208 367 211 365 L229 364Z',skin,1.02);
+lines(skinShadow,2,[[169,364,180,360,187,358],[177,376,188,368,196,366],[193,374,200,368,207,365],[200,358,207,359,215,358]]);
+const freeSleeve='M295 283 Q278 281 266 295 Q253 317 238 328 L215 345 Q222 353 219 368 Q238 366 255 369 L271 364 Q291 347 305 322Z';
+keyed(freeSleeve,'#698783',1.55);
+shape('M217 345 Q229 347 236 356 L227 365 219 368 Q223 355 215 346Z','#344c53');
+shape('M230 345 Q254 333 273 302 L284 293 Q278 316 259 336 L244 347Z','#9ba599');
+lines(deepGreen,2.8,[[221,345,237,343,251,332,265,314],[233,358,253,348,272,332],[246,362,263,353,280,335]]);
+const bodice='M286 278 Q301 272 315 277 Q331 283 347 297 Q354 313 350 333 Q349 350 364 374 L376 391 Q358 400 330 400 L301 390 Q298 372 290 359 Q274 335 273 313 Q272 291 286 278Z';
+keyed(bodice,jade,1.65);
+shape('M285 284 Q293 279 302 281 Q289 299 291 322 Q290 342 304 359 Q289 351 281 334 Q271 311 278 296Z','#90a395');
+shape('M332 288 Q345 298 348 307 Q335 332 340 351 L358 382 341 385 Q317 356 319 338 Q319 321 332 288Z','#466467');
+shape('M305 349 Q320 368 349 373 L363 382 325 385 301 369Z','#78918a');
+const reach='M328 291 Q341 288 353 298 Q369 313 389 324 Q404 331 423 336 L450 341 Q445 354 448 369 Q444 380 431 386 Q407 384 392 375 Q377 366 362 362 Q346 353 336 339 Q326 324 319 310Z';
+keyed(reach,jade,1.6);
+shape('M325 305 Q334 294 344 299 Q359 316 381 329 Q397 339 431 344 L425 351 Q391 345 375 338 Q347 330 325 305Z','#9aa99a');
+shape('M342 333 Q374 355 404 356 Q427 355 442 345 L440 365 Q421 379 407 378 Q379 370 360 360Z','#4e6c6c');
+shape('M385 363 Q410 371 429 366 L441 356 439 368 Q422 389 406 379Z','#39575b');
+shape('M441 340 Q449 340 455 344 Q452 355 451 364 Q446 373 440 374 Q443 357 441 340Z','#293e46');
+cut('#c2b696',2.4,438,340,438.3,352,437.5,362,436,370);
+lines('#39595d',2.75,[[328,304,340,320,359,334,382,340],[343,322,361,339,378,345],[362,352,380,357,398,361,427,360],[406,382,419,380,433,373],[293,305,296,326,305,340],[298,343,311,357,330,368]]);
+function reed(x,y,s,r,c){g.save();g.translate(x,y);g.rotate(r);g.scale(s,s);
+ cut(c,.83,-5,12,-2,3,2,-7,6,-16);
+ for(const a of [[-3,5,-12,-3],[-2,2,-7,-9],[0,-2,11,-9],[2,-7,10,-17],[3.6,-10,2,-20]]){let [x,y,u,v]=a;shape(`M${x} ${y} Q${(x+u)/2-2} ${(y+v)/2} ${u} ${v} Q${(x+u)/2+2} ${(y+v)/2} ${x} ${y}Z`,c)}g.restore()}
+for(const [s,spots] of [[freeSleeve,[[241,342,.61,.59],[257,342,.43,.67],[271,314,.89,.35]]],[bodice,[[285,297,.63,-.5],[297,323,.89,-.8],[311,348,.78,-.61],[323,355,.58,-.45],[286,328,.51,-.57]]],[reach,[[350,312,.77,1.73],[363,326,.75,1.57],[379,332,.44,1.95],[400,350,.82,1.98],[421,349,.64,1.69],[412,375,.64,2.45]]]]){clip(s,()=>{for(const [x,y,z,r] of spots)reed(x,y,z,r,'#c1bea0')});hatch(s,[210,274,453,392],[[9,7],[3,9],[-8,4]],['#3e6062aa','#bdc1a674','#74918a99'],310)}
+// Crossed collar and a short, tightly wound sash.
+keyed('M290 279 Q300 270 311 272 L332 282 Q328 300 318 326 Q310 304 290 279Z','#b09a82',1);
+shape('M300 278 Q310 283 318 295 L324 282 333 284 Q330 298 319 318 Q315 296 300 278Z','#e5ceb0');
+shape('M290 280 L296 276 Q310 291 319 311 L315 319 Q306 296 290 280Z','#2e464c');
+cut('#c4b89b',1.45,290,278,302,291,311,307,314,315);
+const obi='M295 365 Q312 371 330 369 L352 364 Q356 373 367 384 Q340 395 316 393 L303 390Z';
+keyed(obi,'#a84e39',1.1);shape('M301 378 Q329 383 359 372 L362 378 Q335 388 304 385Z','#c37050');
+cut('#d99b68',2,300,371,319,375,339,373,354,369);cut('#663d37',2.5,306,387,320,388,345,384,363,379);
+keyed('M352 379 Q372 365 383 370 Q387 379 381 389 L362 390Z','#98503d',1.2);
+keyed('M375 383 Q395 381 410 389 Q427 398 441 389 Q437 400 424 403 Q412 407 397 397 L376 393Z','#a85842',1);
+cut('#db9266',1.4,376,389,393,389,409,397,421,400,435,395);
+keyed('M368 385 Q387 393 402 410 Q409 416 421 415 Q413 425 403 423 Q387 416 382 405 L366 394Z','#773f39',1);
+cut('#b26c51',2.2,370,390,386,401,400,417,414,420);
+g.transform(1,0,-.61/1.075,1,.61*275/1.075,0);
+// Neck turns under the jaw. The ear and face share one cut at the hinge.
+keyed('M306 248 Q318 249 332 259 L341 274 Q330 276 327 284 L326 293 Q322 301 317 304 Q312 292 299 278 L291 276 Q304 266 306 248Z',skin,1.2);
+shape('M302 261 Q313 251 327 256 L341 275 Q328 277 325 284 Q313 280 308 275Z','#ae836b');
+cut('#957360',1.15,300,274,310,271,315,269);
+g.translate(315,275);g.rotate(.095);g.translate(-315,-275);
+const sisterFace='M305 230 Q321 214 339 224 Q349 227 354 239 Q354.6 245.3 357.4 248.2 Q359.5 249.8 360 251.8 L359.7 253.7 Q361.1 259.7 366.4 265.6 Q368.1 267.9 365.8 269.3 L361.6 270.5 Q362 271.5 363 272.5 Q364.6 273.6 361.2 275.4 L359.7 277.8 Q359.3 279.5 360.8 280.8 Q361.6 282.3 358.8 283.8 Q357.9 289.8 353 289.1 Q342.7 288 333.5 281.4 Q325 275 319 268 Q304 270 299 259 Q293 244 305 230Z';
+keyed(sisterFace,skin,1.22);
+shape('M304 235 Q317 221 331 226 Q324 234 325 246 Q320 252 323 261 L330 271 Q315 272 304 262Z','#b79276');
+shape('M329 255 Q334 254 338 255 Q345 259 352 261 L356.5 264 Q350 263 345 262 Q337 260 333 261Z','#d6a987');
+shape('M352 241 Q358 248 361 251 L358.5 253 350 248Z','#c99979');
+shape('M336 271 Q341 277 350 279 Q355 281 359 279.9 Q359 285 354 285 Q345 284 339 280Z','#c69a79');
+const hair='M316 259 Q315 267 322 272 Q308 273 301 265 Q287 267 278 254 Q274 244 279 231 Q283 218 300 212 Q315 207 329 213 Q346 216 353 229 Q358 236 356 244 Q351 241 347 233 Q349 244 354 249 Q345 246 337 234 Q335 241 326 244 Q318 247 315 255Z';
+keyed(hair,'#263337',1.3);
+const bun='M283 236 Q270 239 261 230 Q251 225 254 215 Q252 208 260 202 Q261 193 272 191 Q282 188 293 196 Q305 200 306 211 Q308 223 298 227Z';
+keyed(bun,'#2c3638',1.3);
+shape('M256 218 Q254 203 269 198 Q282 192 296 201 Q280 196 268 207 Q261 211 256 218Z','#536063');
+shape('M281 239 Q283 221 306 215 Q324 211 337 221 Q313 214 297 228Z','#47565a');
+for(let i=0;i<47;i++){let t=R(0,1);clip(hair,()=>cut(pick(['#59625e','#666a6088','#151f24','#35464a']),R(.32,.94),277+16*t,251+10*t,280+24*t,230+8*t,304+26*t,214+4*t,329+13*t,218+8*t,345+8*t,229+12*t))}
+for(let i=0;i<26;i++){let t=R(0,1);clip(bun,()=>cut(pick(['#62665d','#424e4d','#1e2a2f']),R(.3,1.05),249+6*t,216+13*t,262+9*t,200+10*t,281+7*t,194+11*t,301+5*t,204+12*t))}
+cut('#a05b44',4.5,278,236,278,229,282,220,291,214,300,212);
+cut('#dfa270',1.35,279,232,281,223,290,215,299,213);
+cut('#c3a37d',2.1,251,238,266,231,289,218,310,204);
+cut('#8f654c',3.4,249,238,251,237,255,235);
+lines(ink,1.1,[[270,197,259,192,251,194,248,200],[266,231,252,231,247,226],[285,251,282,265,293,273,296,279],[284,257,284,268,291,278],[302,263,302,272,309,278],[334,222,346,225,354,234,361,239]]);
+shape('M320 248 Q316 240 309 245 Q303 250 309 258 Q312 263 318 261 Q322 258 320 254Z','#d4ab87');
+cut('#856754',1.15,318,249,314,246,309,248,309,252,313,257);
+cut('#a27d64',1.25,312,251,315,249,317,253,315,256,317,258);
+
+hatch(sisterFace,[298,225,339,278],[[-2.5,4],[-3.5,2]],['#a8846a66','#8c715b60'],115);
+// Dry sanguine crossed with a lighter pass follows the roundness of the cheek.
+clip(sisterFace,()=>{
+ for(let i=0;i<255;i++){
+ let j=R(0,1),x=326+R(-2,24),y=253+(x-327)*.36+j*7+R(-1.8,1);
+ cut(pick(['#ac7d614a','#e7c49d75','#b98e6d6b','#f1d5ab51']),R(.22,.6),x,y,x+1.7,y-.6,x+R(2.6,5.1),y-R(.7,2.1))
+ }
+ for(let i=0;i<88;i++){let x=R(333,359),y=274+(x-331)*.28+R(-1.3,3.1);cut('#a77c6159',R(.26,.55),x,y,x+1.2,y-1.1,x+2.8,y-2.5)}
+});
+// The brow rises next to the nose, then draws down over the outer lid.
+// The dark iris catches the lower, boyward corner while the lid stays lifted.
+shape('M340.5 250 Q345.3 247.2 349.3 245.6 Q352.9 243.7 355.9 244.5 L356.9 246.7 Q353.9 247.4 350.7 248.5 Q345.4 250.1 340.5 250Z','#523e35');
+cut('#302e2b',1.05,342,249.6,347,248.1,352.7,245.6,355.5,245.6);
+cut('#9d7059',.83,351.5,244.3,354.3,242.6,355.1,242.9);
+cut('#ac7a5e',.73,356.3,247.7,357.1,249.1,358.9,249.7);
+shape('M341.7 254 Q345.4 250.2 348.8 249.8 Q353.3 249.2 356.8 253.2 L357.7 254.6 Q355.8 257.7 352 258.1 Q346.5 258.2 341.7 254Z','#f2ddba');
+cut('#392f2a',1.95,340.5,253.7,343.2,252.6,346.7,250.6,350.2,250.2,353.3,250.9,357.6,254.3);
+shape('M351.2 250.7 Q354.4 250.7 356.1 253.5 Q357.2 256.1 354.7 257.3 Q351.9 258 350.8 255.4 Q349.9 252.8 351.2 250.7Z','#40372f');
+cut('#201f22',1.4,353.7,252.6,354.3,254.4,354.1,255.9);
+cut('#9c745a',.99,343.9,255.5,347.3,257.2,351.6,258.5,355.2,257.6);
+cut('#f4d7ab',.92,351.2,251.6,351.8,251.7,352.4,251.8);
+cut('#967057',1,358.5,255.6,358.8,260.4,362,265.8);
+cut('#765340',1.25,359.7,269.5,361.2,268.2,363.2,268.6);
+// The mouth opens on the first syllable. The tongue lies below a sliver of teeth.
+shape('M348.3 275.2 Q351.5 271.8 355.9 271.9 L362.4 272.2 Q364.3 272.8 362.6 274.4 L360.5 275.8 359.7 278.1 360.1 280.4 Q357.1 281.2 353.9 279.4 Q350.8 277.4 348.3 275.2Z','#603c36');
+shape('M349.8 274.9 Q354.7 272.1 360.3 273.1 L361.5 273.9 Q356.4 275.7 354.6 278.1Z','#342c2a');
+shape('M351.7 274.4 Q355.5 273 360.5 273.3 L358.5 274.5 353.4 275.2Z','#dfbe96');
+shape('M354 278.1 Q357 276.9 359.9 278.3 L359.6 280 Q356 280.1 354 278.1Z','#a56452');
+cut('#96634e',1.1,346.9,275.7,348.8,274.8,350.7,274.1);
+cut('#e6b389',1.65,354,280.6,357,281.5,360.1,281);
+cut('#a97e62',.86,344.1,269.1,347.8,271.3,348.7,273.2);
+cut('#ec956c',1.38,355.2,242.3,356.2,246,359.1,249.5);
+cut('#f2a270',1.08,360,254.4,362,260.8,365.9,265.8,366.2,267.2);
+cut('#e59d70',1.06,357.6,283.1,357.1,286,354.6,287.2);
+
+cut('#e9c9a0',1.4,336.3,249.5,338.8,248.7,341.5,249.3);
+cut('#f3d4a9',1.25,358.8,261.2,360.3,264,362.3,265.4);
+cut('#c39170',.86,348.5,267.1,351.6,267,354.4,268.4);
+cut('#3b4040',.85,331,235.7,329.8,243.3,330.6,248.1,334.7,252.8);
+cut('#786b58',.5,333.1,236.3,332.9,245.1,334.5,248.4);
+cut('#ad7458',1.25,326.5,214,334.4,217.4,343.1,222.7,349.3,230.6);
+cut('#dd9368',1.08,340,222.1,345,227.2,348.3,232);
+cut('#e09b73',.79,360.4,273.1,361.6,272.8,362.5,273.4);
+cut('#a27b62',.55,309.3,258.3,311,260.5,313.3,260.8);
+cut('#c69b7a',.82,312.4,264.9,315,265.2,317.6,264.5);
+
+g.restore();
+seed=2083036298;
+// The boy. His back leg has straightened and his heel is pressed into the board.
+keyed('M566 432 Q582 429 592 441 L590 459 Q579 477 557 493 L543 511 533 520 520 518 520 510 Q537 481 548 459Z','#434e54',1.4);
+shape('M575 445 Q583 440 585 446 Q580 462 561 480 L537 506 529 509 Q547 474 564 457Z','#737778');
+keyed('M526 505 L540 509 Q535 515 534 522 L517 529 503 530 Q496 528 501 525 Q515 521 520 514Z',skin,1.05);
+keyed('M500 526 Q506 528 520 524 L535 518 Q539 519 538 523 Q529 530 516 532 L500 532 Q494 530 496 528Z','#4a4c43',.9);
+cut('#cfb694',1.65,498,529,509,530,521,528,535,522);
+cut('#51605b',2.05,507,523,514,522,520,525);
+const boyLeg='M591 431 Q610 423 617 437 Q621 460 624 477 L638 500 636 513 624 515 Q619 503 611 490 Q599 476 595 464 L577 451Z';
+keyed(boyLeg,'#535d60',1.25);
+shape('M600 441 L614 440 Q614 463 619 476 L633 501 629 507 Q624 495 615 485 Q604 471 604 464Z','#808481');
+cut('#37454a',2.45,595,451,600,468,612,487,624,505);
+keyed('M626 500 Q634 501 638 497 Q639 504 641 508 Q643 514 638 517 L624 519 611 522 601 520 Q599 517 605 515 L620 510Z',skin,1.05);
+keyed('M602 518 Q607 520 616 518 L630 513 Q635 514 641 511 Q644 514 641 518 L623 521 Q607 527 599 522 Q597 520 602 518Z','#474a42',1.15);
+cut('#d7bc97',1.85,600,521,609,522.5,620,520.5,633,517,641,516);
+cut('#59625b',2.35,610,514.5,617,513.3,624,516.4);
+// Dark heel seat, twisted thong between two toes, and braided edge of the zōri.
+shape('M622.7 508.7 Q627.7 505.6 628.4 499.6 L633.3 500.7 Q631.7 505.3 635.1 508.8 L637.5 511.8 633.5 513 Q630.4 509.6 626.8 510.1Z','#cea180');
+cut('#b6896b',1.1,624.3,509.2,627.1,507.6,628.7,505.5);
+cut('#eee0b6',1.08,629.2,504,629.8,502,632.1,501.3);
+cut('#ad876b',.70,604,517.9,606.8,517.3,608.8,517.6);
+cut('#b08a6e',.65,608.1,515.6,609.7,515.5,610.8,516.3);
+cut('#424f4a',1.32,613.2,516.7,615.6,513.8,618.4,512.7,623.6,512.8);
+for(let i=0;i<19;i++){let t=i/19,x=601+39*t,y=521.6-6*t+1.9*Math.sin(t*3.4);cut('#b8a17e',.57,x,y,x+1.15,y-.57,x+1.55,y-1.21)}
+
+const trousers='M555 409 Q575 402 596 400 Q610 403 611 415 Q612 433 621 454 Q608 456 600 462 Q588 460 581 454 Q573 458 566 468 Q553 464 540 465 Q549 447 550 432Z';
+keyed(trousers,'#3d5360',1.5);
+shape('M559 413 L570 412 Q567 435 554 455 L545 463 Q554 435 559 413Z','#6c7e81');
+shape('M585 412 L596 410 Q599 437 600 454 L591 457 Q594 441 585 412Z','#64777d');
+lines('#2b3f49',2.4,[[575,415,570,436,558,459],[581,417,584,437,581,453],[600,413,601,434,613,452]]);
+hatch(trousers,[543,410,621,462],[[-2,10],[2,8]],['#82918d99','#293e49aa'],140);
+const coat='M568 329 Q582 324 593 333 Q601 339 603 351 L605 377 Q607 395 617 411 L622 420 Q612 425 598 424 L585 430 Q571 429 559 434 L542 429 Q553 409 553 396 Q549 379 550 361 Q554 337 568 329Z';
+keyed(coat,'#b47f59',1.45);
+shape('M567 334 Q575 327 581 333 Q564 351 564 376 L558 403 550 422 Q554 404 552 390 L551 358Z','#cea17a');
+shape('M587 338 Q595 341 599 350 Q596 378 603 392 L615 414 Q602 419 586 419 Q587 392 580 379Z','#94664e');
+shape('M568 379 Q572 393 583 398 L591 418 576 426 566 428 Q572 407 568 379Z','#cca07a');
+const farSleeve='M581 339 Q584 329 589 324 Q594 323 598 330 Q602 338 601 346 L609 356 Q617 360 622 365 Q626 372 623 381 Q620 389 614 391 Q606 393 598 385 L587 376 Q582 370 583 360Z';
+keyed(farSleeve,'#ad7e5c',1.16);
+shape('M583 337 Q586 328 589 326 Q593 324 596 331 Q591 330 587 337 L584 347Z','#d5a176');
+cut('#785140',1.9,587,333,591,333.8,594,336.5,596.3,343.5);
+cut('#db9066',1.55,590,325.6,594.4,327,597.3,332,598.6,337);
+
+shape('M588 356 Q595 361 606 368 Q616 371 621 366 Q624 374 619 381 Q616 386 609 386 Q594 378 586 369Z','#8e654e');
+shape('M599 348 Q604 352 610 359 Q613 363 617 363 L613 367 Q606 364 603 359Z','#d4a579');
+keyed('M598 357 Q608 359 617 365 L621 371 Q620 377 616 380 Q607 375 597 368 L592 364Z','#c39268',.83,'#725442');
+shape('M595 354 Q599 355 602 359 L597 367 591 363Z','#625448');
+keyed('M598 357.8 Q594.5 355.6 591 352.7 Q589 349.3 585.3 348.1 Q581.2 346.4 578.5 347.1 Q577.1 347.9 578.3 349 L583.6 351.2 578.3 350.2 Q576.8 350.2 577 351.4 L581.6 354.1 578.3 353 Q576.9 353.2 578.3 354.6 L583.5 357.7 Q586.1 359.3 589.8 359.5 L594 363.1Z',skin,.72,'#6b5548');
+cut('#aa8266',.9,580,348.2,583.8,349.6,586.7,351.6);
+cut('#d8b28a',1.2,588.3,353.2,590.3,355.1,593.7,356.9);
+cut('#775a48',1.25,601,364,607,368,613,371);
+cut('#d9aa79',1.26,596.8,366.5,604.3,371.8,614.8,378.4);
+const boyBelt='M548 394 Q576 394 600 384 L605 395 Q583 406 550 409Z';
+keyed(boyBelt,'#586b69',.95);
+cut('#c1b494',1.5,552,398,568,397.5,587,393,601,388.7);
+keyed('M598 389 Q608 381 613 386 Q616 391 608 399 L602 398 600 406 597 405Z','#485d5f',1);
+// The near shoulder bunches up below his ear as his body flinches away.
+keyed('M538 345 Q541.8 336.5 545.1 330.3 Q548.5 323.7 554.1 321.6 Q559 319.9 562 324.7 Q565.7 330 573.8 333.8 L575.5 341 Q556.7 354.4 545.1 355.3Z','#be8e65',1.04,'#685342');
+shape('M542 341 Q546 329.6 553.5 325.1 Q558.2 322.5 560.1 325.3 Q553.9 326 548.7 335.1 L546 341.8Z','#d6a77c');
+cut('#855d46',1.5,552.8,329.4,557.2,330,563.1,332.6,569,334.1);
+cut('#966c52',1.1,547.8,334.4,553.2,332.2,557.1,333);
+seed=1316655500;
+const sleeve='M569 335 Q553 333 543 340 Q527 347 512 350 Q496 353 483 348 L478 352 478 362 485 368 Q499 374 509 384 Q525 391 540 386 Q549 380 556 368 Q569 356 578 345Z';
+keyed(sleeve,'#bf8b63',1.45);
+shape('M479 355 Q500 357 521 352 Q544 344 559 340 Q541 352 522 358 Q502 364 480 360Z','#d6ac7c');
+shape('M482 362 Q504 364 537 353 Q518 368 500 370Z','#895b49');
+shape('M502 372 Q523 371 551 352 Q542 366 516 380Z','#dcaf7e');
+shape('M516 383 Q539 377 556 355 Q554 373 538 385 Q529 390 516 383Z','#9b6b50');
+lines('#805843',2.1,[[480,353,491,356,509,355,526,350],[482,361,499,362,520,358,543,348],[489,366,505,367,523,363],[514,380,530,374,549,360],[552,347,560,341,566,341]]);
+function darn(x,y,k,rot){g.save();g.translate(x,y);g.rotate(rot);g.scale(k,k);lines('#e0b98b',.85,[[-4,-2,-1,-2.4,3,-2.5],[-3,1,.5,.5,4,.4],[-.6,-4,-.3,-1,.1,3.2],[1.4,-3,1.8,1,2,3]]);g.restore()}
+for(const [s,a] of [[coat,[[568,382,.8,-.16],[584,380,.72,.2],[571,409,.85,-.35],[594,411,.9,-.2],[554,416,.63,.3]]],[sleeve,[[511,354,.7,-.3],[527,369,.8,-.42],[540,364,.65,-.55],[521,379,.64,-.39],[557,349,.7,-.11]]],[farSleeve,[[611,375,.9,.33]]]])clip(s,()=>a.forEach(b=>darn(...b)));
+hatch(sleeve,[475,334,577,389],[[7,-2],[5,-3]],['#78594388','#f0c59877','#b17c58'],265);
+hatch(coat,[545,330,622,434],[[1,6],[2,9]],['#8b685366','#e2b48a77'],260);
+keyed('M566 323 Q579 319 588 312 L598 321 Q583 327 584 336 L581 345 Q572 348 562 339Z',skin,1.1);
+shape('M568 325 L586 315 595 320 Q584 329 582 334 L568 334Z','#ac8169');
+keyed('M564 328 Q573 335 583 335 L581 346 Q568 340 559 336Z','#ded1ad',.9);
+cut('#374d51',2.1,560,334,569,338,580,344);
+g.save();g.translate(574,326);g.rotate(-.28);g.scale(1.04,1.04);g.translate(-579,-325);
+const boyFace='M561 303 Q563 285 581 281 Q601 277 609 291 L611 296 Q612 298 616 299 Q618 300 617 303 L617 308 Q619 310 623 311 Q625 313 622 315 L617.3 316.8 Q617.4 317.8 619.6 318.7 Q620.6 320.3 617.2 321.4 L616.6 323.7 617.7 325.6 Q619 327.3 616.9 328.2 Q615.6 332.7 611.9 333 Q602.4 334.9 591.1 329.6 Q582 327 577 323 Q567 324 562 317Z';
+keyed(boyFace,skin,1.2);
+shape('M564 298 Q568 287 583 285 Q578 294 580 304 Q573 312 582 323 Q568 324 564 314Z','#b48c73');
+shape('M590 314 Q597 311 602.5 311.7 Q608 314 615 314.8 Q609 316 605 315.3 Q598 313.6 593 316Z','#d6aa85');
+shape('M591 321 Q601 327 615 324 Q618 329 610 329 Q600 331 593 328Z','#bc9277');
+const cap='M578 317 Q574 325 566 329 L568 323 Q560 329 551 324 Q558 319 556 313 Q546 305 550 294 Q548 286 556 279 Q563 270 573 270 Q581 265 591 269 Q605 269 612 280 Q616 284 617 289 Q616 292.7 611.6 293.7 L608.5 290.7 603.1 296.2 599.4 292.7 Q595 303 586 305 L586 313 581 316Z';
+keyed(cap,'#303c40',1.1);
+shape('M551 298 Q550 281 569 275 Q585 267 600 275 Q577 271 565 284 Q558 288 551 298Z','#536063');
+for(let i=0;i<48;i++){let t=rng();clip(cap,()=>cut(pick(['#66716b','#1f2d33','#435257']),R(.31,.9),551+6*t,314+10*t,551+11*t,293+10*t,564+19*t,276+7*t,583+19*t,269+7*t,597+14*t,277+10*t))}
+lines(ink,1,[[558,281,548,285,543,293],[551,296,545,303,537,305],[557,312,552,320,547,321],[575,271,585,266,596,268],[601,274,609,273,615,277],[607,279,615,280,619,284]]);
+shape('M584 308 Q580 301 575 306 Q572 311 577 317 Q580 321 584 318Z','#d3a783');
+cut('#866b59',1.05,582,308,578,306,576.7,309.5,578,313.2,581,315);
+cut('#a68067',1.1,578,310,581,309.7,582,312.1);
+// His inner eyebrow lifts hard enough to crease the skin beside the nose.
+shape('M597.4 304.6 Q601.1 300.4 605.4 297.6 L610.4 293.8 Q612.1 293.3 613.1 295.1 L612.4 297.3 Q607.9 298.1 604.4 301.3 Q600.8 304 597.4 304.6Z','#554236');
+cut('#322d29',1.33,598.5,303.9,603.5,300.2,607.3,297.4,611.6,295.6);
+cut('#a4785b',.87,608.5,293.8,610.4,292.1,612.4,292.3);
+cut('#986b54',.7,612.7,297.4,613.9,298.4,615.4,299);
+shape('M598.7 307 Q601.9 302.5 605.5 301.2 Q609.6 299.5 612.6 301.6 L614.1 303.5 Q611.8 307.8 607.8 309 Q603.2 309.9 598.7 307Z','#f4ddb5');
+cut('#35302b',1.65,597.8,307.1,600.6,304.7,603.5,302.1,607.6,300.7,611.5,301,614.1,303.4);
+shape('M605.9 301.8 Q608.4 300 610.7 301.2 Q612.4 302.7 610.4 304.7 Q608 306.7 605.9 305.1 Q604.4 304 605.9 301.8Z','#3b322c');
+cut('#242328',1.65,608.7,301.5,609.1,302.6,608.3,304.3);
+cut('#f7dab1',.88,606.7,302.7,607.4,302.6);
+cut('#916b53',1,601.6,308.7,604.4,309.7,607.8,309.7,610.7,308);
+cut('#c49a77',.83,600.7,311.2,603.7,312.3,606.4,312.1);
+cut('#936a53',.9,615.2,304.2,615.8,307.4,618.4,310.4);
+cut('#80573f',1.11,616.5,316,618.5,314.2,620.9,314.6);
+// A dark wedge separates the lips. The soft chin falls back beneath it.
+shape('M608.7 321.3 Q610.5 318.4 614.4 318.2 Q617.1 317.8 619.7 318.7 L619.1 320.5 616.8 321.5 616.3 324.1 617.4 325.8 Q614.8 327.1 612.2 325.2 Q610.7 322.9 608.7 321.3Z','#603e38');
+shape('M610.4 321.3 Q613.2 319.2 618.2 319.5 Q615.6 321.9 615.9 324.1 Q612.8 324.8 610.4 321.3Z','#322b29');
+cut('#dbc09f',.97,611.7,320.5,614.8,319.8,618,319.9);
+cut('#ac6c58',1.55,613.9,325.2,615.4,324.8,616.7,325.4);
+cut('#e4b28a',1.26,612.5,327.3,615,327.6,617,326.9);
+cut('#ef996a',1.42,610.8,292.5,612.2,295,615.7,298.6);
+cut('#f5ab75',1.15,616.7,304.3,617.7,308.1,622.7,311.6);
+cut('#e6a276',1.18,615.9,329.4,613.3,331.8,609.2,332.7);
+
+cut('#c78562',1.1,593.6,272.5,601.4,275.9,609.4,282.9);
+cut('#a47d65',.69,597.5,307.8,598.3,309,600,310.3);
+clip(boyFace,()=>{for(let i=0;i<110;i++){let x=R(583.4,607.4),y=315+(x-591)*.07+R(-2.5,3.4);cut(pick(['#ae82657d','#e8c89881','#c494706f']),R(.21,.49),x,y,x+1.6,y-.38,x+3.7,y-1.4)}});
+hatch(boyFace,[563,288,603,330],[[-2,3],[-2,1]],['#9b7c6666','#be906d66'],90);
+g.restore();
+seed=1624932350;
+// Her wrist crosses the silhouette of the sleeve. The pad of the thumb bears down;
+// the four flexed fingers close on different thicknesses of the gathered cotton.
+const hand='M431 343.5 Q452 344.8 462 347 Q469 347 475 345 L481 342 Q485 340 488 342 L492 345 Q496 345 497.2 348.3 L496.5 351.7 Q498.8 353.6 497.1 356.7 L495.3 359 Q495.3 363.5 491.7 364.4 Q489.4 369.2 485.4 367.9 L481.6 365.5 Q475 366.2 471.5 362.5 Q467.5 359.5 462 360 L438.8 361 Q440 353 431 343.5Z';
+keyed(hand,skin,1.02);
+shape('M437 354 Q461 356 469 353 Q478 348 485 349 L492 352 Q491 356 487 356 L483 357 490 361 490 365 485 366 478 362 Q474 364 469 360 L439 360Z','#c79978');
+shape('M468 351 Q472 347 477 346 L482 343 Q485 342 487 343 L490.5 346 488.6 348.5 484 347 479.5 350 476 352Z','#edd2ac');
+shape('M483.8 349.4 Q489 344.9 492.7 345.9 Q496 346 496.5 348.6 L494.3 352 491.7 351.4 492.3 348.8 490.2 348.4 486.8 352Z','#efd8b7');
+shape('M488.9 354.7 Q492 351.2 494.5 351.7 L496.6 353.3 494.4 356.9 492.3 357.2 493.3 354.2 491.3 354.4 489.6 356.4Z','#ead1af');
+shape('M485.4 360.8 Q487.7 357.7 490.5 357.5 L493.4 358.4 492.7 361.7 490.5 363.1 490.6 360.5 488.8 360.5 487.6 362.1Z','#e7c7a4');
+cut('#845d4b',1.1,476.8,351.5,481,348.8,484.1,346.4,487.2,346.8,488.5,348.4);
+cut('#694f41',1.4,480.3,356,483.9,355.3,487.2,352.1,490.5,349.1);
+cut('#785442',1.2,485,358.3,488,358.4,491.4,355,493,354);
+cut('#765544',1.2,483.8,361.6,486.5,364.2,489,363.6,491.1,361.3);
+cut('#87604c',.92,479,362.7,482,364.9,485.5,366.8,487.2,366.7);
+cut('#9c7760',.8,459,354,464,353.6,469.4,351.4);
+cut('#f3dfbe',1.35,477.4,347.5,481,345.4,483.7,343.6);
+cut('#f1dec0',1.25,488.3,347.1,490.6,345.9,493.2,346.4);
+shape('M495.5 350.7 L501.3 349.3 506.6 350.5 499.8 351.9 495.8 353.1Z','#75523f');
+cut('#845d45',1.1,495.5,359.3,499.2,357.4,502.4,357.3,506,356.5);
+// A fan of fine creases gives the fist a direction; the darkest contact lies
+// under the index pad and the little finger disappears behind the captured fold.
+shape('M477.4 358.1 Q480.4 357.9 483.5 354.8 L486.7 351.5 489.1 350.3 Q487.8 353.8 485.7 355.8 Q482.6 359 479.8 359.2Z','#936951');
+shape('M481.8 359.6 Q483.4 359.6 485.2 358.1 Q486.5 356.8 488.2 355.5 Q487.7 358.6 485.3 360.3 L483.9 360.9Z','#a77c5e');
+shape('M488.3 365.1 Q491 363.9 491.9 362.8 L494.4 360.7 Q495.9 363.8 493.6 365.1 Q491.3 366.1 489.8 366.2Z','#76583f');
+shape('M492.8 353.3 Q495.5 349.9 498.8 349.6 L501.1 350.8 497.1 352.4 495.2 355.4Z','#9a6646');
+shape('M493.8 357.5 Q496.9 355.5 499.8 356.2 L497.7 357.4 495.2 361.2 493.9 360.9Z','#ad7957');
+cut('#69503e',.85,496,351.8,497.9,351.1,500.4,350.8,503.6,351);
+cut('#785944',.9,495.7,358.2,498.1,357.1,501,357.2);
+cut('#99785f',.57,478,352.4,480.4,352.1,482,350.8);
+cut('#b59072',.65,472,357.6,475,357.3,478,355.8);
+cut('#aa8568',.72,458,351.9,463,350.3,468,349.7,472,348);
+cut('#eacc9e',1,450,349.4,457,349.7,463.4,348.8);
+for(let i=0;i<41;i++){let x=R(468,487),y=R(351,366);clip(hand,()=>cut('#986e543b',R(.2,.45),x,y,x+1.3,y-.35,x+2.8,y-1.4))}
+
+// The cloth returns through the closed hand. The hooked index is in front of it.
+shape('M482.8 345.1 Q484.4 341.8 485.8 340.9 L487.9 343.4 493.5 345.3 497.3 347.5 494.1 350.4 489.7 348.2 487.4 346.5Z','#aa7651');
+cut('#d1aa7d',1.2,485.7,342.3,487.3,344.3,491,345.4,494.2,347.3);
+shape('M476 349.5 Q478.2 345.8 479.9 343.4 Q481.2 340.7 483.9 340.5 Q485.9 339.9 487 341.9 L489.4 345.8 Q491.5 346.6 492.3 348 Q492.6 350.2 490.2 351.1 Q488.8 351.6 486.8 350.1 L482.8 347.4 480.6 351Z','#a67b60');
+shape('M475.3 349.2 Q477.5 345.6 479.8 343.3 Q481.2 341.1 483.4 340.9 Q485.2 340.4 486.2 342 L488.7 346 Q490.9 346.7 491.7 348 Q491.7 349.9 490.1 350.4 Q488.7 350.3 486.9 349 L482.7 346.9 479.8 350.3Z','#e3bd94');
+shape('M478.8 346.4 Q480.5 342.3 483.1 341.4 Q484.3 340.7 485.6 342.1 L486.1 343.4 483.3 343.3 481.8 346.4Z','#f1ddbb');
+cut('#a77f62',.7,487.4,346,488.4,345.9,489.5,347);
+cut('#ba9577',.65,488.1,348.6,489.4,347.8,490.5,348.2);
+shape('M489.5 354.4 Q491.4 350.8 493.4 350.8 Q495 350.8 495.8 352.1 Q496.2 353.9 494.1 355.8 L492.5 358.2 490.6 358.4 Q489.4 357.6 490.1 356.3 L492.2 353.9Z','#e2bc95');
+cut('#f1d7b5',1.05,490.2,354.3,492.2,352.2,493.6,351.9,494.5,352.3);
+cut('#88644f',1.1,489.7,357.1,490.2,358.7,492.4,358.6,493.6,357.1);
+cut('#9b7158',.78,481,359.4,482.9,358.6,484.5,357.2);
+cut('#ba9472',.69,474.1,353.8,476.1,352.4,478.1,349.8);
+cut('#e5c29a',.97,469,353.6,472,351.4,474.5,350.4);
+
+// The sawn head of the next near-side piling enters at the foot of the sheet.
+keyed('M472 625 L478 619 497 621 505 628 504 679 474 679Z','#494c46',1.2,'#262f31');
+shape('M472 625 L478 619 496 621 504 627 496 632 478 630Z','#a29478');
+shape('M497 632 L504 627 504 677 496 679Z','#343c3a');
+cut('#c2ad89',1.2,473,625,479,629,492,630,498,630);
+for(let j=0;j<25;j++){let x=R(474,502);cut(pick(['#363e3b','#8c816b','#b39e7f','#666759']),R(.32,1.2),x,632+R(0,8),x+R(-.7,.7),645,x+R(-1.3,1.3),R(650,684))}
+cut('#323c39',1.6,485,629,484,638,486,647,485,661);cut('#747361',.9,484.4,627.4,481,624.5,486,622.7,493,625.2);
+for(let j=0;j<3;j++){let y=645+j*3.25;cut('#353c36',4.7,472,y,480,y+2.1,492,y+2.5,504,y-1);cut('#a3997c',2.35,472,y-.8,480,y+1.1,493,y+1.5,504,y-1.7);for(let i=0;i<12;i++){let x=473+i*2.55;cut('#575b4e',.69,x,y-.1+Math.sin(i*.32),x+1.4,y+1.4+Math.sin(i*.31))}}
+
+// A few slivers were lifted with the edge of the rubbing pad.
+g.restore();
+for(let i=0;i<10500;i++){const x=R(0,1200),y=R(0,675),l=R(.3,5.6);splint(x,y,l,R(-1.1,.9),R(.07,.34),pick(['#efe0bb35','#ddd2ab2a','#5a51452a','#493d3820']))}
+// Fine bast fibres run through the impressions. Small flecks inside each strand
+// have different opacity where the paper catches the pigment.
+for(let i=0;i<7300;i++){
+ let x=R(1,1199),y=R(1,674),ang=R(-1.25,1.16),len=(.3+Math.pow(rng(),2)*4.45),dx=Math.cos(ang)*len,dy=Math.sin(ang)*len;
+ cut(pick(['#e0cda92c','#e9d8b125','#7d6a5440','#d5c59f32']),R(.075,.28),x,y,x+dx*.6,y+dy*.6+R(-.18,.18),x+dx,y+dy)
+}
+// One skipped impression across the cuff, lost graphite around a heel, and
+// the slight offset where a second cutting of the hair met the first.
+lines('#68645169',.55,[[176,594.6,185,596.4,197,594.7,205,591.2],[541,523.5,536,526.1,530,528.1],[638.5,494.5,639.7,502.2,643,507.1]]);
+lines('#ddd0ab70',.65,[[428.2,344.9,428.5,348.8,428,355.1],[428.8,359.6,428.7,362.1,428,364.2],[465.4,350.7,469.3,349.9,472,348.4]]);
+
+function paperFinish(){
+ g.setTransform(1,0,0,1,0,0);
+ const w=canvas.width,h=canvas.height,im=g.getImageData(0,0,w,h),d=im.data,src=new Uint8ClampedArray(d);
+ const makeField=(step)=>{const ww=Math.ceil(w/step)+2,hh=Math.ceil(h/step)+2,v=new Float32Array(ww*hh);for(let i=0;i<v.length;i++)v[i]=rng()-.5;const ix=new Int32Array(w),f=new Float32Array(w);for(let i=0;i<w;i++){ix[i]=Math.floor(i/step);const a=i/step-ix[i];f[i]=a*a*(3-2*a)}return {ww,v,ix,f,step,row:new Float32Array(w)}};
+ const fields=[makeField(126),makeField(37),makeField(5),makeField(12)];
+ const bytes=new Float32Array(1<<17);for(let i=0;i<bytes.length;i++)bytes[i]=rng();
+ let k=0;
+ for(let y=0;y<h;y++){
+ for(const a of fields){let iy=Math.floor(y/a.step),t=y/a.step-iy;t=t*t*(3-2*t);const m=iy*a.ww,n=m+a.ww;for(let x=0;x<w;x++){let i=a.ix[x],f=a.f[x],p=a.v[m+i]*(1-f)+a.v[m+i+1]*f,q=a.v[n+i]*(1-f)+a.v[n+i+1]*f;a.row[x]=p+(q-p)*t}}
+ const big=fields[0].row,mid=fields[1].row,tooth=fields[2].row,br=fields[3].row;
+ let key=Math.floor(rng()*99999);
+ for(let x=0;x<w;x++,k+=4){
+ let n=bytes[(key+x)&131071],m=bytes[(key+x+57499)&131071],u=tooth[x],v=br[x];
+ let dx=Math.round(v*2.5+u*2.4+(n-.5)*1.45),dy=Math.round(u*2.4-v*1.5+(m-.5)*1.2);
+ let p=(x>2&&x<w-3&&y>2&&y<h-3)?k+(dy*w+dx)*4:k;
+ let dark=1-(src[p]*.25+src[p+1]*.56+src[p+2]*.19)/255;
+ let pull=Math.max(0,n*.80+u*.48+mid[x]*.11-.62);pull=pull*pull*(2.15+dark*.38);
+ let luma=src[p]*.25+src[p+1]*.56+src[p+2]*.19;let depth=luma<130?Math.min(9.5,(130-luma)*.13):0;let vel=-depth+(n+m-1)*9.3+u*11.7+v*5.4+mid[x]*7.8+big[x]*11.6;
+ let low=Math.max(0,(157-luma)/157),faint=Math.max(0,1-Math.abs(y-875)/330),warm=(src[p]-src[p+2])*.024;
+ d[k]=src[p]+vel+(231-src[p])*pull-low*5.5+warm+faint*2;
+ d[k+1]=src[p+1]+vel*.94+(213-src[p+1])*pull-low*2.9;
+ d[k+2]=src[p+2]+vel*.81+(178-src[p+2])*pull+low*4.7-warm*.55;
+ }}
+ g.putImageData(im,0,0)
+}
+paperFinish();
+</script></html>

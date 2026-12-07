@@ -1,0 +1,16 @@
+{
+  "label": "Claude Fable 5.2 (xhigh)",
+  "model": "claude-fable-5-2",
+  "harness": "claude-code",
+  "reasoning_effort": "xhigh",
+  "date": "2026-11-18",
+  "category": "3d-webgl",
+  "build_time_minutes": null,
+  "hardware": "",
+  "entry_html": "index.html",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [],
+  "media": [],
+  "source_links": [],
+  "notes": "Single-file playable 2.5D Three.js fighting game built entirely from scratch in code."
+}

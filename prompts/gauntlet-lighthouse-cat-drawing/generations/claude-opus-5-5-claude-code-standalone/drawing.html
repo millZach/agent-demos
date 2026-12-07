@@ -1,0 +1,2382 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>lighthouse cat in the storm</title>
+<style>html,body{margin:0;background:#111}canvas{display:block;width:100vw;height:auto}</style>
+</head><body>
+<canvas id="art" width="3840" height="2160"></canvas>
+<script id="draw">
+(function(){
+"use strict";
+// ===================== ENGINE: paper, media, strokes =====================
+const W = 3840, H = 2160;
+const ART = document.getElementById('art');
+const CTX = ART.getContext('2d');
+function mkCanvas(w, h) {
+  if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(w, h);
+  const c = document.createElement('canvas'); c.width = w; c.height = h; return c;
+}
+// ---- seeded RNG ----
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const R = mulberry32(19770413);
+const rr = (a, b) => a + (b - a) * R();
+const ri = (a, b) => Math.floor(rr(a, b + 1));
+const pick = (arr) => arr[Math.floor(R() * arr.length)];
+const gauss = () => { let s = 0; for (let i = 0; i < 4; i++) s += R(); return (s - 2) / 0.577; };
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (e0, e1, x) => { const t = clamp((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t); };
+const TAU = Math.PI * 2;
+
+// ---- hash value noise (deterministic) ----
+function hash2(ix, iy, s) {
+  let h = Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + Math.imul(s | 0, 1442695041);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
+function vnoise(x, y, s = 0) {
+  const ix = Math.floor(x), iy = Math.floor(y);
+  const fx = x - ix, fy = y - iy;
+  const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+  const a = hash2(ix, iy, s), b = hash2(ix + 1, iy, s), c = hash2(ix, iy + 1, s), d = hash2(ix + 1, iy + 1, s);
+  return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+}
+function fbm(x, y, oct = 4, s = 0) {
+  let v = 0, amp = 0.5, f = 1, tot = 0;
+  for (let i = 0; i < oct; i++) { v += amp * vnoise(x * f, y * f, s + i * 17); tot += amp; amp *= 0.5; f *= 2.03; }
+  return v / tot;
+}
+const n1 = (t, s = 0) => vnoise(t, 0.5, s) * 2 - 1; // 1D noise -1..1
+
+// ---- colour helpers ----
+function hex(c) { const n = parseInt(c.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+function mix(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
+function rgb(c, j = 0) {
+  const r = clamp(Math.round(c[0] + (j ? gauss() * j : 0)), 0, 255);
+  const g = clamp(Math.round(c[1] + (j ? gauss() * j : 0)), 0, 255);
+  const b = clamp(Math.round(c[2] + (j ? gauss() * j : 0)), 0, 255);
+  return `rgb(${r},${g},${b})`;
+}
+function shade(c, k) { return [c[0] * k, c[1] * k, c[2] * k]; }
+
+// ---- paper ----
+const PAPER = hex('#3a4558');
+let TOOTH = null;           // Float32 0..1, 1 = peak of the grain
+let PAPERPIX = null;        // Uint8 rgb of the bare paper
+function makePaper() {
+  TOOTH = new Float32Array(W * H);
+  // fine grain: three rotated octaves + felt fibres
+  const ca = Math.cos(0.43), sa = Math.sin(0.43), cb = Math.cos(-0.91), sb = Math.sin(-0.91);
+  // low-res lattices make it fast: precompute coarse noise on grids and bilinear sample
+  const lat = (step, seed, rot) => {
+    const ext = W + H + 200;                     // rotated lookups reach past the canvas
+    const gw = Math.ceil(ext / step) + 3, gh = Math.ceil(ext / step) + 3, g = new Float32Array(gw * gh);
+    for (let i = 0; i < g.length; i++) g[i] = hash2(i % gw, (i / gw) | 0, seed);
+    return { gw, gh, g, step };
+  };
+  const sample = (L, x, y) => {
+    const fx = x / L.step + 1, fy = y / L.step + 1;
+    const ix = fx | 0, iy = fy | 0, tx = fx - ix, ty = fy - iy;
+    const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
+    const i = iy * L.gw + ix, g = L.g;
+    const a = g[i], b = g[i + 1], c = g[i + L.gw], d = g[i + L.gw + 1];
+    return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+  };
+  const A = lat(2.3, 11), B = lat(6.5, 23), C = lat(17, 37), D = lat(70, 41), F = lat(3.0, 53);
+  const WX = lat(19, 71), WY = lat(19, 73), G = lat(3.6, 79);
+  let k = 0;
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++, k++) {
+      // domain warp so the grain never settles into a lattice
+      const wx = x + (sample(WX, x, y) - 0.5) * 5, wy = y + (sample(WY, x, y) - 0.5) * 5;
+      const xa = Math.abs(wx * ca - wy * sa) + 50, ya = Math.abs(wx * sa + wy * ca) + 50;
+      const xb = Math.abs(wx * cb - wy * sb) + 50, yb = Math.abs(wx * sb + wy * cb) + 50;
+      let v = 0.40 * sample(A, xa, ya) + 0.28 * sample(G, wx, wy) + 0.14 * sample(B, xb, yb) + 0.07 * sample(C, wx, wy) + 0.11 * sample(F, wx * 0.3, wy * 1.8);
+      v = v + (sample(D, x, y) - 0.5) * 0.06;
+      TOOTH[k] = v;
+    }
+  }
+  // equalise to ~uniform 0..1 using a histogram
+  const bins = new Uint32Array(1024);
+  for (let i = 0; i < TOOTH.length; i++) bins[clamp((TOOTH[i] * 1024) | 0, 0, 1023)]++;
+  const cdf = new Float32Array(1024); let acc = 0;
+  for (let i = 0; i < 1024; i++) { acc += bins[i]; cdf[i] = acc / TOOTH.length; }
+  for (let i = 0; i < TOOTH.length; i++) TOOTH[i] = cdf[clamp((TOOTH[i] * 1024) | 0, 0, 1023)];
+  // paper colour with slow mottling and grain relief
+  const img = CTX.createImageData(W, H), d = img.data;
+  PAPERPIX = new Uint8ClampedArray(W * H * 3);
+  const M = lat(260, 61), M2 = lat(90, 67);
+  k = 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++, k++) {
+    const m = (sample(M, x, y) - 0.5) * 0.10 + (sample(M2, x, y) - 0.5) * 0.05;
+    const t = TOOTH[k];
+    const g = 0.84 + 0.26 * t + m;
+    const r = PAPER[0] * g, gg = PAPER[1] * g * (1 + m * 0.2), b = PAPER[2] * g * (1 - m * 0.15);
+    const j = k * 4, q = k * 3;
+    d[j] = PAPERPIX[q] = r; d[j + 1] = PAPERPIX[q + 1] = gg; d[j + 2] = PAPERPIX[q + 2] = b; d[j + 3] = 255;
+  }
+  CTX.putImageData(img, 0, 0);
+  // a coarser reading of the same sheet for the side of a stick (bigger contact, catches only the high ridges)
+  TOOTHC = new Float32Array(W * H);
+  for (let y = 0; y < H; y++) { const yy = (y * 0.36) | 0; for (let x = 0; x < W; x++) { const xx = ((x * 0.36) | 0) + 1300; TOOTHC[y * W + x] = TOOTH[yy * W + (xx % W)] * 0.62 + TOOTH[y * W + x] * 0.38; } }
+}
+let TOOTHC = null;
+
+// ---- media layers ----
+// each medium draws plain strokes on its own layer; alpha = pressure/deposit.
+// at flush the layer is laid onto the art through the tooth: light pressure only catches the peaks.
+// threshold model: pressure p fills the grain from the peaks down; soft = how gradual
+const MED = {
+  // smudge: rubbed with a finger, smooth, the grain barely shows
+  smudge:   { smooth: true, h: 0.08, g: 1.0, cap: 0.98, blur: 0 },
+  // soft pastel: the side of the stick drags (the streaks are in each stroke); grain only bites at light pressure
+  pastel:   { g: 1.0, soft: 0.4, tw: 0.62, cap: 0.98, blur: 0.9 },
+  // vine charcoal: breaks coarse on the big ridges of the tooth
+  charcoal: { g: 0.96, soft: 0.38, tw: 1, cap: 0.95, blur: 1.0, coarse: true },
+  // coloured pencil: fine lines, a little broken by the fine grain
+  pencil:   { smooth: true, h: 0.4, g: 1.0, cap: 1, blur: 0.45 },
+  // white chalk: sits on the peaks
+  chalk:    { g: 0.94, soft: 0.2, tw: 1, cap: 0.99, blur: 0.6 },
+};
+function makeLayer(med) {
+  const c = mkCanvas(W, H), x = c.getContext('2d');
+  x.lineCap = 'round'; x.lineJoin = 'round';
+  return { c, x, med, bb: [W, H, 0, 0] };
+}
+function grow(L, x0, y0, x1, y1) {
+  const b = L.bb;
+  if (x0 < b[0]) b[0] = x0; if (y0 < b[1]) b[1] = y0; if (x1 > b[2]) b[2] = x1; if (y1 > b[3]) b[3] = y1;
+}
+function growPts(L, pts, pad) {
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (const p of pts) { if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1]; }
+  grow(L, x0 - pad, y0 - pad, x1 + pad, y1 + pad);
+}
+const SM = makeLayer('smudge'), PA = makeLayer('pastel'), CH = makeLayer('charcoal'), CP = makeLayer('pencil'), WC = makeLayer('chalk');
+const TMP = mkCanvas(W, H), TMPX = TMP.getContext('2d');
+
+function laydown(L, opts = {}) {
+  const b = L.bb;
+  if (opts.blur == null) opts.blur = MED[L.med].blur;
+  const pad = (opts.blur || 0) * 3 + 2;
+  const x0 = clamp(Math.floor(b[0] - pad), 0, W), y0 = clamp(Math.floor(b[1] - pad), 0, H);
+  const x1 = clamp(Math.ceil(b[2] + pad), 0, W), y1 = clamp(Math.ceil(b[3] + pad), 0, H);
+  const w = x1 - x0, h = y1 - y0;
+  if (w <= 0 || h <= 0) { L.bb = [W, H, 0, 0]; return; }
+  let srcCtx = L.x;
+  if (opts.blur) {
+    TMPX.clearRect(x0, y0, w, h);
+    TMPX.filter = `blur(${opts.blur}px)`;
+    TMPX.drawImage(L.c, x0, y0, w, h, x0, y0, w, h);
+    TMPX.filter = 'none';
+    srcCtx = TMPX;
+  }
+  const src = srcCtx.getImageData(x0, y0, w, h).data;
+  const dst = CTX.getImageData(x0, y0, w, h);
+  const d = dst.data;
+  const m = MED[L.med];
+  const TT = m.coarse ? TOOTHC : TOOTH;
+  const tw = m.tw == null ? 1 : m.tw;
+  const g = opts.g || m.g, cap = m.cap, inv = 1 / (opts.soft || m.soft || 1), hh = opts.h != null ? opts.h : (m.h || 0), sm = !!m.smooth;
+  for (let yy = 0; yy < h; yy++) {
+    let ti = (y0 + yy) * W + x0, i = yy * w * 4;
+    for (let xx = 0; xx < w; xx++, ti++, i += 4) {
+      const a = src[i + 3];
+      if (a < 2) continue;
+      const t = 1 - tw * (1 - TT[ti]);
+      let cov;
+      if (sm) cov = (a / 255) * (1 - hh + hh * t);
+      else {
+        let aa = (a / 255) * g; if (aa > 0.9) aa = 0.9 + (aa - 0.9) * 0.3;
+        cov = (t - (1 - aa)) * inv;
+        if (cov <= 0) continue;
+        if (cov > 1) cov = 1;
+        cov *= cap;
+      }
+      d[i] += (src[i] - d[i]) * cov;
+      d[i + 1] += (src[i + 1] - d[i + 1]) * cov;
+      d[i + 2] += (src[i + 2] - d[i + 2]) * cov;
+    }
+  }
+  CTX.putImageData(dst, x0, y0);
+  L.x.clearRect(x0, y0, w, h);
+  if (opts.blur) TMPX.clearRect(x0, y0, w, h);
+  L.bb = [W, H, 0, 0];
+}
+// lay down every medium in drawing order
+function flush(blur = 14, smH) {
+  laydown(SM, { blur, h: smH });
+  laydown(PA);
+  laydown(CH);
+  laydown(CP);
+  laydown(WC);
+}
+
+// ---- paths ----
+function catmull(ctrl, step = 6) {
+  if (ctrl.length < 2) return ctrl.slice();
+  const out = [];
+  const P = [ctrl[0], ...ctrl, ctrl[ctrl.length - 1]];
+  for (let i = 1; i < P.length - 2; i++) {
+    const p0 = P[i - 1], p1 = P[i], p2 = P[i + 1], p3 = P[i + 2];
+    const len = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
+    const n = Math.max(1, Math.ceil(len / step));
+    for (let j = 0; j < n; j++) {
+      const t = j / n, t2 = t * t, t3 = t2 * t;
+      out.push([
+        0.5 * (2 * p1[0] + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3),
+        0.5 * (2 * p1[1] + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3),
+      ]);
+    }
+  }
+  out.push(ctrl[ctrl.length - 1].slice());
+  return out;
+}
+// hand wobble: low-frequency drift + tiny tremor perpendicular to the path
+function wobble(pts, amp = 2, freq = 0.01, tremor = 0.4) {
+  const s = R() * 1000;
+  let acc = 0;
+  const out = [];
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
+    let dx = b[0] - a[0], dy = b[1] - a[1]; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
+    if (i) acc += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    const o = n1(acc * freq, s) * amp + (R() - 0.5) * tremor;
+    out.push([pts[i][0] - dy * o, pts[i][1] + dx * o]);
+  }
+  return out;
+}
+// pressure along a stroke: attack, a wandering sustain, a lift
+function pressure(t, o) {
+  const ti = o.tin != null ? o.tin : 0.12, to = o.tout != null ? o.tout : 0.3;
+  let p = 1;
+  if (t < ti) p *= smooth(0, ti, t) * 0.85 + 0.15;
+  if (t > 1 - to) p *= 1 - smooth(1 - to, 1, t) * 0.92;
+  if (o.swell) p *= 1 + o.swell * Math.sin(Math.PI * t);
+  p *= 1 + 0.22 * n1(t * (o.pf || 3), o.ps || 0);
+  return clamp(p, 0, 1.4);
+}
+
+// ---- colored pencil / charcoal line: chunks of constant pressure ----
+function line(L, pts, o) {
+  if (pts.length < 2) return;
+  const x = L.x;
+  const w = o.w || 3, a = o.a == null ? 0.8 : o.a, col = o.col;
+  o.ps = R() * 100;
+  x.strokeStyle = typeof col === 'string' ? col : rgb(col, o.cj || 0);
+  const n = pts.length - 1, k = o.chunk || 3;
+  for (let i = 0; i < n; i += k) {
+    x.lineCap = (i === 0 || i + k >= n) ? 'round' : 'butt';
+    const t = (i + k / 2) / n;
+    const p = pressure(Math.min(1, t), o);
+    if (p < 0.03) continue;
+    x.globalAlpha = clamp(a * p, 0, 1);
+    x.lineWidth = Math.max(0.6, w * (0.45 + 0.55 * Math.min(1.2, p)));
+    x.beginPath();
+    x.moveTo(pts[i][0], pts[i][1]);
+    for (let j = i + 1; j <= Math.min(n, i + k); j++) x.lineTo(pts[j][0], pts[j][1]);
+    x.stroke();
+  }
+  x.globalAlpha = 1;
+  growPts(L, pts, w * 2 + 2);
+}
+// a freehand stroke from control points
+function stroke(L, ctrl, o) {
+  let pts = catmull(ctrl, o.step || 5);
+  if (o.wob !== 0) pts = wobble(pts, o.wob == null ? 1.5 : o.wob, o.wf || 0.012, o.tr == null ? 0.35 : o.tr);
+  line(L, pts, o);
+  return pts;
+}
+
+// ---- the drag of a stick across the tooth: a tile of streaks, rotated to each stroke ----
+const DRAG = (() => {
+  const S = 512, c = mkCanvas(S, S), x = c.getContext('2d'), img = x.createImageData(S, S), d = img.data;
+  const rnd = mulberry32(777);
+  // rows of streaks: each 1-3 px band has its own pressure, wandering along its length, with skips
+  let y = 0; const rowV = new Float32Array(S), rowS = new Float32Array(S);
+  while (y < S) { const h = 1 + Math.floor(rnd() * 3), v = 0.35 + 0.65 * Math.pow(rnd(), 0.6), sd = rnd() * 999; for (let k = 0; k < h && y < S; k++, y++) { rowV[y] = v; rowS[y] = sd; } }
+  for (let yy = 0; yy < S; yy++) for (let xx = 0; xx < S; xx++) {
+    const n = vnoise(xx / 40 + rowS[yy], rowS[yy], 5), n2 = vnoise(xx / 9 + rowS[yy] * 3, yy * 0.7, 6);
+    let a = rowV[yy] * (0.45 + 0.75 * n) * (n2 < 0.22 ? 0.15 : 1);
+    a = clamp(a, 0, 1);
+    const i = (yy * S + xx) * 4; d[i] = d[i + 1] = d[i + 2] = 255; d[i + 3] = a * 255;
+  }
+  x.putImageData(img, 0, 0);
+  return c;
+})();
+// scratch sheets in a few sizes: copying from a small one is cheap
+const SCRS = [128, 256, 512, 1024, 2400].map(sz => { const c = mkCanvas(sz, sz), x = c.getContext('2d'); return { sz, c, x, pat: x.createPattern(DRAG, 'repeat') }; });
+let SCR = null, SCRX = null, DRAGPAT = null;
+
+// ---- a contour drawn the way the refs draw it: in pieces, pressure swelling and lifting,
+// sometimes a gap where the point left the paper, sometimes restated a hair off the first try ----
+function handLine(L, ctrl, o) {
+  const pts = catmull(ctrl, 4), n = pts.length;
+  if (n < 4) return stroke(L, ctrl, o);
+  const a0 = o.a == null ? 0.8 : o.a;
+  let i = 0;
+  while (i < n - 2) {
+    const j = Math.min(n - 1, i + Math.max(4, Math.floor(n * rr(0.2, 0.5))));
+    const seg = pts.slice(Math.max(0, i - ri(0, 3)), j + 1);
+    stroke(L, seg, Object.assign({}, o, { w: o.w * rr(0.55, 1.4), a: a0 * rr(0.7, 1.05), swell: (o.swell || 0) + rr(0.4, 1.1), tin: rr(0.1, 0.35), tout: rr(0.2, 0.45), wob: (o.wob == null ? 1 : o.wob) + 0.8, tr: 0.5, step: 4, pf: rr(2, 6) }));
+    if (R() < (o.restate == null ? 0.45 : o.restate)) {
+      const dx = gauss() * 2.6, dy = gauss() * 2.6, k0 = ri(0, Math.floor(seg.length / 4)), k1 = seg.length - ri(0, Math.floor(seg.length / 4));
+      const rs = seg.slice(k0, k1).map(p => [p[0] + dx, p[1] + dy]);
+      if (rs.length > 2) stroke(L, rs, Object.assign({}, o, { w: o.w * rr(0.4, 0.75), a: a0 * rr(0.35, 0.6), wob: 2, tin: 0.3, tout: 0.4, step: 4 }));
+    }
+    i = j + (R() < 0.35 ? ri(1, 4) : 0);
+  }
+}
+
+// ---- soft pastel ribbon: side of the stick, gradient pressure along the chord + streaks ----
+function ribbon(L, ctrl, o) {
+  let pts = catmull(ctrl, o.step || 8);
+  if (pts.length < 2) return;
+  pts = wobble(pts, o.wob == null ? 3 : o.wob, 0.006, 0);
+  const n = pts.length, w = o.w;
+  const left = [], right = [];
+  const sL = R() * 99, sR = R() * 99;
+  let acc = 0;
+  for (let i = 0; i < n; i++) {
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
+    let dx = b[0] - a[0], dy = b[1] - a[1]; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
+    if (i) acc += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    const t = i / (n - 1);
+    const taper = o.blunt ? 1 : (0.55 + 0.45 * Math.sin(Math.PI * clamp(t * 1.15, 0, 1)));
+    const hw = w * 0.5 * taper * (1 + 0.1 * n1(acc * 0.02, sL + 5));
+    const rag = o.rag == null ? 0.12 : o.rag;
+    const eL = hw * (1 + rag * n1(acc * 0.012, sL) + rag * 0.35 * n1(acc * 0.3, sL + 9));
+    const eR = hw * (1 + rag * n1(acc * 0.012, sR) + rag * 0.35 * n1(acc * 0.3, sR + 9));
+    left.push([pts[i][0] - dy * eL, pts[i][1] + dx * eL]);
+    right.push([pts[i][0] + dy * eR, pts[i][1] - dx * eR]);
+  }
+  // textured media draw the stroke on a scratch sheet, then knock the drag streaks out of it
+  let bx0 = 1e9, by0 = 1e9, bx1 = -1e9, by1 = -1e9;
+  for (const q of left.concat(right)) { if (q[0] < bx0) bx0 = q[0]; if (q[0] > bx1) bx1 = q[0]; if (q[1] < by0) by0 = q[1]; if (q[1] > by1) by1 = q[1]; }
+  bx0 = Math.floor(bx0 - 3); by0 = Math.floor(by0 - 3); bx1 = Math.ceil(bx1 + 3); by1 = Math.ceil(by1 + 3);
+  const tex = L.med !== 'smudge' && o.tex !== false && bx1 - bx0 < 2400 && by1 - by0 < 2400;
+  if (tex) { const need = Math.max(bx1 - bx0, by1 - by0); const sc = SCRS.find(q => q.sz >= need); SCR = sc.c; SCRX = sc.x; DRAGPAT = sc.pat; }
+  const x = tex ? SCRX : L.x;
+  if (tex) { SCRX.setTransform(1, 0, 0, 1, -bx0, -by0); SCRX.clearRect(bx0, by0, bx1 - bx0, by1 - by0); }
+  const p0 = pts[0], p1 = pts[n - 1];
+  const g = x.createLinearGradient(p0[0], p0[1], p1[0], p1[1]);
+  const a = o.a == null ? 0.8 : o.a, c = typeof o.col === 'string' ? hex(o.col) : o.col;
+  const cs = `${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])}`;
+  const ps = R() * 100;
+  for (let s = 0; s <= 6; s++) {
+    const t = s / 6;
+    const p = pressure(t, { tin: o.tin == null ? 0.18 : o.tin, tout: o.tout == null ? 0.3 : o.tout, pf: 2, ps, swell: o.swell });
+    g.addColorStop(t, `rgba(${cs},${clamp(a * p, 0, 1).toFixed(3)})`);
+  }
+  x.fillStyle = g;
+  // the stick presses hardest in the middle of its side: three nested passes, edges lighter
+  const passes = o.passes || [[1.0, 0.55], [0.74, 0.6], [0.42, 0.55]];
+  for (const [sc, al] of passes) {
+    x.globalAlpha = al / 0.45 * 0.45;
+    x.beginPath();
+    for (let i = 0; i < n; i++) {
+      const px = pts[i][0] + (left[i][0] - pts[i][0]) * sc, py = pts[i][1] + (left[i][1] - pts[i][1]) * sc;
+      if (i) x.lineTo(px, py); else x.moveTo(px, py);
+    }
+    for (let i = n - 1; i >= 0; i--) x.lineTo(pts[i][0] + (right[i][0] - pts[i][0]) * sc, pts[i][1] + (right[i][1] - pts[i][1]) * sc);
+    x.closePath();
+    x.fill();
+  }
+  x.globalAlpha = 1;
+  if (tex) {
+    const ang = Math.atan2(p1[1] - p0[1], p1[0] - p0[0]);
+    const cx = (bx0 + bx1) / 2, cy = (by0 + by1) / 2, big = Math.hypot(bx1 - bx0, by1 - by0);
+    SCRX.save();
+    SCRX.globalCompositeOperation = 'destination-in';
+    SCRX.translate(cx, cy); SCRX.rotate(ang); SCRX.translate(R() * 512, R() * 512);
+    const sy = o.drag || 1; SCRX.scale(1 + R() * 0.8, sy);
+    SCRX.fillStyle = DRAGPAT; SCRX.fillRect(-big - 1100, -big - 1100, big * 2 + 2200, big * 2 + 2200);
+    SCRX.restore();
+    SCRX.setTransform(1, 0, 0, 1, 0, 0);
+    L.x.drawImage(SCR, 0, 0, bx1 - bx0, by1 - by0, bx0, by0, bx1 - bx0, by1 - by0);
+  }
+  // streaks from the stick's edge
+  const ns = o.streaks == null ? Math.max(1, Math.round(w / 22)) : o.streaks;
+  for (let s = 0; s < ns; s++) {
+    const off = rr(-0.45, 0.45) * w;
+    const t0 = rr(0, 0.35), t1 = rr(0.6, 1);
+    const sp = [];
+    for (let i = Math.floor(t0 * (n - 1)); i <= Math.floor(t1 * (n - 1)); i++) {
+      const aa = pts[Math.max(0, i - 1)], bb = pts[Math.min(n - 1, i + 1)];
+      let dx = bb[0] - aa[0], dy = bb[1] - aa[1]; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
+      sp.push([pts[i][0] - dy * off, pts[i][1] + dx * off]);
+    }
+    if (sp.length < 2) continue;
+    const sc = R() < 0.5 ? mix(c, [255, 255, 255], rr(0.03, 0.12)) : shade(c, rr(0.82, 0.97));
+    line(L, sp, { w: rr(1.5, Math.max(2, w * 0.12)), col: sc, a: a * rr(0.25, 0.6), tin: 0.2, tout: 0.3, chunk: 4 });
+  }
+  // gaps where the stick's edge skipped: thin lifts along the stroke
+  const ng = o.gaps == null ? (tex ? 0 : Math.round(w / 16)) : o.gaps;
+  if (ng) {
+    const x = L.x;
+    x.globalCompositeOperation = 'destination-out';
+    for (let s = 0; s < ng; s++) {
+      const off = rr(-0.42, 0.42) * w, t0 = rr(0, 0.4), t1 = rr(0.55, 1), sp = [];
+      for (let i = Math.floor(t0 * (n - 1)); i <= Math.floor(t1 * (n - 1)); i += 2) {
+        const aa = pts[Math.max(0, i - 1)], bb = pts[Math.min(n - 1, i + 1)];
+        let dx = bb[0] - aa[0], dy = bb[1] - aa[1]; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
+        sp.push([pts[i][0] - dy * off, pts[i][1] + dx * off]);
+      }
+      if (sp.length < 2) continue;
+      x.globalAlpha = rr(0.15, 0.45); x.lineWidth = rr(1, Math.max(1.5, w * 0.05)); x.strokeStyle = '#000';
+      x.beginPath(); x.moveTo(sp[0][0], sp[0][1]); for (const q of sp) x.lineTo(q[0], q[1]); x.stroke();
+    }
+    x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
+  }
+  growPts(L, left.concat(right), 4);
+  return pts;
+}
+
+// ---- hatching: patches of near-parallel strokes, the way a wrist lays them ----
+// field(x,y) -> density 0..1 (or <=0 outside); angle(x,y) -> stroke direction
+function hatchPatch(L, cx, cy, o) {
+  const ang = o.ang + gauss() * (o.angJ || 0.08);
+  const ca = Math.cos(ang), sa = Math.sin(ang);
+  const nx = -sa, ny = ca;
+  const count = o.count || ri(5, 12);
+  const sp = o.sp || 7;
+  const len = o.len || 60;
+  const curve = (R() - 0.5) * (o.curve == null ? 0.25 : o.curve);
+  const zig = R() < (o.zig || 0);
+  let prevEnd = null;
+  for (let i = 0; i < count; i++) {
+    const off = (i - count / 2) * sp + gauss() * sp * 0.15;
+    const l = len * (0.75 + 0.5 * R()) * (1 - 0.35 * Math.abs(i - count / 2) / count);
+    const sx = cx + nx * off + ca * (gauss() * len * 0.1), sy = cy + ny * off + sa * (gauss() * len * 0.1);
+    const dir = zig && i % 2 ? -1 : 1;
+    const x0 = sx - ca * l * 0.5 * dir, y0 = sy - sa * l * 0.5 * dir;
+    const x1 = sx + ca * l * 0.5 * dir, y1 = sy + sa * l * 0.5 * dir;
+    const mx = (x0 + x1) / 2 + nx * curve * l, my = (y0 + y1) / 2 + ny * curve * l;
+    const col = o.colFn ? o.colFn(sx, sy) : o.col;
+    if (!col) continue;
+    const dens = o.field ? o.field(sx, sy) : 1;
+    if (dens <= 0 || R() > dens * 1.4) continue;
+    const pts = [[x0, y0], [mx, my], [x1, y1]];
+    if (zig && prevEnd && R() < 0.7) pts.unshift(prevEnd);
+    stroke(L, pts, { w: o.w || 3, col, a: (o.a || 0.6) * (0.6 + 0.4 * Math.min(1, dens)), wob: o.wob == null ? 0.8 : o.wob, cj: o.cj || 0, tin: 0.15, tout: 0.35, step: 6, chunk: 3 });
+    prevEnd = [x1, y1];
+  }
+}
+// cover an area: scatter patches over a box, keep those the field accepts
+function hatchArea(L, box, n, o) {
+  const [bx, by, bw, bh] = box;
+  for (let i = 0; i < n; i++) {
+    const x = bx + R() * bw, y = by + R() * bh;
+    const d = o.field ? o.field(x, y) : 1;
+    if (d <= 0 || R() > d) continue;
+    const ang = o.angFn ? o.angFn(x, y) : o.ang;
+    if (ang == null) continue;
+    hatchPatch(L, x, y, Object.assign({}, o, { ang }));
+  }
+}
+function scribble(L, cx, cy, rx, ry, o) {
+  const pts = [];
+  const turns = o.turns || 6;
+  const n = turns * 14;
+  let a = R() * TAU;
+  for (let i = 0; i < n; i++) {
+    a += TAU / 14 * (0.8 + R() * 0.4);
+    const r = 0.5 + 0.5 * R();
+    pts.push([cx + Math.cos(a) * rx * r + (i / n - 0.5) * rx * (o.drift || 0), cy + Math.sin(a) * ry * r]);
+  }
+  stroke(L, pts, Object.assign({ step: 6, wob: 1 }, o));
+}
+// draw into a layer with a clip, the way a hand masks with the edge of a sheet
+function withClip(L, poly, fn) {
+  L.x.save(); L.x.beginPath(); L.x.moveTo(poly[0][0], poly[0][1]); for (const p of poly) L.x.lineTo(p[0], p[1]); L.x.closePath(); L.x.clip();
+  fn(); L.x.restore();
+}
+// point-in-polygon
+function inPoly(poly, x, y) {
+  let c = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const xi = poly[i][0], yi = poly[i][1], xj = poly[j][0], yj = poly[j][1];
+    if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) c = !c;
+  }
+  return c;
+}
+// soft blob of smudged pastel: several overlapping rough ribbons on the smudge layer
+function cloudDab(L, cx, cy, rx, ry, col, a, ang = 0) {
+  const n = 3 + Math.round((rx + ry) / 60);
+  for (let i = 0; i < n; i++) {
+    const t = (i / n - 0.5) * 2;
+    const oy = t * ry * 0.8 + gauss() * ry * 0.1;
+    const half = rx * Math.sqrt(Math.max(0.05, 1 - t * t)) * (0.8 + 0.3 * R());
+    const ca = Math.cos(ang), sa = Math.sin(ang);
+    const px = cx - sa * oy, py = cy + ca * oy;
+    ribbon(L, [[px - ca * half, py - sa * half], [px + ca * half * 0.1 + gauss() * 4, py + sa * half * 0.1 + gauss() * 4], [px + ca * half, py + sa * half]],
+      { w: ry * 2 / n * 1.8, col, a, rag: 0.4, streaks: 1, gaps: 2, wob: 6, tin: 0.05, tout: 0.5 });
+  }
+}
+// finger smear on the finished art: drag pixels along a direction inside a soft finger mask
+function fingerSmear(x0, y0, dx, dy, r, strength = 0.5) {
+  const len = Math.hypot(dx, dy);
+  const bx = Math.floor(Math.min(x0, x0 + dx) - r * 2), by = Math.floor(Math.min(y0, y0 + dy) - r * 2);
+  const bw = Math.ceil(Math.abs(dx) + r * 4), bh = Math.ceil(Math.abs(dy) + r * 4);
+  const X0 = clamp(bx, 0, W), Y0 = clamp(by, 0, H), X1 = clamp(bx + bw, 0, W), Y1 = clamp(by + bh, 0, H);
+  const w = X1 - X0, h = Y1 - Y0; if (w < 4 || h < 4) return;
+  const img = CTX.getImageData(X0, Y0, w, h), d = img.data;
+  const src = new Uint8ClampedArray(d);
+  const ux = dx / len, uy = dy / len;
+  const steps = Math.ceil(len / 3);
+  for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) {
+    const px = X0 + xx - x0, py = Y0 + yy - y0;
+    const along = px * ux + py * uy, across = -px * uy + py * ux;
+    if (along < -r || along > len + r) continue;
+    const t = clamp(along / len, 0, 1);
+    const rad = r * (1 - 0.5 * t);
+    const m = 1 - smooth(rad * 0.4, rad, Math.abs(across));
+    if (m <= 0) continue;
+    // average backwards along the drag
+    let sr = 0, sg = 0, sb = 0, c = 0;
+    for (let s = 0; s < 8; s++) {
+      const back = (s + 1) * (len / steps) * 3 * (0.4 + 0.6 * t);
+      const qx = Math.round(X0 + xx - ux * back * s * 0.25) - X0, qy = Math.round(Y0 + yy - uy * back * s * 0.25) - Y0;
+      if (qx < 0 || qy < 0 || qx >= w || qy >= h) continue;
+      const q = (qy * w + qx) * 4; sr += src[q]; sg += src[q + 1]; sb += src[q + 2]; c++;
+    }
+    if (!c) continue;
+    const k = m * strength * (0.6 + 0.4 * (1 - t)) * (0.75 + 0.25 * TOOTH[(Y0 + yy) * W + X0 + xx]);
+    const i = (yy * w + xx) * 4;
+    d[i] += (sr / c - d[i]) * k; d[i + 1] += (sg / c - d[i + 1]) * k; d[i + 2] += (sb / c - d[i + 2]) * k;
+  }
+  CTX.putImageData(img, X0, Y0);
+}
+// kneaded-eraser lift: pull the art back toward bare paper, more on the peaks
+function erase(pts, r, strength = 0.6) {
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (const p of pts) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
+  const X0 = clamp(Math.floor(x0 - r * 2), 0, W), Y0 = clamp(Math.floor(y0 - r * 2), 0, H);
+  const X1 = clamp(Math.ceil(x1 + r * 2), 0, W), Y1 = clamp(Math.ceil(y1 + r * 2), 0, H);
+  const w = X1 - X0, h = Y1 - Y0; if (w < 2 || h < 2) return;
+  TMPX.clearRect(X0, Y0, w, h);
+  TMPX.strokeStyle = '#fff'; TMPX.lineWidth = r * 2; TMPX.lineCap = 'round'; TMPX.lineJoin = 'round';
+  TMPX.filter = `blur(${Math.max(1, r * 0.35)}px)`;
+  TMPX.beginPath(); TMPX.moveTo(pts[0][0], pts[0][1]); for (const p of pts) TMPX.lineTo(p[0], p[1]); TMPX.stroke();
+  TMPX.filter = 'none';
+  const m = TMPX.getImageData(X0, Y0, w, h).data;
+  const img = CTX.getImageData(X0, Y0, w, h), d = img.data;
+  for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) {
+    const i = (yy * w + xx) * 4; const a = m[i + 3] / 255; if (a < 0.01) continue;
+    const ti = (Y0 + yy) * W + X0 + xx, t = TOOTH[ti], q = ti * 3;
+    const k = a * strength * (0.45 + 0.55 * t);
+    d[i] += (PAPERPIX[q] - d[i]) * k; d[i + 1] += (PAPERPIX[q + 1] - d[i + 1]) * k; d[i + 2] += (PAPERPIX[q + 2] - d[i + 2]) * k;
+  }
+  CTX.putImageData(img, X0, Y0);
+  TMPX.clearRect(X0, Y0, w, h);
+}
+
+// ===================== SCENE: the keeper's room at the top of the tower =====================
+// ---- geometry ----
+const WIN = { l: 700, r: 3140, t: 170, b: 1350 };          // glass plane (frame outer edge)
+const OPEN = { l: 300, r: 3540, t: 0, b: 1935 };           // inner face of the wall (front edge of the sill)
+const FACE_B = 2058;                                        // bottom of the sill slab's front face
+const HOR = 700;                                            // sea horizon
+const MUL_X = [1513, 2327], MUL_Y = 640;                   // muntins
+const FLAME = [2520, 1300];
+const CATC = [1470, 1450];
+
+// lamp light: warm, falls off with distance from the flame
+function lampI(x, y) { const d = Math.hypot(x - FLAME[0], (y - FLAME[1]) * 1.25); return 1.15 / (1 + (d / 360) * (d / 360)) * (1 - smooth(500, 1500, d) * 0.6); }
+const WARM = hex('#ffb44f'), WARM2 = hex('#ffd98a'), GOLD = hex('#f2a23a');
+
+// pastel box: real sticks, a colour is matched to the nearest stick the hand reaches for
+function stickNear(c, pal) {
+  let best = null, bd = 1e9, second = null, sd = 1e9;
+  for (const p of pal) {
+    const d = (p[0] - c[0]) ** 2 + (p[1] - c[1]) ** 2 + (p[2] - c[2]) ** 2;
+    if (d < bd) { second = best; sd = bd; best = p; bd = d; } else if (d < sd) { second = p; sd = d; }
+  }
+  return (second && R() < 0.3) ? second : best;
+}
+const PAL = (list) => list.map(hex);
+
+// lay many ribbons whose colour is read from a field
+function paintField(L, box, n, o) {
+  const [bx, by, bw, bh] = box;
+  for (let i = 0; i < n; i++) {
+    const x = bx + R() * bw, y = by + R() * bh;
+    let c = o.col(x, y);
+    if (!c) continue;
+    if (o.pal) c = mix(c, stickNear(c, o.pal), o.palK == null ? 0.6 : o.palK);
+    const ang = (o.ang ? o.ang(x, y) : 0) + gauss() * (o.angJ == null ? 0.12 : o.angJ);
+    const l = rr(o.len[0], o.len[1]), w = rr(o.w[0], o.w[1]);
+    const ca = Math.cos(ang), sa = Math.sin(ang), bend = gauss() * (o.bend == null ? 0.08 : o.bend) * l;
+    const pts = [[x - ca * l / 2, y - sa * l / 2], [x - sa * bend, y + ca * bend], [x + ca * l / 2, y + sa * l / 2]];
+    ribbon(L, pts, { w, col: c.map(v => v + gauss() * (o.cj || 4)), a: rr(o.a[0], o.a[1]), rag: o.rag, streaks: o.streaks, gaps: o.gaps });
+  }
+}
+function hatchField(L, box, n, o) {
+  const [bx, by, bw, bh] = box;
+  for (let i = 0; i < n; i++) {
+    const x = bx + R() * bw, y = by + R() * bh;
+    const c = o.col(x, y);
+    if (!c) continue;
+    const ang = o.ang(x, y);
+    hatchPatch(L, x, y, Object.assign({}, o, { ang, col: rgb(c, o.cj || 5), colFn: o.colEach ? ((xx, yy) => { const cc = o.col(xx, yy); return cc ? rgb(cc, o.cj || 5) : null; }) : null }));
+  }
+}
+
+// distance from a point to a polyline
+function distPoly(pts, x, y) {
+  let best = 1e9;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const ax = pts[i][0], ay = pts[i][1], bx = pts[i + 1][0], by = pts[i + 1][1];
+    const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1;
+    const t = clamp(((x - ax) * dx + (y - ay) * dy) / l2, 0, 1);
+    const d = Math.hypot(x - ax - dx * t, y - ay - dy * t);
+    if (d < best) best = d;
+  }
+  return best;
+}
+
+// ================= LIGHTNING path (needed by the sky colours) =================
+function bolt(a, b, rough, depth) {
+  let pts = [a, b];
+  for (let d = 0; d < depth; d++) {
+    const np = [pts[0]];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p = pts[i], q = pts[i + 1];
+      const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      const nx = -(q[1] - p[1]) / len, ny = (q[0] - p[0]) / len;
+      const off = gauss() * len * rough;
+      np.push([(p[0] + q[0]) / 2 + nx * off, (p[1] + q[1]) / 2 + ny * off]);
+      np.push(q);
+    }
+    pts = np; rough *= 0.62;
+  }
+  return pts;
+}
+const BOLT = bolt([1270, 175], [1020, 712], 0.28, 6);
+const BRANCHES = [];
+for (let i = 0; i < 5; i++) {
+  const k = Math.floor(rr(0.12, 0.7) * BOLT.length), p = BOLT[k];
+  const len = rr(90, 260) * (1 - k / BOLT.length * 0.5);
+  const ang = Math.PI / 2 + (R() < 0.5 ? -1 : 1) * rr(0.45, 1.0);
+  BRANCHES.push(bolt(p, [p[0] + Math.cos(ang) * len, p[1] + Math.sin(ang) * len], 0.3, 4));
+}
+function boltGlow(x, y) {
+  const d = distPoly(BOLT, x, y);
+  let g = Math.exp(-d / 300) * 0.95 + Math.exp(-d / 50) * 0.5;
+  return clamp(g, 0, 1.3);
+}
+// lighthouse beam: a wedge from the upper right toward the horizon
+const BEAM = { ax: 2980, ay: 40, aw: 820, bx: 1430, by: 700, bw: 22 };
+function beamI(x, y, widen = 1) {
+  const dx = BEAM.bx - BEAM.ax, dy = BEAM.by - BEAM.ay, l2 = dx * dx + dy * dy;
+  const t = ((x - BEAM.ax) * dx + (y - BEAM.ay) * dy) / l2;
+  if (t < -0.2 || t > 1.05) return 0;
+  const len = Math.sqrt(l2), nx = -dy / len, ny = dx / len;
+  const off = (x - BEAM.ax) * nx + (y - BEAM.ay) * ny;
+  const hw = lerp(BEAM.aw, BEAM.bw, Math.pow(clamp(t, 0, 1), 0.8)) * widen;
+  const edge = 1 - smooth(hw * 0.42, hw * 0.56, Math.abs(off));
+  const core = 1 - smooth(0, hw * 0.5, Math.abs(off));
+  return clamp(edge * (0.6 + 0.4 * core) * (0.7 + 0.3 * clamp(1 - t, 0, 1)), 0, 1);
+}
+
+// ================= SKY =================
+const SKYPAL = PAL(['#16163a', '#1f1f4a', '#2a2a5c', '#3a3270', '#4b3a7e', '#5f4388', '#7a58a0', '#9a76bc', '#c6a3da', '#e9d6f2',
+  '#1d3346', '#24485a', '#2f5f6e', '#4a8590', '#7fb6bd', '#b7dde0', '#5a3a6a', '#8a4f86']);
+function skyCol(x, y) {
+  if (y > HOR + 30) return null;
+  const v = (y - WIN.t) / (HOR - WIN.t);                    // 0 top .. 1 horizon
+  // rolling cloud masses, stretched by the wind
+  const c = fbm(x / 520 + y / 900, y / 210, 5, 3);
+  const c2 = fbm(x / 160, y / 90, 3, 9);
+  let col = mix(hex('#121636'), hex('#22465a'), smooth(0.3, 1.0, v));    // sky gets hazy toward the sea
+  col = mix(col, hex('#121231'), smooth(0.5, 0.75, c) * 0.85);         // dark bellies
+  col = mix(col, hex('#343a78'), smooth(0.45, 0.25, c) * 0.55 * (1 - v * 0.5));
+  col = mix(col, hex('#2c5470'), smooth(0.55, 0.75, c2) * 0.3);
+  const g = boltGlow(x, y);
+  col = mix(col, hex('#8d6cc0'), clamp(g * 1.1, 0, 0.85) * (0.6 + 0.6 * (1 - c)));
+  col = mix(col, hex('#e8d4f4'), clamp((g - 0.6) * 1.4, 0, 1));
+  // a flash buried in the clouds further off, lighting them from inside
+  const fl = Math.exp(-(((x - 2050) / 330) ** 2) - (((y - 330) / 170) ** 2));
+  col = mix(col, mix(hex('#8a5aa8'), hex('#d8a8e0'), smooth(0.4, 0.9, fl)), fl * (0.5 + 0.5 * (1 - c)) * 0.8);
+  const b = beamI(x, y);
+  // just outside the beam the night is darker, so the edge reads
+  const nearB = beamI(x, y, 1.6);
+  col = shade(col, 1 - clamp(nearB - b, 0, 1) * 0.35);
+  col = mix(col, hex('#9ed8d4'), b * 0.68);
+  col = mix(col, hex('#effff8'), clamp((b - 0.55) * 1.8, 0, 0.85));
+  return col;
+}
+function drawSky() {
+  const box = [WIN.l - 40, WIN.t - 40, WIN.r - WIN.l + 80, HOR - WIN.t + 120];
+  // smudged underlayer, rubbed in with the side of the hand
+  paintField(SM, box, 900, { col: skyCol, ang: (x, y) => -0.18 + (fbm(x / 400, y / 300, 2, 5) - 0.5) * 0.9, w: [70, 160], len: [160, 420], a: [0.55, 0.9], cj: 6 });
+  flush(12);
+  // billowing cloud strokes on top
+  paintField(PA, box, 1700, { col: skyCol, pal: SKYPAL, palK: 0.35, ang: (x, y) => -0.2 + (fbm(x / 300, y / 200, 2, 6) - 0.5) * 1.2, w: [22, 60], len: [110, 300], a: [0.45, 0.85], bend: 0.18 });
+  flush(0);
+  // dark cloud bellies: charcoal rubbed in with the side of the hand, no loose specks
+  for (let i = 0; i < 160; i++) {
+    const x = rr(WIN.l, WIN.r), y = rr(WIN.t, HOR - 40), c = fbm(x / 520 + y / 900, y / 210, 5, 3);
+    if (c < 0.56 || boltGlow(x, y) > 0.5 || beamI(x, y, 1.4) > 0.05) continue;
+    cloudDab(SM, x, y, rr(80, 180), rr(20, 40), hex('#0e0e24'), 0.35, -0.2 + gauss() * 0.1);
+  }
+  flush(8);
+
+  // light catching the billow edges near the bolt: lilac and pink pastel, then chalk
+  paintField(PA, box, 800, {
+    col: (x, y) => { const g = boltGlow(x, y); if (g < 0.25 || y > HOR) return null; const c = fbm(x / 520 + y / 900, y / 210, 5, 3); if (c > 0.5) return null; return mix(hex('#a888d4'), hex('#f2dcf6'), clamp(g - 0.3, 0, 1)); },
+    ang: (x, y) => -0.3 + (fbm(x / 200, y / 200, 2, 8) - 0.5) * 1.6, w: [10, 30], len: [60, 160], a: [0.45, 0.9], bend: 0.35,
+  });
+  flush(0);
+}
+
+// ================= SEA =================
+// perspective: depth grows toward the horizon
+function seaDepth(y) { return clamp((y - HOR) / (WIN.b - HOR), 0.002, 1); }      // 0 far .. 1 near
+function waveH(x, y) {
+  const d = seaDepth(y);
+  const sc = 0.15 + d * 1.6;                                    // waves bigger up close
+  const u = x / (220 * sc), v = (y - HOR) / (34 * sc * sc + 4);
+  let h = Math.sin(v * 2.1 + Math.sin(u * 0.9 + v * 0.3) * 1.4 + fbm(u * 0.5, v * 0.3, 3, 21) * 5);
+  h += 0.5 * Math.sin(u * 1.7 - v * 1.3 + fbm(u, v, 2, 22) * 4);
+  return h / 1.5;
+}
+// rocks far below and the spray exploding off them
+const ROCKS = [
+  { x: 1000, y: 1262, w: 420, h: 150 }, { x: 1330, y: 1262, w: 280, h: 80 }, { x: 760, y: 1262, w: 200, h: 70 },
+  { x: 2900, y: 1262, w: 480, h: 165 }, { x: 2520, y: 1262, w: 260, h: 75 }, { x: 1990, y: 1262, w: 320, h: 105 },
+];
+const BURSTS = [
+  { x: 2900, y: 1110, rx: 300, ry: 380, k: 1.0 }, { x: 1000, y: 1125, rx: 240, ry: 300, k: 0.8 }, { x: 1990, y: 1150, rx: 230, ry: 330, k: 0.8 },
+];
+function burstI(x, y) {
+  let m = 0;
+  for (const b of BURSTS) {
+    const dx = (x - b.x) / b.rx, dy = (y - b.y) / b.ry;
+    const r = Math.hypot(dx, dy);
+    const n = fbm(x / 70, y / 70, 3, 31) * 0.8 + fbm(x / 22, y / 22, 2, 33) * 0.25;
+    const top = dy < 0 ? 1 : 1 - smooth(0.2, 1.0, dy);
+    m = Math.max(m, clamp((1 - r) * 1.6 + (n - 0.5) * 1.6, 0, 1) * b.k * top);
+  }
+  return m;
+}
+const SEAPAL = PAL(['#06110f', '#0b1b1a', '#10272a', '#163536', '#1f4645', '#2a5a58', '#3c7470', '#5b958c', '#8cbcb3', '#c3e0d8',
+  '#1a2f3d', '#2d4a5e', '#3f6576', '#e9f2ee']);
+function seaCol(x, y) {
+  if (y < HOR - 12) return null;
+  const d = seaDepth(y);
+  const h = waveH(x, y), h2 = waveH(x, y - 6);
+  const slope = h - h2;                                        // faces turned toward us catch the sky
+  let col = mix(hex('#0b1e1d'), hex('#10302f'), d);
+  col = mix(col, hex('#2d5f5c'), clamp(slope * 2.2 + 0.2, 0, 1) * 0.7);
+  col = mix(col, hex('#050c0c'), clamp(-h * 0.6, 0, 0.8));    // troughs
+  // horizon haze and rain veil
+  col = mix(col, hex('#36505e'), (1 - smooth(0, 0.25, d)) * 0.75);
+  // the bolt shines a path on the water
+  const g = Math.exp(-Math.abs(x - 1030 - (y - HOR) * 0.2) / (90 + d * 400)) * (1 - d * 0.6);
+  col = mix(col, hex('#9fb8d6'), clamp(g * (0.4 + clamp(slope * 3, 0, 1)) * 0.9, 0, 0.8));
+  const b = beamI(x, y);
+  col = mix(col, hex('#8cc6c4'), b * 0.6);
+  // foam on the crests
+  if (h > 0.62 && slope > -0.02) col = mix(col, hex('#cfe4dc'), clamp((h - 0.62) * 3, 0, 0.85) * (0.4 + 0.6 * d));
+  return col;
+}
+function drawSea() {
+  const box = [WIN.l - 40, HOR - 20, WIN.r - WIN.l + 80, WIN.b - HOR + 60];
+  paintField(SM, box, 1100, { col: seaCol, ang: (x, y) => -0.05 + gauss() * 0.05, w: [30, 90], len: [120, 380], a: [0.6, 0.95], cj: 4 });
+  flush(10);
+  // wave strokes: length and width grow toward the viewer
+  for (let pass = 0; pass < 2; pass++) {
+    for (let i = 0; i < 4200; i++) {
+      const y = HOR + Math.pow(R(), 0.8) * (WIN.b - HOR + 40), x = rr(WIN.l - 30, WIN.r + 30);
+      let c = seaCol(x, y); if (!c) continue;
+      c = mix(c, stickNear(c, SEAPAL), 0.5);
+      const d = seaDepth(y);
+      const l = (30 + d * 260) * rr(0.6, 1.3), w = (5 + d * 40) * rr(0.6, 1.2);
+      const ang = -0.06 + (waveH(x + 10, y) - waveH(x - 10, y)) * 0.25 + gauss() * 0.06;
+      const ca = Math.cos(ang), sa = Math.sin(ang), bend = -Math.abs(gauss()) * 0.12 * l;
+      ribbon(PA, [[x - ca * l / 2, y - sa * l / 2], [x, y + bend], [x + ca * l / 2, y + sa * l / 2]], { w, col: c.map(v => v + gauss() * 4), a: rr(0.35, 0.8), rag: 0.15 });
+    }
+    flush(0);
+  }
+  // charcoal in the troughs
+  for (let i = 0; i < 1700; i++) {
+    const y = HOR + Math.pow(R(), 0.7) * (WIN.b - HOR), x = rr(WIN.l, WIN.r);
+    const h = waveH(x, y); if (h > -0.35) continue;
+    const d = seaDepth(y), l = (20 + d * 200) * rr(0.6, 1.2);
+    stroke(CH, [[x - l / 2, y + gauss() * 2], [x, y - d * 8], [x + l / 2, y + gauss() * 2]], { w: 2 + d * 12, col: '#050909', a: rr(0.35, 0.7), wob: 1 });
+  }
+  flush(0);
+  // a few big swells breaking: a dark trough, a long chalk crest, foam spilling down its face
+  const crests = [[1150, 905, 380], [2400, 875, 420], [1760, 985, 520], [2950, 1012, 380], [900, 1085, 360], [2240, 1125, 480]];
+  for (const [cx, cy, L] of crests) {
+    const d = seaDepth(cy), pts = [];
+    for (let k = 0; k <= 16; k++) { const t = k / 16 - 0.5; pts.push([cx + t * L, cy - Math.sin((t + 0.5) * Math.PI) * (10 + d * 40) + n1(t * 4, cx) * 6]); }
+    ribbon(CH, pts.map(p => [p[0], p[1] + 16 + d * 30]), { w: 18 + d * 30, col: hex('#030808'), a: 0.75, rag: 0.2 });
+    ribbon(PA, pts.map(p => [p[0], p[1] + 6 + d * 10]), { w: 14 + d * 26, col: hex('#3e8a84'), a: 0.7, rag: 0.2 });
+    flush(0);
+    for (let k = 0; k < 16; k += ri(3, 6)) { const seg = pts.slice(k, k + ri(3, 6)); if (seg.length > 1 && R() < 0.8) stroke(WC, seg, { w: (4 + d * 7) * rr(0.6, 1.2), col: '#e8f2ee', a: rr(0.55, 0.9), wob: 3, swell: 0.5, tin: 0.2, tout: 0.3 }); }
+    for (let k = 0; k < 30; k++) {
+      const p = pts[ri(2, 14)], l = rr(10, 40) * (0.5 + d);
+      stroke(WC, [[p[0] + gauss() * 8, p[1] + 2], [p[0] + gauss() * 10 - 6, p[1] + l]], { w: rr(2, 5), col: '#dce9e4', a: rr(0.4, 0.8), wob: 1, tin: 0.05, tout: 0.6 });
+    }
+  }
+  flush(0);
+  // foam lines along the crests, drawn the way anime boards draw foam: long curling chalk lines
+  for (let i = 0; i < 2600; i++) {
+    const y = HOR + Math.pow(R(), 0.75) * (WIN.b - HOR), x = rr(WIN.l, WIN.r);
+    const h = waveH(x, y); if (h < 0.55) continue;
+    const d = seaDepth(y), l = (18 + d * 220) * rr(0.5, 1.3);
+    const pts = []; const s = R() * 100;
+    for (let k = 0; k <= 8; k++) { const t = k / 8 - 0.5; pts.push([x + t * l, y + n1(t * 3, s) * (3 + d * 22) - Math.sin((t + 0.5) * Math.PI) * d * 10]); }
+    const g = Math.exp(-Math.abs(x - 1030 - (y - HOR) * 0.2) / 300);
+    stroke(WC, pts, { w: 1.5 + d * 6, col: mix(hex('#bcd8d0'), hex('#f2f6f2'), g), a: rr(0.35, 0.8) * (0.5 + d * 0.5), wob: 1.2, swell: 0.3 });
+  }
+  flush(0);
+}
+function drawRocksAndSpray() {
+  // rocks: wet black masses, cold glints from the lightning on their tops
+  for (const r of ROCKS) {
+    const poly = [];
+    const n = 16; for (let i = 0; i <= n; i++) {
+      const t = i / n, xx = r.x - r.w / 2 + t * r.w;
+      const top = r.y - r.h * Math.pow(Math.sin(Math.PI * t), 0.7) * (0.6 + 0.6 * vnoise(t * 5, r.x, 4));
+      poly.push([xx, top]);
+    }
+    poly.push([r.x + r.w / 2, r.y + 10], [r.x - r.w / 2, r.y + 10]);
+    const box = [r.x - r.w / 2, r.y - r.h - 10, r.w, r.h + 70];
+    paintField(CH, box, Math.round(r.w * r.h / 900), { col: (x, y) => inPoly(poly, x, y) ? hex('#05080a') : null, ang: () => 1.1 + gauss() * 0.3, w: [8, 24], len: [20, 60], a: [0.6, 0.95] });
+    for (let i = 1; i < poly.length - 3; i++) {
+      if (R() < 0.5) continue;
+      const p = poly[i], q = poly[i + 1];
+      stroke(WC, [[p[0], p[1] + 3], [q[0], q[1] + 3]], { w: rr(2, 5), col: '#9fc3d4', a: rr(0.3, 0.7), wob: 1 });
+    }
+  }
+  flush(0);
+  // spray: each burst explodes up off the rock in a fan of torn water, the crown blown left into mist
+  for (const b of BURSTS) {
+    const bx = b.x, by = b.y + 20;
+    // mist crown first, smudged
+    for (let i = 0; i < 26 * b.k; i++) {
+      const h = R(), x = bx - h * b.rx * 0.7 + gauss() * b.rx * 0.35, y = by - b.ry * (0.5 + 0.55 * h) + gauss() * 30;
+      cloudDab(SM, x, y, rr(50, 120) * b.k, rr(30, 70) * b.k, mix(hex('#6d8c94'), hex('#c8d8d6'), R()), 0.45, rr(-0.4, 0.1));
+    }
+    flush(16);
+    // the crown: lobes of white water, lit on top by the bolt, shadowed blue beneath
+    for (let i = 0; i < 12 * b.k + 4; i++) {
+      const h = Math.pow(R(), 0.7), x = bx - h * b.rx * 0.5 + gauss() * b.rx * 0.28, y = by - b.ry * (0.35 + 0.65 * h), r = b.rx * rr(0.14, 0.26) * (1.2 - h * 0.4);
+      cloudDab(SM, x + r * 0.15, y + r * 0.25, r, r * 0.75, hex('#5a7a84'), 0.6, 0);
+      cloudDab(SM, x - r * 0.1, y - r * 0.15, r * 0.8, r * 0.55, hex('#e4eeea'), 0.75, -0.3);
+      for (let k = 0; k < 3; k++) {
+        const rr0 = r * rr(0.6, 0.95), a0 = rr(-Math.PI * 0.95, -Math.PI * 0.6), a1 = a0 + rr(0.6, 1.2), pts = [];
+        for (let j = 0; j <= 8; j++) { const t = a0 + (a1 - a0) * j / 8; pts.push([x + Math.cos(t) * rr0, y + Math.sin(t) * rr0 * 0.8]); }
+        stroke(WC, pts, { w: r * rr(0.08, 0.16), col: '#f6faf6', a: rr(0.6, 1), wob: 1.5, tin: 0.15, tout: 0.4 });
+      }
+    }
+    flush(10);
+    // the fan: wide pastel jets then chalk jets
+    const jets = Math.round(46 * b.k);
+    for (let i = 0; i < jets; i++) {
+      const off = gauss() * 0.55;
+      const ang = -Math.PI / 2 + off - 0.3;
+      const L = b.ry * rr(0.45, 1.05) * (1 - Math.abs(off) * 0.6);
+      const x0 = bx + gauss() * b.rx * 0.12, y0 = by;
+      const bend = 0.18 * L;                       // wind bends every jet to the left as it rises
+      const pts = [[x0, y0], [x0 + Math.cos(ang) * L * 0.5 - bend * 0.3, y0 + Math.sin(ang) * L * 0.5], [x0 + Math.cos(ang) * L - bend, y0 + Math.sin(ang) * L]];
+      ribbon(PA, pts, { w: rr(14, 46) * b.k, col: mix(hex('#7f9ea2'), hex('#e6efec'), R() * 0.7 + 0.2), a: rr(0.45, 0.85), rag: 0.3, tin: 0.05, tout: 0.5 });
+    }
+    flush(0);
+    for (let i = 0; i < jets * 1.4; i++) {
+      const off = gauss() * 0.4, ang = -Math.PI / 2 + off - 0.2;
+      const L = b.ry * rr(0.35, 1.1) * (1 - Math.abs(off) * 0.5);
+      const x0 = bx + gauss() * b.rx * 0.1, y0 = by - rr(0, 30), bend = 0.2 * L;
+      stroke(WC, [[x0, y0], [x0 + Math.cos(ang) * L * 0.5 - bend * 0.3, y0 + Math.sin(ang) * L * 0.5], [x0 + Math.cos(ang) * L - bend, y0 + Math.sin(ang) * L]], { w: rr(3, 11) * b.k, col: R() < 0.7 ? '#f6faf6' : '#cfe2e0', a: rr(0.55, 1), wob: 2, tin: 0.05, tout: 0.55, swell: 0.4 });
+    }
+    // torn tips: flecks and droplets thrown off the ends
+    for (let i = 0; i < 260 * b.k; i++) {
+      const off = gauss() * 0.5, ang = -Math.PI / 2 + off - 0.2, L = b.ry * rr(0.8, 1.4) * (1 - Math.abs(off) * 0.4);
+      const x = bx + Math.cos(ang) * L - 0.25 * L + gauss() * 20, y = by + Math.sin(ang) * L;
+      const l = rr(3, 16);
+      stroke(WC, [[x, y], [x - l, y + l * 0.15]], { w: rr(1.6, 4.5), col: '#eef4f0', a: rr(0.45, 0.95), wob: 0, tin: 0.05, tout: 0.5 });
+    }
+    // spray streaming downwind from the crown
+    for (let i = 0; i < 40 * b.k; i++) {
+      const x = bx - rr(0, b.rx * 0.6), y = by - b.ry * rr(0.6, 1.1), l = rr(80, 300) * b.k;
+      stroke(WC, [[x, y], [x - l * 0.5, y + 8], [x - l, y + rr(10, 40)]], { w: rr(1.4, 3.5), col: '#dde9e8', a: rr(0.2, 0.5), wob: 2, tin: 0.05, tout: 0.7 });
+    }
+    // churned skirt of white water at the foot of the rock
+    for (let i = 0; i < 40 * b.k; i++) {
+      const x = bx + gauss() * b.rx * 0.9, y = by + rr(-10, 40), l = rr(30, 120);
+      stroke(WC, [[x - l / 2, y], [x, y - rr(2, 10)], [x + l / 2, y + rr(-4, 4)]], { w: rr(3, 9), col: '#e8f0ec', a: rr(0.4, 0.85), wob: 2, swell: 0.4 });
+    }
+    flush(0);
+  }
+}
+function drawBeamAndAirRain() {
+  const ang = Math.atan2(BEAM.by - BEAM.ay, BEAM.bx - BEAM.ax), ca = Math.cos(ang), sa = Math.sin(ang);
+  const at = (t, off) => { const hw = lerp(BEAM.aw, BEAM.bw, Math.pow(t, 0.8)); return [lerp(BEAM.ax, BEAM.bx, t) - sa * off * hw, lerp(BEAM.ay, BEAM.by, t) + ca * off * hw]; };
+  // the beam: light rubbed into the rain along its length, brightest in its core
+  for (let i = 0; i < 360; i++) {
+    const t = Math.pow(R(), 1.1) * 0.98, off = gauss() * 0.16, p = at(t, off), hw = lerp(BEAM.aw, BEAM.bw, Math.pow(t, 0.8));
+    const l = rr(160, 520) * (1 - t * 0.7);
+    ribbon(SM, [[p[0] - ca * l / 2, p[1] - sa * l / 2], [p[0] + ca * l / 2, p[1] + sa * l / 2]], { w: hw * rr(0.25, 0.6), col: hex(R() < 0.5 ? '#c8f2ec' : '#e8fff8'), a: rr(0.18, 0.4) * (1 - t * 0.4), rag: 0.1, streaks: 0, gaps: 0 });
+  }
+  flush(10);
+  // the side of a pale pastel stick dragged down the length of the beam
+  for (let i = 0; i < 260; i++) {
+    const t = Math.pow(R(), 1.2) * 0.97, off = gauss() * 0.14, p = at(t, off), hw = lerp(BEAM.aw, BEAM.bw, Math.pow(t, 0.8));
+    const l = rr(120, 420) * (1 - t * 0.6);
+    ribbon(PA, [[p[0] - ca * l / 2, p[1] - sa * l / 2], [p[0] + ca * l / 2, p[1] + sa * l / 2]], { w: Math.max(6, hw * rr(0.12, 0.3)), col: hex(R() < 0.6 ? '#e6fff8' : '#b8ece4'), a: rr(0.35, 0.75) * (1 - t * 0.3), rag: 0.15 });
+  }
+  flush(0);
+  // both edges drawn, hard, as cel light is: chalk along each side, broken and restated
+  for (const side of [-0.5, 0.5]) {
+    const pts = []; for (let k = 0; k <= 12; k++) pts.push(at(k / 12 * 0.985, side * rr(0.97, 1.0)));
+    handLine(WC, pts, { w: 5, col: '#e8fff6', a: 0.8, wob: 2.5 });
+    handLine(PA, pts.map(p => [p[0] - sa * side * 12, p[1] + ca * side * 12]), { w: 10, col: '#a8e4dc', a: 0.4, wob: 3, restate: 0.2 });
+  }
+  flush(0);
+  // where the beam reaches the sea far out: the crests under it light up
+  for (let i = 0; i < 320; i++) {
+    const x = BEAM.bx + gauss() * 150, y = HOR + 4 + Math.abs(gauss()) * 40, l = rr(8, 40) * (1 - (y - HOR) / 160);
+    stroke(WC, [[x - l / 2, y], [x + l / 2, y + gauss()]], { w: rr(1.5, 3.5), col: '#e8fff8', a: rr(0.4, 0.95) * Math.exp(-Math.abs(x - BEAM.bx) / 180), wob: 0.4 });
+  }
+  ribbon(PA, [[BEAM.bx - 260, HOR + 2], [BEAM.bx + 240, HOR + 4]], { w: 12, col: hex('#bfeee6'), a: 0.6, rag: 0.3 });
+  // rain in the air: long thin slanted lines, brightest inside the beam
+  const gusts = []; for (let g = 0; g < 9; g++) gusts.push([rr(WIN.l, WIN.r), rr(WIN.t, WIN.b), rr(200, 500)]);
+  for (let i = 0; i < 1400; i++) {
+    let x, y;
+    if (R() < 0.65) { const g = gusts[Math.floor(R() * gusts.length)]; x = g[0] + gauss() * g[2] * 0.6; y = g[1] + gauss() * g[2] * 0.3; } else { x = rr(WIN.l - 100, WIN.r + 200); y = rr(WIN.t, WIN.b); }
+    const b = beamI(x, y);
+    if (b < 0.05 && R() > 0.45) continue;
+    const l = Math.pow(R(), 1.8) * 380 + 30, ang2 = Math.PI * 0.87 + gauss() * 0.03;
+    stroke(WC, [[x, y], [x + Math.cos(ang2) * l, y + Math.sin(ang2) * l]], { w: rr(1, 2.6), col: b > 0.05 ? '#e6f6f2' : '#9fb5c0', a: rr(0.25, 0.6) * (0.3 + b), wob: 0.3, tin: 0.2, tout: 0.5 });
+  }
+  // and the rain only shows as bright dashes where it crosses the beam, cut off at the beam's edge
+  for (let i = 0; i < 1300; i++) {
+    const t = R() * 0.95, off = rr(-0.48, 0.48), p = at(t, off);
+    const l = rr(14, 70) * (1 - t * 0.6), ang2 = Math.PI * 0.87 + gauss() * 0.04;
+    const q = [p[0] + Math.cos(ang2) * l, p[1] + Math.sin(ang2) * l];
+    if (beamI(q[0], q[1]) < 0.05) continue;
+    stroke(WC, [p, q], { w: rr(1.4, 3.2) * (1 - t * 0.5), col: '#ffffff', a: rr(0.5, 1), wob: 0.2, tin: 0.15, tout: 0.4 });
+  }
+  flush(0);
+}
+function drawLightning() {
+  // halo rubbed in, then the bolt in heavy chalk, a violet ghost beside it
+  for (let i = 0; i < BOLT.length; i += 3) {
+    const p = BOLT[i];
+    cloudDab(SM, p[0], p[1], rr(50, 90), rr(30, 60), hex('#c9a8f0'), 0.35, rr(0, 3));
+  }
+  flush(30);
+  for (let i = 0; i < BOLT.length; i += 2) { const p = BOLT[i]; cloudDab(SM, p[0], p[1], rr(20, 34), rr(14, 24), hex('#b9a0ff'), 0.6, rr(0, 3)); }
+  for (const br of BRANCHES) for (let i = 0; i < br.length; i += 3) cloudDab(SM, br[i][0], br[i][1], 14, 10, hex('#a890f0'), 0.45, 0);
+  flush(10);
+  // a violet pencil ghost beside the bolt, the hand's first try
+  stroke(CP, BOLT.map(p => [p[0] - 9, p[1] + 3]), { w: 3, col: '#9a7ae0', a: 0.55, wob: 2, tin: 0.1, tout: 0.4, step: 3 });
+  stroke(PA, BOLT, { w: 26, col: '#d8c8ff', a: 0.8, wob: 0.6, tin: 0.02, tout: 0.15, step: 3, chunk: 2 });
+  flush(0);
+  stroke(WC, BOLT, { w: 14, col: '#ffffff', a: 1, wob: 0.4, tr: 0.2, tin: 0.02, tout: 0.15, step: 3, chunk: 2 });
+  stroke(WC, BOLT, { w: 8, col: '#ffffff', a: 1, wob: 0.3, tr: 0.2, tin: 0.02, tout: 0.1, step: 3, chunk: 2 });
+  stroke(WC, BOLT.map(p => [p[0] + 6, p[1] + 2]), { w: 4, col: '#e8f8ff', a: 0.7, wob: 1, tin: 0.1, tout: 0.4, step: 3, chunk: 2 });
+  for (const br of BRANCHES) stroke(WC, br, { w: 5, col: '#f4ecff', a: 0.9, wob: 0.4, tin: 0.02, tout: 0.7, step: 3, chunk: 2 });
+  flush(0);
+}
+
+// ================= THE KEEPER, REFLECTED IN THE DARK GLASS =================
+// he stands behind us, looking out past the sleeping cat; only what the lamp touches comes back off the glass
+function drawKeeperReflection() {
+  const HC = [1975, 805], rot = -0.2;                     // head centre, tilted down toward the cat
+  const loc = (x, y) => { const dx = x - HC[0], dy = y - HC[1], c = Math.cos(-rot), sn = Math.sin(-rot); return [dx * c - dy * sn, dx * sn + dy * c]; };
+  const LD = (() => { const v = [0.32, 0.42, 0.85], l = Math.hypot(...v); return v.map(a => a / l); })();   // from the lamp: low, in front of him, a little to his right
+  const fade = (y) => 1 - smooth(1060, 1260, y);
+  // head as an egg, nose and brow as bumps, a beard on the jaw, a knit cap on top
+  const headN = (x, y) => {
+    const [u, v] = loc(x, y); const rx = 108, ry = 136;
+    const e = (u / rx) ** 2 + (v / ry) ** 2; if (e > 1) return null;
+    let nx = u / rx, ny = v / ry, nz = Math.sqrt(Math.max(0, 1 - e));
+    // nose: a ridge down the face, three-quarter view toward his left
+    const nd = Math.hypot((u + 34) / 16, (v - 10) / 34); if (nd < 1) { nx += 0.5 * (1 - nd); nz += 0.4 * (1 - nd); }
+    // brow ridge throws the eyes into shadow
+    if (v > -40 && v < -8 && u < 40) ny -= 0.5;
+    const l = Math.hypot(nx, ny, nz); return [nx / l, ny / l, nz / l, u, v];
+  };
+  const keeperC = (x, y) => {
+    const f = fade(y); if (f <= 0) return null;
+    const h = headN(x, y);
+    if (h) {
+      const [nx, ny, nz, u, v] = h;
+      let li = clamp(nx * LD[0] + ny * LD[1] + nz * LD[2], 0, 1);
+      if (v < -62) return li > 0.4 ? [mix(hex('#4a4a7a'), hex('#9a8ab8'), li - 0.4), 0.6 * li] : null;   // knit cap, dull
+      const beard = v > 40 || (v > 0 && Math.abs(u) > 62);
+      if (v > -12 && v < 8 && u > -70 && u < 20) li *= 0.35;                                               // eye sockets
+      if (li < 0.3) return [hex('#4a2c30'), 0.3 * f];                                                       // the unlit side: only a presence
+      return [mix(hex('#8a4a2a'), beard ? hex('#e8c8a8') : hex('#ffc890'), smooth(0.3, 0.95, li)), clamp(0.25 + (li - 0.3) * 0.9, 0, 0.7) * f];
+    }
+    // shoulders and the roll-neck of a heavy jersey
+    const sx = (x - (HC[0] + 40)) / 330, sy = (y - (HC[1] + 330)) / 170;
+    if (sx * sx + sy * sy < 1 || (Math.abs(x - HC[0] - 30) < 330 && y > HC[1] + 330)) {
+      const top = smooth(0.6, -0.2, sy), side = clamp(sx * 0.8 + 0.3, 0, 1);
+      const li = clamp(top * 0.55 + side * 0.5 - 0.15, 0, 1);
+      return [mix(hex('#3a2a40'), hex('#c89070'), li), clamp(0.22 + li * 0.45, 0, 0.55) * f];
+    }
+    const nk = loc(x, y); if (Math.abs(nk[0] + 5) < 82 && nk[1] > 110 && nk[1] < 210) { return [hex('#7a5458'), 0.4 * f]; }
+    return null;
+  };
+  // soft shapes, as glass gives them back: drawn on the smudge layer, blurred, then the rain breaks them
+  const X = SM.x;
+  X.save();
+  X.translate(HC[0], HC[1]); X.rotate(rot);
+  const blob = (fill, a, path) => { X.globalAlpha = a; X.fillStyle = fill; X.beginPath(); path(); X.fill(); };
+  // shoulders and chest of a heavy jersey, the near shoulder catching the lamp along its top
+  const torso = () => { X.moveTo(-70, 140); X.bezierCurveTo(-170, 175, -300, 210, -350, 330); X.lineTo(-380, 620); X.lineTo(400, 620); X.lineTo(370, 320); X.bezierCurveTo(320, 210, 170, 175, 70, 140); X.closePath(); };
+  blob('#3a2834', 0.26, torso);
+  let g = X.createLinearGradient(80, 160, 300, 420); g.addColorStop(0, 'rgba(214,150,110,0.4)'); g.addColorStop(1, 'rgba(214,150,110,0)');
+  blob(g, 1, torso);
+  blob('#7a5458', 0.35, () => { X.ellipse(0, 165, 92, 52, 0, 0, TAU); });            // roll neck
+  // head: dark presence, then the face lit from below and in front
+  blob('#40262e', 0.3, () => { X.ellipse(0, 0, 112, 140, 0, 0, TAU); });
+  g = X.createRadialGradient(18, 40, 10, 10, 20, 135); g.addColorStop(0, 'rgba(255,206,150,0.62)'); g.addColorStop(0.55, 'rgba(220,150,100,0.36)'); g.addColorStop(1, 'rgba(120,70,60,0)');
+  blob(g, 1, () => { X.ellipse(0, 6, 108, 132, 0, 0, TAU); });
+  // knit cap pulled down to the brows, rolled brim
+  blob('#3c3c68', 0.5, () => { X.moveTo(-114, -52); X.bezierCurveTo(-120, -150, -40, -176, 10, -172); X.bezierCurveTo(80, -168, 124, -130, 116, -52); X.closePath(); });
+  blob('#6a6aa0', 0.5, () => { X.moveTo(-116, -40); X.bezierCurveTo(-40, -70, 50, -70, 118, -42); X.lineTo(116, -66); X.bezierCurveTo(50, -94, -40, -94, -114, -64); X.closePath(); });
+  // eyes sunk in shadow under the brow, looking down
+  blob('#3a2028', 0.3, () => { X.ellipse(-44, -16, 30, 12, 0.1, 0, TAU); });
+  blob('#3a2028', 0.28, () => { X.ellipse(32, -14, 28, 11, -0.1, 0, TAU); });
+  // the beard, pale where the lamp hits it
+  g = X.createLinearGradient(0, 40, 0, 150); g.addColorStop(0, 'rgba(236,220,200,0.0)'); g.addColorStop(0.3, 'rgba(236,220,200,0.55)'); g.addColorStop(1, 'rgba(210,190,175,0.3)');
+  blob(g, 1, () => { X.moveTo(-96, 30); X.bezierCurveTo(-90, 120, -40, 158, 4, 160); X.bezierCurveTo(56, 158, 98, 118, 100, 30); X.bezierCurveTo(60, 70, -50, 70, -96, 30); X.closePath(); });
+  // the nose's lit ridge and its shadow
+  blob('#ffd8a8', 0.45, () => { X.ellipse(-12, 20, 10, 28, -0.1, 0, TAU); });
+  blob('#2a161c', 0.3, () => { X.ellipse(-30, 40, 11, 12, 0, 0, TAU); });
+  X.restore();
+  X.globalAlpha = 1;
+  grow(SM, HC[0] - 460, HC[1] - 260, HC[0] + 460, HC[1] + 700);
+  // fade the chest out before it meets the cat
+  X.globalCompositeOperation = 'destination-out';
+  const fg = X.createLinearGradient(0, HC[1] + 220, 0, HC[1] + 520); fg.addColorStop(0, 'rgba(0,0,0,0)'); fg.addColorStop(1, 'rgba(0,0,0,1)');
+  X.fillStyle = fg; X.fillRect(HC[0] - 500, HC[1] + 200, 1000, 600);
+  X.globalCompositeOperation = 'source-over';
+  flush(7, 0.3);
+  // pastel dragged lightly over the reflection so it sits in the same grain as everything else
+  for (let i = 0; i < 900; i++) {
+    const x = HC[0] - 380 + R() * 800, y = HC[1] - 190 + R() * 640;
+    const k = keeperC(x, y); if (!k) continue;
+    const l = rr(16, 40), ang = Math.PI / 2 + 0.2 + gauss() * 0.12;
+    ribbon(PA, [[x, y], [x + Math.cos(ang) * l, y + Math.sin(ang) * l]], { w: rr(5, 12), col: k[0], a: k[1] * 0.55, rag: 0.3, streaks: 0, gaps: 0 });
+  }
+  flush(0);
+  // a few faint warm pencil touches: the line of the nose, the cap's rolled brim, the beard's edge, the jersey's neck
+  const hp = (u, v) => { const c = Math.cos(rot), sn = Math.sin(rot); return [HC[0] + u * c - v * sn, HC[1] + u * sn + v * c]; };
+  const touch = (pts, a = 0.4, w = 2.4, col = '#e8b080') => stroke(CP, pts.map(p => hp(p[0], p[1])), { w, col, a, wob: 1.2, tin: 0.3, tout: 0.4 });
+  touch([[-6, -4], [-14, 26], [-22, 44], [-8, 50]], 0.6, 3);                 // nose
+  touch([[-112, -52], [-40, -80], [40, -80], [116, -54]], 0.5, 3.4, '#a8a0d8');   // rolled brim
+  touch([[-62, -12], [-46, -5], [-28, -10]], 0.75, 3, '#4a1e20');               // lids, downcast, toward the cat
+  touch([[16, -8], [32, -2], [48, -7]], 0.7, 3, '#4a1e20');
+  touch([[-66, -30], [-30, -34]], 0.3, 2.2, '#c09080'); touch([[14, -30], [50, -28]], 0.28, 2.2, '#c09080');   // brows
+  touch([[-30, 78], [-6, 82], [20, 76]], 0.3, 2, '#7a4a40');                     // the mouth, hidden in the beard
+  for (let i = 0; i < 40; i++) { const u = rr(-80, 90), v = rr(56, 150); const p = hp(u, v); stroke(CP, [p, [p[0] + rr(-3, 3), p[1] + rr(8, 18)]], { w: 1.6, col: '#f0e0d0', a: 0.28, wob: 0.4 }); }
+  // jersey ribbing on the lit shoulder
+  for (let i = 0; i < 40; i++) { const u = rr(80, 330), v = rr(200, 420), p = hp(u, v); stroke(CP, [p, [p[0] + rr(-4, 4), p[1] + rr(20, 40)]], { w: 2, col: '#c89878', a: 0.2 * (1 - v / 460), wob: 0.5 }); }
+  flush(0);
+}
+
+// ================= RAIN ON THE GLASS =================
+function drawGlassRain() {
+  // wind-driven streams: they run sideways and down, wander, break into beads
+  for (let i = 0; i < 620; i++) {
+    const x = rr(WIN.l - 40, WIN.r + 60), y = rr(WIN.t - 40, WIN.b - 60);
+    const l = Math.pow(R(), 1.6) * 520 + 60, ang = Math.PI * rr(0.8, 0.88);
+    const pts = []; const s = R() * 100; const nk = 14;
+    for (let k = 0; k <= nk; k++) { const t = k / nk; const q = [x + Math.cos(ang) * l * t + n1(t * 3, s) * 10, y + Math.sin(ang) * l * t + t * t * l * 0.25]; if (q[1] > WIN.b - 95 || q[0] < WIN.l - 10) break; pts.push(q); }
+    if (pts.length < 3) continue;
+    const lit = beamI(x, y) + boltGlow(x, y) * 0.4 + lampI(x, y) * 0.8;
+    const col = lampI(x, y) > 0.35 ? '#ffe2b0' : (lit > 0.3 ? '#f2fbff' : '#b9d0d6');
+    stroke(WC, pts, { w: rr(1.2, 3.4), col, a: rr(0.18, 0.5) * (0.6 + lit), wob: 0.5, tin: 0.04, tout: 0.5, swell: 0.4 });
+    // the bead at the head of the stream
+    const e = pts[pts.length - 1], r = rr(3, 7);
+    stroke(CH, [[e[0] - r, e[1]], [e[0], e[1] + r], [e[0] + r, e[1]]], { w: 1.6, col: '#081014', a: 0.45, wob: 0, step: 2 });
+    stroke(WC, [[e[0] - r * 0.3, e[1] - r * 0.3], [e[0] + r * 0.2, e[1] - r * 0.5]], { w: r * 0.6, col: '#f6fcff', a: 0.8, wob: 0, step: 2 });
+  }
+  // beads of water scattered on the glass
+  for (let i = 0; i < 700; i++) {
+    const x = rr(WIN.l, WIN.r), y = rr(WIN.t, WIN.b), r = Math.pow(R(), 2.4) * 8 + 1.5;
+    stroke(CH, [[x - r, y], [x - r * 0.6, y + r * 0.8], [x + r * 0.6, y + r * 0.8], [x + r, y]], { w: Math.max(1, r * 0.3), col: '#0a1418', a: 0.35, wob: 0, tin: 0.2, tout: 0.2, step: 2 });
+    stroke(WC, [[x - r * 0.3, y - r * 0.2], [x + r * 0.1, y - r * 0.45]], { w: Math.max(1.2, r * 0.45), col: lampI(x, y) > 0.3 ? '#ffe8c0' : '#f0f8ff', a: rr(0.4, 0.9), wob: 0, step: 2, tin: 0.1, tout: 0.3 });
+  }
+  flush(0);
+}
+
+// ================= WINDOW FRAME =================
+const PAINT = hex('#3f6b6a'), PAINT_LIT = hex('#7fb0a0'), WOOD = hex('#7a5a3e'), WOODDK = hex('#3a281c');
+function frameRects() {
+  const fw = 62, mw = 44;
+  return [
+    { x: WIN.l - fw, y: WIN.t - fw, w: WIN.r - WIN.l + fw * 2, h: fw, kind: 'h' },          // head
+    { x: WIN.l - fw, y: WIN.t - fw, w: fw, h: WIN.b - WIN.t + fw, kind: 'v' },               // left jamb
+    { x: WIN.r, y: WIN.t - fw, w: fw, h: WIN.b - WIN.t + fw, kind: 'v' },                    // right jamb
+    { x: WIN.l - fw, y: WIN.b - 88, w: WIN.r - WIN.l + fw * 2, h: 88, kind: 'h' },          // bottom rail
+    { x: MUL_X[0] - mw / 2, y: WIN.t, w: mw, h: WIN.b - WIN.t - 80, kind: 'v' },
+    { x: MUL_X[1] - mw / 2, y: WIN.t, w: mw, h: WIN.b - WIN.t - 80, kind: 'v' },
+    { x: WIN.l, y: MUL_Y - mw / 2, w: WIN.r - WIN.l, h: mw, kind: 'h' },
+  ];
+}
+function frameCol(x, y, r) {
+  const li = lampI(x, y);
+  let c = mix(PAINT, PAINT_LIT, clamp(0.15 + boltGlow(x, y) * 0.25, 0, 1));
+  c = mix(c, mix(hex('#c9b16a'), WARM, 0.3), clamp(li * 1.6, 0, 0.85));
+  // bevel: the inner edge facing us gets lighter, the far edge darker
+  const u = r.kind === 'v' ? (x - r.x) / r.w : (y - r.y) / r.h;
+  c = shade(c, 0.78 + 0.3 * Math.sin(Math.PI * u));
+  // peeling: bare wood shows in patches
+  const peel = fbm(x / 60, y / 60, 4, 77);
+  if (peel > 0.63) c = mix(WOOD, WARM, clamp(li * 1.2, 0, 0.6));
+  else if (peel > 0.6) c = shade(WOODDK, 1 + li);
+  return c;
+}
+function drawFrame() {
+  const rects = frameRects();
+  // charcoal shadow where the frame sits in the stone
+  for (const r of rects) {
+    paintField(PA, [r.x, r.y, r.w, r.h], Math.round(r.w * r.h / 500), {
+      col: (x, y) => (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) ? frameCol(x, y, r) : null,
+      ang: () => (r.kind === 'v' ? Math.PI / 2 : 0) + gauss() * 0.04, w: [10, Math.min(r.w, r.h) * 0.6], len: [40, 160], a: [0.6, 0.95], angJ: 0.03, rag: 0.08,
+    });
+  }
+  flush(0);
+  // pencil: grain of the wood, paint edges, cracks
+  for (const r of rects) {
+    const vert = r.kind === 'v';
+    const n = Math.round((vert ? r.h : r.w) / 9);
+    for (let i = 0; i < n; i++) {
+      const x = r.x + R() * r.w, y = r.y + R() * r.h;
+      const l = rr(30, 120);
+      const pts = vert ? [[x, y], [x + gauss() * 2, y + l]] : [[x, y], [x + l, y + gauss() * 2]];
+      const peel = fbm(x / 60, y / 60, 4, 77);
+      const col = peel > 0.6 ? '#2a1a10' : (R() < 0.5 ? '#203c3c' : '#9cc8b8');
+      stroke(CP, pts, { w: rr(1.4, 3), col, a: rr(0.3, 0.7), wob: 0.8 });
+    }
+    // flaking edges of the peel: little dark curls
+    for (let i = 0; i < r.w * r.h / 1800; i++) {
+      const x = r.x + R() * r.w, y = r.y + R() * r.h;
+      const p = fbm(x / 60, y / 60, 4, 77);
+      if (Math.abs(p - 0.61) > 0.02) continue;
+      stroke(CP, [[x, y], [x + rr(-8, 8), y + rr(-8, 8)], [x + rr(-12, 12), y + rr(-12, 12)]], { w: rr(1.5, 3), col: '#1a1410', a: 0.8, wob: 0.5 });
+      stroke(WC, [[x + 2, y - 2], [x + rr(-6, 6), y + rr(-6, 6)]], { w: rr(1, 2.5), col: '#d8e8d8', a: 0.6, wob: 0.5 });
+    }
+    // edges: a dark line on the shadow side, a lit line on the top
+    if (vert) {
+      for (let y0 = r.y; y0 < r.y + r.h; y0 += rr(120, 300)) { const y1 = Math.min(r.y + r.h, y0 + rr(150, 380)); stroke(CP, [[r.x + 2 + gauss(), y0], [r.x + 1 + gauss() * 2, (y0 + y1) / 2], [r.x + 3 + gauss(), y1]], { w: rr(3, 6), col: '#101818', a: rr(0.5, 0.85), wob: 3, tin: 0.2, tout: 0.3 }); }
+      if (R() < 0.8) stroke(CP, [[r.x + r.w - 3, r.y + rr(0, 100)], [r.x + r.w - 2, r.y + r.h - rr(0, 200)]], { w: 3, col: '#a8d4c4', a: 0.45, wob: 3, tin: 0.3, tout: 0.4 });
+    } else {
+      for (let x0 = r.x; x0 < r.x + r.w; x0 += rr(200, 500)) { const x1 = Math.min(r.x + r.w, x0 + rr(250, 600)); stroke(CP, [[x0, r.y + 2 + gauss()], [(x0 + x1) / 2, r.y + 1 + gauss() * 2], [x1, r.y + 3]], { w: rr(2, 4), col: '#bfe0cc', a: rr(0.35, 0.6), wob: 3, tin: 0.2, tout: 0.3 }); }
+      for (let x0 = r.x; x0 < r.x + r.w; x0 += rr(200, 500)) { const x1 = Math.min(r.x + r.w, x0 + rr(250, 600)); stroke(CP, [[x0, r.y + r.h - 2], [x1, r.y + r.h - 3 + gauss() * 2]], { w: rr(3, 6), col: '#101818', a: rr(0.5, 0.8), wob: 3, tin: 0.2, tout: 0.3 }); }
+    }
+  }
+  flush(0);
+}
+
+// ================= STONE: soffit, reveals, side walls, sill =================
+// stone blocks in each surface: coursed, chisel-dressed
+function stoneCol(x, y, base) {
+  const li = lampI(x, y);
+  const n = fbm(x / 90, y / 90, 4, 91);
+  let c = mix(base, shade(base, 0.6), smooth(0.4, 0.75, n));
+  c = mix(c, mix(hex('#c88d4f'), WARM, 0.5), clamp(li * 1.5, 0, 0.9));
+  return c;
+}
+const STONEPAL = PAL(['#141820', '#1d222c', '#272c38', '#343947', '#46495a', '#5a5a6a', '#6f6a74', '#8a7a72', '#a4805a', '#c48f52', '#e0a75a', '#f2c278', '#3a3048', '#4d3a52']);
+function revealPolys() {
+  return {
+    left: [[OPEN.l, OPEN.t], [WIN.l - 62, WIN.t - 62], [WIN.l - 62, WIN.b], [OPEN.l, OPEN.b]],
+    right: [[WIN.r + 62, WIN.t - 62], [OPEN.r, OPEN.t], [OPEN.r, OPEN.b], [WIN.r + 62, WIN.b]],
+    soffit: [[OPEN.l, OPEN.t], [OPEN.r, OPEN.t], [WIN.r + 62, WIN.t - 62], [WIN.l - 62, WIN.t - 62]],
+    sill: [[WIN.l - 62, WIN.b], [WIN.r + 62, WIN.b], [OPEN.r, OPEN.b], [OPEN.l, OPEN.b]],
+  };
+}
+// bilinear point in a quad (a top-left, b top-right, c bottom-right, d bottom-left)
+function quadPt(q, u, v) {
+  const tx = lerp(q[0][0], q[1][0], u), ty = lerp(q[0][1], q[1][1], u);
+  const bx = lerp(q[3][0], q[2][0], u), by = lerp(q[3][1], q[2][1], u);
+  return [lerp(tx, bx, v), lerp(ty, by, v)];
+}
+// a surface of coursed stone blocks: each block its own tone, joints lost and found, chipped arrises
+function blockWall(q, rows, cols, colFn, o = {}) {
+  for (let r = 0; r < rows; r++) {
+    const v0 = r / rows, v1 = (r + 1) / rows;
+    const off = (r % 2) * 0.5 + gauss() * 0.08;
+    for (let c = -1; c < cols + 1; c++) {
+      let u0 = (c + off) / cols + gauss() * 0.02, u1 = (c + 1 + off) / cols + gauss() * 0.02;
+      u0 = clamp(u0, 0, 1); u1 = clamp(u1, 0, 1); if (u1 - u0 < 0.02) continue;
+      const j = 0.012;
+      const poly = [quadPt(q, u0 + j, v0 + j), quadPt(q, (u0 + u1) / 2, v0 + j * rr(0.5, 2)), quadPt(q, u1 - j, v0 + j), quadPt(q, u1 - j, (v0 + v1) / 2), quadPt(q, u1 - j, v1 - j), quadPt(q, (u0 + u1) / 2, v1 - j * rr(0.5, 2)), quadPt(q, u0 + j, v1 - j), quadPt(q, u0 + j, (v0 + v1) / 2)];
+      let bx0 = 1e9, by0 = 1e9, bx1 = -1e9, by1 = -1e9;
+      for (const p of poly) { bx0 = Math.min(bx0, p[0]); by0 = Math.min(by0, p[1]); bx1 = Math.max(bx1, p[0]); by1 = Math.max(by1, p[1]); }
+      const tone = rr(o.toneLo || 0.72, o.toneHi || 1.22), hue = R();
+      const ang = Math.atan2(poly[2][1] - poly[0][1], poly[2][0] - poly[0][0]) + (R() < 0.3 ? 0.9 : 0);
+      const area = (bx1 - bx0) * (by1 - by0);
+      paintField(PA, [bx0, by0, bx1 - bx0, by1 - by0], Math.round(area / 650) + 4, {
+        col: (x, y) => { if (!inPoly(poly, x, y)) return null; let k = colFn(x, y); k = shade(k, tone); if (hue < 0.2) k = mix(k, hex('#4a3a58'), 0.25); return k; },
+        pal: STONEPAL, palK: 0.35, ang: () => ang, angJ: 0.25, w: [10, 32], len: [20, 70], a: [0.4, 0.85], bend: 0.2,
+      });
+      // joints: a charcoal line under each block, broken where the light washes it
+      const jw = o.jw || 6;
+      const seg = (p, qq) => {
+        if (R() < 0.3) return;
+        const t0 = rr(0, 0.25), t1 = rr(0.7, 1);
+        const a0 = [lerp(p[0], qq[0], t0), lerp(p[1], qq[1], t0)], a1 = [lerp(p[0], qq[0], t1), lerp(p[1], qq[1], t1)];
+        ribbon(CH, [a0, [lerp(a0[0], a1[0], 0.5) + gauss() * 3, lerp(a0[1], a1[1], 0.5) + gauss() * 3], a1], { w: jw * rr(1.4, 2.4), col: hex('#07080c'), a: rr(0.35, 0.6) * (1 - clamp(lampI(p[0], p[1]) * 0.6, 0, 0.5)), rag: 0.3, streaks: 0, gaps: 0 });
+        if (R() < 0.8) stroke(CP, [a0, a1], { w: rr(2, 3.5), col: '#0a0b10', a: rr(0.45, 0.75), wob: 2, tin: 0.3, tout: 0.4 });
+      };
+      seg(quadPt(q, u0, v1), quadPt(q, u1, v1));
+      seg(quadPt(q, u1, v0), quadPt(q, u1, v1));
+      // lit top arris
+      const li = (o.lightFn || lampI)(...quadPt(q, (u0 + u1) / 2, v0));
+      if (li > 0.12 && R() < 0.8) handLine(PA, [quadPt(q, u0 + 0.02, v0 + 0.02), quadPt(q, (u0 + u1) / 2, v0 + 0.02), quadPt(q, u1 - 0.02, v0 + 0.025)], { w: rr(4, 8), col: o.arrisCol ? o.arrisCol(li) : rgb(mix(hex('#c08850'), WARM2, li)), a: clamp(li * 1.3, 0.2, 0.85), wob: 2, restate: 0.2 });
+      // the block's shadow side: a little charcoal under the lower arris, the stone's thickness
+      if (o.shade !== false && R() < 0.8) { const a1 = quadPt(q, u0 + 0.02, v1 - 0.03), a2 = quadPt(q, u1 - 0.02, v1 - 0.03); ribbon(CH, [a1, a2], { w: Math.max(6, (quadPt(q, u0, v1)[1] - quadPt(q, u0, v0)[1]) * 0.18), col: hex('#0c0b12'), a: rr(0.18, 0.38), rag: 0.3 }); }
+      // chisel pocks
+      for (let k = 0; k < area / 30000; k++) { const p = quadPt(q, rr(u0, u1), rr(v0, v1)); stroke(CP, [p, [p[0] + rr(-10, 10), p[1] + rr(-6, 6)]], { w: rr(1.5, 3), col: '#14121a', a: rr(0.2, 0.45), wob: 0.5 }); }
+    }
+  }
+}
+function charcoalMass(box, n, dens, angF) {
+  const [bx, by, bw, bh] = box;
+  for (let i = 0; i < n; i++) {
+    const x = bx + R() * bw, y = by + R() * bh, d = dens(x, y);
+    if (d <= 0 || R() > d) continue;
+    const ang = angF(x, y) + gauss() * 0.25, l = rr(120, 340), w = rr(30, 80);
+    ribbon(SM, [[x - Math.cos(ang) * l / 2, y - Math.sin(ang) * l / 2], [x + Math.cos(ang) * l / 2, y + Math.sin(ang) * l / 2]], { w: w * 1.2, col: hex('#07080d'), a: clamp(d, 0, 1) * 0.35, streaks: 1, gaps: 4, rag: 0.45 });
+    ribbon(CH, [[x - Math.cos(ang) * l / 2, y - Math.sin(ang) * l / 2], [x + gauss() * 6, y + gauss() * 6], [x + Math.cos(ang) * l / 2, y + Math.sin(ang) * l / 2]], { w, col: hex('#08090e'), a: clamp(d, 0, 1) * rr(0.55, 0.9), rag: 0.25 });
+    // and the stick's edge leaves a few hard hatch lines
+    if (R() < 0.45) hatchPatch(CH, x, y, { ang: ang + rr(-0.5, 0.5), sp: 9, len: rr(70, 150), count: ri(4, 8), w: rr(4, 7), col: '#06070b', a: clamp(d, 0, 1) * 0.7, curve: 0.25 });
+  }
+  flush(2.5);
+}
+function roomI(x, y) { const d = Math.hypot(x - FLAME[0], (y - FLAME[1]) * 1.1); return 0.85 / (1 + (d / 900) ** 2); }
+function wallStone(x, y, base, k = 1) {
+  const n = fbm(x / 120, y / 120, 3, 91);
+  let c = mix(base, shade(base, 0.72), smooth(0.4, 0.75, n));
+  const r = roomI(x, y) * k;
+  return mix(c, mix(hex('#a8744a'), WARM2, smooth(0.35, 0.9, r)), clamp(r * 1.1, 0, 0.85));
+}
+function drawStone() {
+  const P = revealPolys();
+  // the curved wall of the lamp room either side of the embrasure: big dressed blocks, the lamp
+  // catching their faces on the right, the storm's cool light only grazing them on the left
+  const leftWall = (x, y) => mix(wallStone(x, y, hex('#24233a'), 0.7), hex('#3a3a64'), clamp((x - 120) / 260, 0, 1) * 0.3);
+  const rightWall = (x, y) => wallStone(x, y, hex('#2a2432'), 1.0);
+  const under = (x, y) => wallStone(x, y, hex('#201e2a'), 0.45);
+  paintField(SM, [0, 0, OPEN.l + 40, H], 220, { col: leftWall, ang: () => 1.5 + gauss() * 0.2, w: [60, 120], len: [140, 300], a: [0.85, 1] });
+  paintField(SM, [OPEN.r - 40, 0, W - OPEN.r + 40, H], 220, { col: rightWall, ang: () => 1.5 + gauss() * 0.2, w: [60, 120], len: [140, 300], a: [0.85, 1] });
+  paintField(SM, [OPEN.l, FACE_B - 10, OPEN.r - OPEN.l, H - FACE_B + 10], 160, { col: under, ang: () => gauss() * 0.1, w: [40, 80], len: [200, 420], a: [0.85, 1] });
+  // reveals and soffit underlayer
+  for (const k of ['left', 'right', 'soffit']) {
+    const poly = P[k];
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const p of poly) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
+    const base = k === 'left' ? hex('#262840') : k === 'right' ? hex('#302838') : hex('#1e1e2e');
+    paintField(SM, [x0, y0, x1 - x0, y1 - y0], 300, { col: (x, y) => inPoly(poly, x, y) ? wallStone(x, y, base) : null, ang: () => 1.2, w: [60, 120], len: [100, 240], a: [0.85, 1] });
+  }
+  flush(6);
+  const L = { lightFn: (x, y) => Math.max(lampI(x, y), roomI(x, y) * 0.7) };
+  // left reveal: cool, lit by the lightning through the glass, warming a little low down near the sill
+  blockWall([P.left[0], P.left[1], P.left[2], P.left[3]], 9, 2, (x, y) => {
+    const near = clamp((x - OPEN.l) / (WIN.l - OPEN.l), 0, 1);
+    return mix(wallStone(x, y, hex('#282a42'), 0.8), hex('#5a58a0'), near * 0.42 * (1 - y / 2400));
+  }, { lightFn: (x, y) => Math.max(lampI(x, y), 0.3 * clamp((x - OPEN.l) / (WIN.l - OPEN.l), 0, 1)), arrisCol: (li) => li > 0.3 ? rgb(mix(hex('#c08850'), WARM2, li)) : '#a8a0e0' });
+  // right reveal turns its face to the lamp: warm stone, brightest low and close
+  blockWall([P.right[0], P.right[1], P.right[2], P.right[3]], 9, 2, (x, y) => mix(wallStone(x, y, hex('#302838')), mix(hex('#c08050'), WARM2, 0.3), clamp(lampI(x, y) * 2.4, 0, 0.75)), L);
+  // the soffit: the underside of the embrasure's lintel, the deepest shade but still stone
+  blockWall([P.soffit[0], P.soffit[1], P.soffit[2], P.soffit[3]], 2, 10, (x, y) => wallStone(x, y, hex('#1e1e2e'), 0.6), Object.assign({ jw: 5 }, L));
+  // the curved room wall: courses that narrow as the wall turns away from us
+  blockWall([[0, 0], [OPEN.l, 0], [OPEN.l, H], [0, H]], 13, 2, leftWall, { jw: 7, lightFn: (x, y) => 0.2 + clamp(x / 300, 0, 1) * 0.25, arrisCol: () => '#8a86c0' });
+  blockWall([[OPEN.r, 0], [W, 0], [W, H], [OPEN.r, H]], 13, 2, rightWall, Object.assign({ jw: 7 }, L));
+  // the wall under the sill, in the slab's shadow, warmed only by what the room gives back
+  blockWall([[OPEN.l, FACE_B + 6], [OPEN.r, FACE_B + 6], [OPEN.r, H + 80], [OPEN.l, H + 80]], 2, 9, under, Object.assign({ jw: 7 }, L));
+  flush(0);
+  // the lightning finds the arrises of the left reveal nearest the glass: broken lilac chalk
+  for (let r = 1; r < 9; r++) {
+    const v = r / 9, p = quadPt(P.left, 0.35, v), q = quadPt(P.left, 0.98, v);
+    if (R() < 0.85) stroke(WC, [p, [lerp(p[0], q[0], 0.5), lerp(p[1], q[1], 0.5) + gauss() * 3], q], { w: rr(3, 6), col: '#b8a8e8', a: rr(0.35, 0.7) * (1 - v * 0.5), wob: 2.5, tin: 0.5, tout: 0.1 });
+  }
+  handLine(WC, [quadPt(P.left, 0.99, 0.08), quadPt(P.left, 0.985, 0.5), quadPt(P.left, 0.99, 0.95)], { w: 6, col: '#c8b8f0', a: 0.6, wob: 2 });
+  // the lamp warms the right reveal's edge where it turns into the room
+  handLine(PA, [[OPEN.r - 6, 300], [OPEN.r - 2, 1100], [OPEN.r - 8, OPEN.b - 20]], { w: 9, col: '#d89a60', a: 0.6, wob: 2 });
+  // the corners where the reveals turn into the room: crisp dark arrises
+  handLine(CP, [[OPEN.l + 4, 0], [OPEN.l - 3, 900], [OPEN.l + 2, OPEN.b]], { w: 5, col: '#0a0a10', a: 0.8 });
+  // pencil hatching laid over the walls in patches, two layers at different angles, heavier away from the lamp
+  for (const [bx, w0] of [[0, OPEN.l], [OPEN.r, W - OPEN.r]]) {
+    for (let layer = 0; layer < 2; layer++) {
+      hatchArea(CP, [bx, 0, w0, H], 120, { field: (x, y) => 0.75 - roomI(x, y), angFn: () => (layer ? 0.5 : 1.25) + gauss() * 0.15, sp: 7, len: 60, count: ri(5, 10), w: 2.2, col: layer ? '#1a1828' : '#2a2440', a: 0.5, curve: 0.25 });
+    }
+  }
+  for (let layer = 0; layer < 2; layer++) hatchArea(CP, [OPEN.l, FACE_B, OPEN.r - OPEN.l, H - FACE_B], 110, { field: (x, y) => 0.8 - lampI(x, y), angFn: () => (layer ? 0.4 : 1.2) + gauss() * 0.15, sp: 7, len: 50, count: ri(5, 9), w: 2.2, col: layer ? '#141220' : '#262036', a: 0.5, curve: 0.25 });
+  // vine charcoal only where the light really dies: the far top corners and the floor of the room, kept thin
+  hatchField(CH, [0, 0, 420, 520], 70, { col: (x, y) => R() < 0.55 * (1 - x / 460) * (1 - y / 560) ? hex('#0a0a12') : null, ang: () => 1.25 + gauss() * 0.2, sp: 10, len: 140, w: 6, a: 0.45, count: 8, curve: 0.25 });
+  hatchField(CH, [0, 0, W, 130], 160, { col: (x, y) => R() < 0.5 * (1 - y / 140) * (1 - roomI(x, y)) ? hex('#0a0a12') : null, ang: () => 0.3 + gauss() * 0.2, sp: 10, len: 150, w: 6, a: 0.4, count: 8, curve: 0.25 });
+  hatchField(CH, [0, 1700, OPEN.l + 200, H - 1700], 80, { col: (x, y) => R() < 0.4 ? hex('#0a0a12') : null, ang: () => 1.1 + gauss() * 0.2, sp: 10, len: 130, w: 6, a: 0.4, count: 8, curve: 0.25 });
+  flush(0);
+}
+// sill: big slab of worn stone, the lamp's pool of light on it
+function sillCol(x, y) {
+  const li = lampI(x, y);
+  const n = fbm(x / 140, y / 60, 4, 101);
+  let c = mix(hex('#2a2c3a'), hex('#1a1c28'), smooth(0.35, 0.7, n));
+  c = mix(c, hex('#4f6478'), clamp(1 - (y - WIN.b) / 160, 0, 1) * 0.4);  // cold light from the glass on the back edge
+  c = mix(c, mix(hex('#b87a44'), WARM2, smooth(0.45, 1.0, li)), clamp(li * 1.6, 0, 0.92));
+  return c;
+}
+function sillDir(x, y) {
+  // the direction a line on the sill runs back toward the glass (the reveals converge the same way)
+  const s = clamp((OPEN.b - y) / (OPEN.b - WIN.b), 0, 1);
+  const xf = 1920 + (x - 1920) / (1 - 0.21 * s);
+  return Math.atan2(-(OPEN.b - WIN.b), (1920 - xf) * 0.21);
+}
+function drawSill() {
+  const P = revealPolys();
+  const sillIn = (x, y) => inPoly(P.sill, x, y);
+  const sb = [OPEN.l, WIN.b - 20, OPEN.r - OPEN.l, OPEN.b - WIN.b + 40];
+  paintField(SM, sb, 900, { col: (x, y) => sillIn(x, y) ? sillCol(x, y) : null, ang: () => gauss() * 0.15, w: [40, 90], len: [120, 320], a: [0.7, 1] });
+  flush(6);
+  // worn slab: strokes laid back toward the glass along the depth, then across it
+  paintField(PA, sb, 1300, { col: (x, y) => sillIn(x, y) ? sillCol(x, y) : null, pal: STONEPAL, palK: 0.2, ang: sillDir, angJ: 0.05, w: [12, 30], len: [60, 180], a: [0.4, 0.75], cj: 3 });
+  paintField(PA, sb, 900, { col: (x, y) => sillIn(x, y) ? sillCol(x, y) : null, pal: STONEPAL, palK: 0.2, ang: (x, y) => gauss() * 0.04, angJ: 0.04, w: [10, 26], len: [80, 200], a: [0.35, 0.65], cj: 3 });
+  flush(0);
+  // shade where the sill meets the reveals and the glass: the stone closes in
+  for (const side of [0, 1]) {
+    for (let i = 0; i < 40; i++) {
+      const v = R(), y = lerp(WIN.b + 10, OPEN.b - 10, v), xEdge = side ? lerp(WIN.r + 62, OPEN.r, v) : lerp(WIN.l - 62, OPEN.l, v);
+      cloudDab(SM, xEdge + (side ? -1 : 1) * rr(10, 60), y, rr(40, 90), rr(10, 18), hex('#0e0e18'), 0.2, sillDir(xEdge, y));
+    }
+  }
+  for (let i = 0; i < 30; i++) cloudDab(SM, rr(WIN.l, WIN.r), WIN.b + rr(4, 30), rr(80, 160), rr(10, 20), hex('#101624'), 0.4, 0);
+  // the cat and its blanket throw a long soft shadow to the left, away from the lamp
+  const shPoly = [[730, 1410], [735, 1905], [430, 1915], [500, 1440]];
+  for (let i = 0; i < 14; i++) { const v = R(), y = lerp(1450, 1890, v), x = lerp(520, 720, R()); cloudDab(SM, x, y, rr(70, 120), rr(14, 24), hex('#14131f'), 0.14, sillDir(x, y)); }
+  for (let layer = 0; layer < 2; layer++) hatchArea(CH, [420, 1400, 330, 520], 70, { field: (x, y) => inPoly(shPoly, x, y) ? 0.5 + (x - 430) / 600 : 0, angFn: (x, y) => sillDir(x, y) + (layer ? 0.7 : 0), sp: 9, len: 80, count: ri(5, 9), w: 5, col: '#0c0b16', a: 0.4, curve: 0.2 });
+  // worn hollows: smudgy charcoal
+  for (let i = 0; i < 20; i++) cloudDab(SM, rr(OPEN.l + 150, OPEN.r - 150), rr(WIN.b + 60, OPEN.b - 40), rr(60, 160), rr(10, 26), hex('#15161f'), 0.22, gauss() * 0.05);
+  flush(10);
+  // the corner lines where the slab meets each reveal, found and lost
+  handLine(CP, [[OPEN.l, OPEN.b], [lerp(OPEN.l, WIN.l - 62, 0.5), lerp(OPEN.b, WIN.b, 0.5)], [WIN.l - 62, WIN.b]], { w: 5, col: '#08080e', a: 0.85 });
+  handLine(CP, [[OPEN.r, OPEN.b], [lerp(OPEN.r, WIN.r + 62, 0.5), lerp(OPEN.b, WIN.b, 0.5)], [WIN.r + 62, WIN.b]], { w: 5, col: '#2a1810', a: 0.8 });
+  // two great slabs: their joints run back into the depth
+  for (const xf of [2405, 3330]) {
+    const xb = 1920 + (xf - 1920) * 0.79;
+    handLine(CH, [[xf, OPEN.b - 2], [lerp(xf, xb, 0.5) + gauss() * 4, lerp(OPEN.b, WIN.b, 0.5)], [xb, WIN.b + 4]], { w: 6, col: '#0a0a10', a: 0.65 });
+    handLine(WC, [[xf + 8, OPEN.b - 6], [lerp(xf, xb, 0.6) + 7, lerp(OPEN.b, WIN.b, 0.6)]], { w: 2.5, col: '#ffd8a0', a: 0.45 * clamp(lampI(xf, 1700) * 3, 0.2, 1), restate: 0.1 });
+  }
+  // crack lines and chips in the slab
+  for (let i = 0; i < 14; i++) {
+    const x = rr(OPEN.l + 200, OPEN.r - 200), y = rr(WIN.b + 40, OPEN.b - 20);
+    const pts = [[x, y]]; let a = rr(0, TAU);
+    for (let k = 0; k < 6; k++) { a += gauss() * 0.6; pts.push([pts[k][0] + Math.cos(a) * rr(15, 45), pts[k][1] + Math.sin(a) * rr(6, 20)]); }
+    stroke(CP, pts, { w: rr(1.5, 3), col: '#14141c', a: rr(0.5, 0.8), wob: 1 });
+  }
+  flush(0);
+  // the front face of the slab: thick, in its own shadow (the lamp is behind it), dressed in vertical chisel strokes
+  const front = (x) => OPEN.b + Math.sin(x / 300) * 3;
+  const faceC = (x, y) => { const f = front(x); if (y < f + 10 || y > FACE_B) return null; return wallStone(x, y, hex('#2a2634'), 0.6); };
+  paintField(SM, [OPEN.l, OPEN.b, OPEN.r - OPEN.l, FACE_B - OPEN.b + 4], 260, { col: (x, y) => faceC(x, y) || (y > OPEN.b && y < FACE_B ? hex('#2a2634') : null), ang: () => gauss() * 0.05, w: [30, 60], len: [160, 360], a: [0.9, 1] });
+  flush(4);
+  blockWall([[OPEN.l, front(OPEN.l) + 12], [OPEN.r, front(OPEN.r) + 12], [OPEN.r, FACE_B], [OPEN.l, FACE_B]], 1, 7, (x, y) => wallStone(x, y, hex('#2c2836'), 0.6), { jw: 6, lightFn: () => 0, shade: false });
+  for (let i = 0; i < 90; i++) { const x = rr(OPEN.l, OPEN.r), y = rr(OPEN.b + 30, FACE_B - 30); hatchPatch(CP, x, y, { ang: Math.PI / 2 + 0.25 + gauss() * 0.1, sp: 5, len: 30, count: ri(4, 8), w: 1.8, col: R() < 0.6 ? '#16141e' : '#4a3c44', a: 0.45, curve: 0.2 }); }
+  // the rounded nose: the lamp rakes along the top of it, bright near the lamp, failing toward the ends
+  const nose = []; for (let x = OPEN.l; x <= OPEN.r; x += 30) nose.push([x, front(x) + 6]);
+  ribbon(PA, nose, { w: 16, col: hex('#6a5048'), a: 0.75, blunt: true, rag: 0.2 });
+  flush(0);
+  for (let s0 = 0; s0 < nose.length - 4; s0 += ri(3, 7)) {
+    const seg = nose.slice(s0, s0 + ri(5, 10)), li = lampI(seg[0][0], OPEN.b - 160), r = roomI(seg[0][0], OPEN.b);
+    stroke(WC, seg.map(p => [p[0], p[1] - 3]), { w: rr(3, 7), col: rgb(mix(hex('#c8a080'), hex('#fff0c8'), clamp(li * 2, 0, 1))), a: clamp(r * 1.4 + li, 0.12, 0.95), wob: 1.5, tin: 0.2, tout: 0.3 });
+  }
+  // the undercut: deep shadow beneath the slab's nose where it oversails the wall
+  const und = []; for (let x = OPEN.l; x <= OPEN.r; x += 40) und.push([x, FACE_B + 8]);
+  ribbon(SM, und.map(p => [p[0], p[1] + 6]), { w: 40, col: hex('#08080e'), a: 0.85, blunt: true, rag: 0.3 });
+  flush(6);
+  handLine(CP, und.map(p => [p[0], p[1] - 8]), { w: 4, col: '#06060a', a: 0.85 });
+  flush(0);
+}
+
+// ================= BLANKET =================
+const BLK = { bl: [720, 1772], br: [2330, 1756], tr: [2210, 1392], tl: [830, 1404], thick: 120 };
+function blanketTop(u, v) {   // u 0..1 left->right, v 0..1 back->front
+  const x0 = lerp(BLK.tl[0], BLK.bl[0], v), x1 = lerp(BLK.tr[0], BLK.br[0], v);
+  const y0 = lerp(BLK.tl[1], BLK.bl[1], v), y1 = lerp(BLK.tr[1], BLK.br[1], v);
+  return [lerp(x0, x1, u) + n1(v * 3 + u * 2, 4) * 10, lerp(y0, y1, u) + n1(u * 4, 5) * 8];
+}
+const BLKPOLY = (() => { const p = []; for (let i = 0; i <= 20; i++) p.push(blanketTop(i / 20, 0)); for (let i = 0; i <= 10; i++) p.push(blanketTop(1, i / 10)); for (let i = 20; i >= 0; i--) { const q = blanketTop(i / 20, 1); p.push([q[0], q[1] + BLK.thick]); } for (let i = 10; i >= 0; i--) p.push(blanketTop(0, i / 10)); return p; })();
+function blanketFaceY(x) { const u = clamp((x - BLK.bl[0]) / (BLK.br[0] - BLK.bl[0]), 0, 1); return blanketTop(u, 1)[1]; }
+function blanketCol(x, y) {
+  const li = lampI(x, y);
+  const face = y > blanketFaceY(x) + 6;
+  // plaid: indigo field with ochre and red lines (in rough perspective)
+  const u = (x - 720) / 1610, v = (y - 1400) / 380;
+  const lineA = Math.abs(((u * 9 + v * 0.4) % 1 + 1) % 1 - 0.5) < 0.04;
+  const lineB = Math.abs(((v * 5 + u * 0.2) % 1 + 1) % 1 - 0.5) < 0.05;
+  let c = face ? hex('#1a1c44') : hex('#34407e');
+  const fold = fbm(x / 160, y / 60, 3, 121);
+  c = shade(c, 0.85 + 0.3 * fold);
+  // the cat's shadow falls to the left on the wool
+  const sh = (!face && x < 1500 && y > 1500) ? 0.35 : 0;
+  c = shade(c, 1 - sh);
+  c = mix(c, face ? hex('#6a3a5a') : mix(hex('#9a5a8a'), WARM, 0.4), clamp(li * 1.7, 0, 0.75));
+  return c;
+}
+function drawBlanket() {
+  // the top of the folded blanket
+  const topPoly = []; for (let i = 0; i <= 20; i++) topPoly.push(blanketTop(i / 20, 0)); for (let i = 0; i <= 10; i++) topPoly.push(blanketTop(1, i / 10)); for (let i = 20; i >= 0; i--) topPoly.push(blanketTop(i / 20, 1)); for (let i = 10; i >= 0; i--) topPoly.push(blanketTop(0, i / 10));
+  paintField(SM, [680, 1360, 1700, 540], 700, { col: (x, y) => inPoly(BLKPOLY, x, y) ? blanketCol(x, y) : null, ang: () => gauss() * 0.1, w: [30, 60], len: [80, 200], a: [0.7, 1] });
+  flush(5);
+  paintField(PA, [680, 1360, 1700, 460], 1800, { col: (x, y) => inPoly(topPoly, x, y) ? blanketCol(x, y) : null, ang: (x, y) => 0.05 + (x - 1500) / 9000 + gauss() * 0.05, angJ: 0.05, w: [12, 30], len: [60, 170], a: [0.5, 0.9], bend: 0.1, cj: 3 });
+  flush(0);
+  // plaid lines, drawn across the folded top in perspective, broken where the wool bunches
+  for (let i = 1; i < 10; i++) {
+    const u = i / 10 + gauss() * 0.005;
+    const pts = []; for (let k = 0; k <= 12; k++) pts.push(blanketTop(u + Math.sin(k) * 0.002, k / 12));
+    stroke(CP, pts, { w: rr(3.5, 5.5), col: i % 3 ? '#c04a30' : '#d8a858', a: 0.75, wob: 2.5, wf: 0.02, tin: 0.2, tout: 0.3 });
+  }
+  for (let i = 1; i < 5; i++) {
+    const v = i / 5;
+    const pts = []; for (let k = 0; k <= 16; k++) pts.push(blanketTop(k / 16, v));
+    stroke(CP, pts, { w: rr(3.5, 5.5), col: '#c04a30', a: 0.75, wob: 2.5, wf: 0.02, tin: 0.2, tout: 0.3 });
+  }
+  // the folded edge along the left end of the top: a soft roll, lit on top
+  const le = []; for (let k = 0; k <= 10; k++) le.push(blanketTop(0.004, k / 10));
+  ribbon(PA, le.map(p => [p[0] + 14, p[1]]), { w: 22, col: hex('#4a4c96'), a: 0.75, blunt: true });
+  // the folded stack on the front: three thick layers of wool, each a rounded roll that catches the lamp on top
+  const NL = 3, LH = [0.3, 0.38, 0.32].map(v => v * BLK.thick), LT = [0, LH[0], LH[0] + LH[1]];
+  // each layer sags a little under the cat's weight and bulges where it's loose
+  const faceAt = (u, k, f) => { const q = blanketTop(u, 1); const sag = Math.sin(Math.PI * clamp((u - 0.05) / 0.6, 0, 1)) * (6 - k * 2); return [q[0] + n1(u * 3 + k * 5, 50 + k) * 6 * f, q[1] + LT[k] + f * LH[k] * (1 + 0.18 * n1(u * 5, 40 + k)) + sag + n1(u * 6 + k, 30 + k) * 4]; };
+  for (let k = 0; k < NL; k++) {
+    const u0 = 0.004 + [0.0, 0.012, -0.004][k], u1 = 1 - [0.0, 0.01, 0.02][k];
+    const mid = []; for (let j = 0; j <= 30; j++) mid.push(faceAt(lerp(u0, u1, j / 30), k, 0.5));
+    const lit = (u) => clamp(lampI(...faceAt(u, k, 0.3)) * 1.8, 0, 0.8);
+    // the body of the layer, darker as it rolls under
+    const lh = LH[k];
+    ribbon(PA, mid, { w: lh * 1.04, col: hex(['#232858', '#1e2250', '#262a5c'][k]), a: 0.95, blunt: true, rag: 0.12 });
+    flush(0);
+    // the roll's lit shoulder: lighter indigo, warming toward the lamp
+    for (let j = 0; j < 30; j += ri(4, 9)) {
+      const seg = []; for (let m = j; m <= Math.min(30, j + ri(6, 12)); m++) seg.push(faceAt(lerp(u0, u1, m / 30), k, rr(0.22, 0.32)));
+      const u = lerp(u0, u1, j / 30);
+      ribbon(PA, seg, { w: lh * rr(0.3, 0.5), col: mix(hex('#4a4ca0'), hex('#d89a8a'), lit(u)), a: rr(0.55, 0.85), rag: 0.3, tex: R() < 0.5 });
+    }
+    // and a soft pencil line on the very top of the roll
+    handLine(CP, mid.map((p, j) => faceAt(lerp(u0, u1, j / 30), k, 0.12)), { w: 2.5, col: '#8a8ad8', a: 0.5, restate: 0.2 });
+    // the crease beneath each layer
+    const cr = []; for (let j = 0; j <= 30; j++) cr.push(faceAt(lerp(u0, u1, j / 30), k, 0.98));
+    handLine(CH, cr, { w: 7, col: '#07071a', a: 0.85, restate: 0.3 });
+    // plaid on the face, short verticals bent over the roll
+    for (let j = 1; j < 10; j++) {
+      // the plaid's verticals: in perspective with the top's lines, pairs and singles, some lost in the fold
+      const u = (j / 10) + gauss() * 0.003; if (u < u0 + 0.01 || u > u1 - 0.01 || R() < 0.15) continue;
+      for (const du of (j % 3 ? [0] : [-0.006, 0.006])) {
+        const a = faceAt(u + du, k, rr(0.04, 0.15)), b = faceAt(u + du, k, 0.55), c = faceAt(u + du, k, rr(0.8, 0.95));
+        stroke(CP, [a, [b[0] + rr(1, 4), b[1]], [c[0] - 1, c[1]]], { w: rr(3, 5), col: j % 3 ? '#b04430' : '#c8a050', a: rr(0.5, 0.8), wob: 1.5, tin: 0.25, tout: 0.35, swell: 0.4 });
+      }
+    }
+    // the rounded end of the fold at the left: a loop of cloth, its edge drawn twice
+    // the folded end: a fat rounded loop of wool, not a point
+    const lh2 = LH[k], e0 = faceAt(u0, k, 0.0), e1 = faceAt(u0, k, 1.0), r0 = (e1[1] - e0[1]) / 2, cy0 = (e0[1] + e1[1]) / 2, cx0 = e0[0] + r0 * 0.3;
+    const loop = []; for (let j = 0; j <= 14; j++) { const t = -Math.PI / 2 - j / 14 * Math.PI; loop.push([cx0 + Math.cos(t) * r0 * rr(0.95, 1.05) * 1.1, cy0 + Math.sin(t) * r0]); }
+    const lpoly = loop.concat([[cx0 + 40, e1[1]], [cx0 + 40, e0[1]]]);
+    paintField(PA, [cx0 - r0 * 1.4, e0[1] - 4, r0 * 1.4 + 50, r0 * 2 + 8], 18, { col: (x, y) => inPoly(lpoly, x, y) ? mix(hex('#2a2e6a'), hex('#5a5cae'), clamp((e1[1] - y) / (2 * r0), 0, 1) * 0.7) : null, ang: () => Math.PI / 2, w: [6, 12], len: [12, 26], a: [0.8, 1] });
+    handLine(CP, loop, { w: 3.5, col: '#0a0a24', a: 0.85 });
+    stroke(PA, loop.slice(1, 6).map(p => [p[0] + 6, p[1] - 2]), { w: 5, col: '#7a7ac8', a: 0.6, wob: 1 });
+  }
+  flush(0);
+  // the top edge of the stack, where the top surface rolls over onto the face: lit
+  const te = []; for (let j = 0; j <= 30; j++) te.push(faceAt(j / 30, 0, -0.04));
+  for (let j = 0; j < 30; j += ri(3, 6)) { const seg = te.slice(j, j + ri(4, 8)); if (seg.length > 1) stroke(PA, seg, { w: rr(6, 10), col: rgb(mix(hex('#6a6ab8'), hex('#f0b890'), clamp(lampI(...seg[0]) * 2, 0, 0.8))), a: 0.75, wob: 1.5 }); }
+  // the blanket sits on the stone: a hard contact shadow and a soft cast one on the sill in front
+  const bot = []; for (let j = 0; j <= 30; j++) bot.push(faceAt(j / 30, NL - 1, 1.04));
+  ribbon(CH, bot.map(p => [p[0] - 10, p[1] + 10]), { w: 22, col: hex('#06060c'), a: 0.75, blunt: true, rag: 0.3 });
+  handLine(CP, bot, { w: 4, col: '#04040a', a: 0.9 });
+  // wool fuzz on the top: short soft strokes in every direction
+  for (let i = 0; i < 1600; i++) {
+    const x = rr(700, 2350), y = rr(1380, 1890);
+    if (!inPoly(BLKPOLY, x, y)) continue;
+    const c = blanketCol(x, y), a = rr(0, TAU), l = rr(5, 12);
+    stroke(CP, [[x, y], [x + Math.cos(a) * l, y + Math.sin(a) * l]], { w: rr(1.2, 2), col: mix(c, R() < 0.5 ? [200, 190, 255] : [10, 10, 30], 0.3), a: rr(0.3, 0.6), wob: 0.3 });
+  }
+  flush(0);
+  // the cat's weight: the wool dips round it in soft creases
+  for (let i = 0; i < 14; i++) {
+    const th = rr(Math.PI * 0.15, Math.PI * 0.95), b = CAT.blobs[ri(0, 2)];
+    const p0 = [b.x + Math.cos(th) * b.rx * 1.0, b.y + Math.sin(th) * b.ry * 1.0], l = rr(40, 110);
+    stroke(CH, [p0, [p0[0] + Math.cos(th) * l * 0.5, p0[1] + Math.sin(th) * l * 0.3], [p0[0] + Math.cos(th) * l, p0[1] + Math.sin(th) * l * 0.5]], { w: rr(5, 10), col: '#0a0a20', a: 0.5, wob: 2, tin: 0.1, tout: 0.6 });
+  }
+  flush(0);
+}
+
+// ================= THE CAT =================
+const CAT = {
+  blobs: [
+    { x: 1420, y: 1418, rx: 445, ry: 232, rot: -0.03, z: 230 },   // torso
+    { x: 1055, y: 1468, rx: 228, ry: 200, rot: 0.2, z: 200 },     // haunch
+    { x: 1690, y: 1392, rx: 225, ry: 188, rot: -0.2, z: 205 },    // shoulder
+    { x: 1885, y: 1478, rx: 198, ry: 166, rot: 0.25, z: 190 },    // head
+  ],
+  spine: [[1800, 1380], [1650, 1262], [1450, 1206], [1250, 1226], [1080, 1312], [980, 1440], [990, 1560]],
+  tail: [[985, 1585], [1090, 1672], [1300, 1720], [1520, 1722], [1672, 1694], [1748, 1656], [1772, 1622]],
+  paw: { x: 1838, y: 1590, rx: 118, ry: 64, rot: -0.3 },
+  ears: [
+    { tip: [1808, 1206], a: [1730, 1358], b: [1918, 1318] },      // far ear
+    { tip: [2112, 1252], a: [1966, 1318], b: [2104, 1452] },      // near ear, lit
+  ],
+};
+const SPINE = catmull(CAT.spine, 6), TAILP = catmull(CAT.tail, 6);
+function ellLocal(b, x, y) { const c = Math.cos(-b.rot), s = Math.sin(-b.rot); const dx = x - b.x, dy = y - b.y; return [(dx * c - dy * s) / b.rx, (dx * s + dy * c) / b.ry]; }
+function tailW(t) { return lerp(48, 34, t); }
+function nearestOn(pts, x, y) {
+  let best = 1e9, bi = 0, bt = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const ax = pts[i][0], ay = pts[i][1], dx = pts[i + 1][0] - ax, dy = pts[i + 1][1] - ay, l2 = dx * dx + dy * dy || 1;
+    const t = clamp(((x - ax) * dx + (y - ay) * dy) / l2, 0, 1);
+    const d = Math.hypot(x - ax - dx * t, y - ay - dy * t);
+    if (d < best) { best = d; bi = i; bt = t; }
+  }
+  return { d: best, i: bi, s: (bi + bt) / (pts.length - 1) };
+}
+// height field of the curled cat (smooth union of ellipsoids + the tail tube)
+function catZ(x, y) {
+  let z = 0;
+  for (const b of CAT.blobs) {
+    const [u, v] = ellLocal(b, x, y), r2 = u * u + v * v;
+    if (r2 < 1) { const h = b.z * Math.sqrt(1 - r2); z = z > 0 ? Math.max(z, h) + Math.max(0, 30 - Math.abs(z - h)) * 0.3 : h; }
+  }
+  const tn = nearestOn(TAILP, x, y), tw = tailW(tn.s);
+  if (tn.d < tw) z = Math.max(z, 60 + tw * Math.sqrt(1 - (tn.d / tw) ** 2) * 1.2);
+  const [pu, pv] = ellLocal(CAT.paw, x, y), pr = pu * pu + pv * pv;
+  if (pr < 1) z = Math.max(z, 150 + 50 * Math.sqrt(1 - pr));
+  for (const e of CAT.ears) if (inPoly([e.a, e.tip, e.b], x, y)) z = Math.max(z, 170);
+  return z;
+}
+function inCat(x, y) { return catZ(x, y) > 0.5; }
+function catPart(x, y) {
+  for (const e of CAT.ears) if (inPoly([e.a, e.tip, e.b], x, y)) return 'ear';
+  const [pu, pv] = ellLocal(CAT.paw, x, y); if (pu * pu + pv * pv < 1) return 'paw';
+  const tn = nearestOn(TAILP, x, y); if (tn.d < tailW(tn.s)) return 'tail';
+  const h = CAT.blobs[3], [hu, hv] = ellLocal(h, x, y); if (hu * hu + hv * hv < 1) return 'head';
+  return 'body';
+}
+function catNormal(x, y) {
+  const e = 6, zx = (catZ(x + e, y) - catZ(x - e, y)) / (2 * e), zy = (catZ(x, y + e) - catZ(x, y - e)) / (2 * e);
+  const l = Math.hypot(zx, zy, 1); return [-zx / l, -zy / l, 1 / l];
+}
+const LAMPDIR = (() => { const v = [0.75, -0.25, 0.6], l = Math.hypot(...v); return v.map(a => a / l); })();
+const RIMDIR = (() => { const v = [-0.25, -0.95, -0.2], l = Math.hypot(...v); return v.map(a => a / l); })();
+function tabby(x, y) {
+  // stripes run across the spine; along the tail they become rings
+  const part = catPart(x, y);
+  if (part === 'tail') { const tn = nearestOn(TAILP, x, y); return Math.sin(tn.s * 38 + fbm(x / 40, y / 40, 2, 7) * 2) > 0.35 ? 1 : 0; }
+  if (part === 'paw' || part === 'ear') return 0;
+  if (part === 'head') {
+    // forehead M and cheek lines
+    const [u, v] = ellLocal(CAT.blobs[3], x, y);
+    const m = Math.sin((u * 7 + v * 1.5) + fbm(x / 30, y / 30, 2, 8) * 1.5) > 0.55 && v < -0.2;
+    const ch = Math.sin(v * 9 + u * 2 + 1) > 0.7 && Math.abs(u) > 0.55;
+    return (m || ch) ? 0.9 : 0;
+  }
+  const sp = nearestOn(SPINE, x, y);
+  const band = Math.sin(sp.s * 46 + sp.d * 0.012 + fbm(x / 60, y / 60, 3, 9) * 2.6);
+  const fade = 1 - smooth(120, 330, sp.d);           // stripes fade toward the belly
+  return band > 0.25 - 0.3 * (1 - fade) ? fade : 0;
+}
+function catLight(x, y) {
+  const n = catNormal(x, y);
+  const lam = clamp(n[0] * LAMPDIR[0] + n[1] * LAMPDIR[1] + n[2] * LAMPDIR[2], 0, 1) * (0.62 + 1.5 * lampI(x, y)) + clamp((x - 1300) / 2000, 0, 0.2);
+  const rim = Math.pow(clamp(n[0] * RIMDIR[0] + n[1] * RIMDIR[1] + n[2] * RIMDIR[2], 0, 1), 2.2);
+  return { lam, rim, n };
+}
+// cel-shaded colour: three steps with hand-soft edges
+function catCol(x, y, stripe = true) {
+  if (!inCat(x, y)) return null;
+  const { lam, rim } = catLight(x, y);
+  const step = lam + (fbm(x / 50, y / 50, 2, 11) - 0.5) * 0.12;
+  let c;
+  if (step > 0.52) c = mix(hex('#f8a040'), hex('#ffd890'), smooth(0.52, 0.9, step));
+  else if (step > 0.3) c = mix(hex('#d06a2c'), hex('#ee8a38'), smooth(0.3, 0.52, step));
+  else c = mix(hex('#3e2450'), hex('#8a3c48'), smooth(0.0, 0.3, step));
+  if (stripe) {
+    const t = tabby(x, y);
+    if (t > 0) c = mix(c, step > 0.5 ? hex('#a5441c') : hex('#4c1e1e'), 0.65 * t);
+  }
+  // cold rim from the storm behind
+  c = mix(c, hex('#8fd6e4'), clamp(rim * 1.1, 0, 0.7));
+  // lighter chest and muzzle
+  if (catPart(x, y) === 'paw') c = mix(c, hex('#ffe0b0'), 0.45 * clamp(lam * 1.5, 0.2, 1));
+  return c;
+}
+function furAng(x, y) {
+  const part = catPart(x, y);
+  if (part === 'tail' || part === 'paw') {
+    const P = part === 'tail' ? TAILP : null;
+    if (P) { const tn = nearestOn(P, x, y); const a = P[tn.i], b = P[Math.min(P.length - 1, tn.i + 1)]; return Math.atan2(b[1] - a[1], b[0] - a[0]); }
+    return CAT.paw.rot + Math.PI;
+  }
+  if (part === 'head') { const h = CAT.blobs[3]; return Math.atan2(y - (h.y - 40), x - h.x) + 0.3; }
+  if (part === 'ear') return -Math.PI / 2 + 0.3;
+  const sp = nearestOn(SPINE, x, y);
+  const a = SPINE[sp.i], b = SPINE[Math.min(SPINE.length - 1, sp.i + 1)];
+  const tang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+  // flow along the spine then down the flank
+  const side = Math.atan2(y - a[1], x - a[0]);
+  const k = smooth(40, 260, sp.d);
+  return tang + (side - tang) * 0.15 * (1 - k) + 0.9 * k * Math.sign(Math.sin(side - tang));
+}
+function drawCat() {
+  const box = [900, 1150, 1180, 620];
+  // soft mass: smudged base and the shadow it sits in
+  for (let i = 0; i < 40; i++) cloudDab(SM, rr(980, 1950), rr(1560, 1760), rr(80, 160), rr(20, 40), hex('#1a1530'), 0.5, gauss() * 0.1);
+  paintField(SM, box, 700, { col: (x, y) => catCol(x, y, false), ang: furAng, w: [30, 60], len: [40, 110], a: [0.7, 1] });
+  flush(10);
+  // pastel: big fur planes following the form
+  paintField(PA, box, 3200, { col: (x, y) => catCol(x, y, true), ang: furAng, angJ: 0.18, w: [10, 26], len: [24, 70], a: [0.5, 0.9], bend: 0.25 });
+  flush(0);
+  drawCatContour('lines');
+  // colored pencil fur: thousands of short tapered strokes in layers
+  for (let pass = 0; pass < 3; pass++) {
+    for (let i = 0; i < 11000; i++) {
+      const x = rr(box[0], box[0] + box[2]), y = rr(box[1], box[1] + box[3]);
+      if (!inCat(x, y)) continue;
+      let c = catCol(x, y, true); if (!c) continue;
+      const tone = R();
+      c = tone < 0.25 ? shade(c, 0.7) : tone > 0.8 ? mix(c, hex('#ffe2a8'), 0.3) : c;
+      const a = furAng(x, y) + gauss() * 0.15 + (pass - 1) * 0.12;
+      const l = rr(14, 40) * (catPart(x, y) === 'head' ? 0.6 : 1);
+      const ca = Math.cos(a), sa = Math.sin(a), bend = gauss() * 0.15 * l;
+      stroke(CP, [[x, y], [x + ca * l * 0.5 - sa * bend, y + sa * l * 0.5 + ca * bend], [x + ca * l, y + sa * l]], { w: rr(1.8, 3.6), col: c, a: rr(0.75, 1), wob: 0.4, tin: 0.05, tout: 0.6, step: 4, chunk: 2 });
+    }
+    flush(0);
+  }
+}
+// ---- the face, ears, paw: drawn deliberately, line by line ----
+function drawCatFace() {
+  const H0 = CAT.blobs[3];
+  const hp = (u, v) => { const c = Math.cos(H0.rot), sn = Math.sin(H0.rot); const x = u * H0.rx, y = v * H0.ry; return [H0.x + x * c - y * sn, H0.y + x * sn + y * c]; };
+  // ears: inner ear warm and translucent, fur tufts, a dark leading edge
+  CAT.ears.forEach((e, k) => {
+    const inner = [lerp(e.a[0], e.tip[0], 0.12) + (e.b[0] - e.a[0]) * 0.18, lerp(e.a[1], e.tip[1], 0.12) + (e.b[1] - e.a[1]) * 0.18];
+    const inner2 = [lerp(e.b[0], e.tip[0], 0.12) - (e.b[0] - e.a[0]) * 0.18, lerp(e.b[1], e.tip[1], 0.12) - (e.b[1] - e.a[1]) * 0.18];
+    const tipI = [lerp(e.tip[0], (e.a[0] + e.b[0]) / 2, 0.22), lerp(e.tip[1], (e.a[1] + e.b[1]) / 2, 0.22)];
+    const ipoly = [inner, tipI, inner2];
+    const eb = [Math.min(e.a[0], e.b[0], e.tip[0]) - 5, Math.min(e.a[1], e.b[1], e.tip[1]) - 5, 170, 190];
+    const eang = Math.atan2(e.tip[1] - (e.a[1] + e.b[1]) / 2, e.tip[0] - (e.a[0] + e.b[0]) / 2);
+    paintField(PA, eb, 110, { col: (x, y) => inPoly([e.a, e.tip, e.b], x, y) ? (k === 1 ? hex('#f09040') : hex('#7a3a3a')) : null, ang: () => eang, w: [8, 16], len: [20, 46], a: [0.6, 0.95] });
+    paintField(PA, eb, 90, { col: (x, y) => inPoly(ipoly, x, y) ? (k === 1 ? mix(hex('#e8806a'), hex('#ffc890'), 0.5) : hex('#5a2c48')) : null, ang: () => eang, w: [6, 12], len: [14, 30], a: [0.5, 0.9] });
+    flush(0);
+    // tufts
+    for (let i = 0; i < 18; i++) {
+      const t = rr(0.1, 0.8), p = [lerp((inner[0] + inner2[0]) / 2, tipI[0], t * 0.6) + gauss() * 10, lerp((inner[1] + inner2[1]) / 2, tipI[1], t * 0.6) + gauss() * 6];
+      stroke(CP, [p, [p[0] + rr(-10, 14), p[1] - rr(16, 34)]], { w: rr(1.2, 2.4), col: k === 1 ? '#fff0d0' : '#c8b0c0', a: rr(0.5, 0.9), wob: 0.4, tin: 0.05, tout: 0.7 });
+    }
+    // outer contour: found on the shadow side, lost toward the light
+    stroke(CP, [e.a, [lerp(e.a[0], e.tip[0], 0.5) - 6, lerp(e.a[1], e.tip[1], 0.5)], e.tip], { w: 4.5, col: '#3a1420', a: 0.85, wob: 1, swell: 0.4, tin: 0.2, tout: 0.1 });
+    stroke(CP, [e.tip, [lerp(e.tip[0], e.b[0], 0.5) + 5, lerp(e.tip[1], e.b[1], 0.5)], e.b], { w: 3.2, col: k === 1 ? '#7a2a14' : '#3a1420', a: 0.6, wob: 1, tin: 0.05, tout: 0.5 });
+    // restated once, a little off
+    stroke(CP, [[e.a[0] + 4, e.a[1] - 3], [e.tip[0] + 3, e.tip[1] + 4]], { w: 2, col: '#5a2418', a: 0.35, wob: 1.5 });
+    // rim light: the far ear is backlit by the storm, the near ear by the lamp
+    stroke(WC, [[e.tip[0] - 2, e.tip[1] + 2], [lerp(e.tip[0], k ? e.b[0] : e.a[0], 0.45), lerp(e.tip[1], k ? e.b[1] : e.a[1], 0.45)]], { w: 3, col: k ? '#ffe6b0' : '#a8ecf4', a: 0.85, wob: 0.6, tin: 0.05, tout: 0.6 });
+  });
+  flush(0);
+  // forehead M and the tabby lines over the brow, following the skull
+  for (let i = 0; i < 5; i++) {
+    const u = -0.3 + i * 0.14;
+    for (let k = 0; k < 16; k++) {
+      const v = rr(-0.95, -0.4), p = hp(u + (v + 0.7) * 0.08 * (i - 2) + gauss() * 0.015, v);
+      stroke(CP, [p, [p[0] + rr(-3, 3), p[1] + rr(10, 22)]], { w: rr(1.4, 2.6), col: '#8a3414', a: rr(0.4, 0.75), wob: 0.4, tin: 0.1, tout: 0.6 });
+    }
+  }
+  // closed eyes: a crescent each, heavier at the middle, the lash fringe flicking down at the outer corner
+  const eye = (cu, cv, wu, k) => {
+    const pts = []; for (let i = 0; i <= 10; i++) { const t = i / 10 - 0.5; pts.push(hp(cu + t * wu, cv + 0.07 * (1 - 4 * t * t) * 1.0)); }
+    stroke(CP, pts, { w: 8, col: '#24090c', a: 1, wob: 1.2, tr: 0.5, swell: 1.2, tin: 0.3, tout: 0.25, pf: 4 });
+    stroke(CP, pts.map(p => [p[0] + 1, p[1] + 2]), { w: 4, col: '#3a1010', a: 0.8, wob: 0.8, tin: 0.2, tout: 0.3 });
+    // lid crease and a light upper lid
+    stroke(CP, pts.map(p => [p[0] - 2, p[1] - 9]), { w: 2.5, col: '#8a3a1c', a: 0.45, wob: 1, tin: 0.3, tout: 0.4 });
+    stroke(PA, pts.map(p => [p[0], p[1] - 16]), { w: 12, col: k ? '#ffd690' : '#f0a860', a: 0.55, wob: 1.5 });
+    const o = pts[k ? pts.length - 1 : 0];
+    for (let j = 0; j < 3; j++) stroke(CP, [o, [o[0] + (k ? 1 : -1) * rr(6, 12), o[1] + rr(5, 12)]], { w: 1.8, col: '#2a0e10', a: 0.7, wob: 0.3, tin: 0.05, tout: 0.7 });
+  };
+  eye(-0.4, 0.06, 0.42, 0);
+  eye(0.24, 0.17, 0.4, 1);
+  // bridge of the nose: soft light down the middle, a shadow beside it
+  stroke(PA, [hp(-0.05, -0.05), hp(-0.08, 0.25), hp(-0.12, 0.5)], { w: 16, col: '#ffc070', a: 0.4, wob: 1 });
+  stroke(CP, [hp(-0.22, 0.1), hp(-0.24, 0.4)], { w: 3, col: '#7a2c14', a: 0.45, wob: 1 });
+  // whisker pad peeking past the paw, cream with dark whisker roots
+  const wp = hp(0.15, 0.62);
+  paintField(PA, [wp[0] - 60, wp[1] - 40, 120, 80], 30, { col: (x, y) => Math.hypot(x - wp[0], (y - wp[1]) * 1.4) < 50 ? hex('#ffe4b8') : null, ang: () => 0.4, w: [8, 16], len: [16, 30], a: [0.6, 0.9] });
+  for (let i = 0; i < 9; i++) { const p = [wp[0] + rr(-20, 30), wp[1] + rr(-14, 14)]; stroke(CP, [p, [p[0] + 1, p[1] + 1]], { w: 3, col: '#5a2a18', a: 0.7, wob: 0 }); }
+  flush(0);
+  // the paw over the nose: rounded, three toes, fur between, lamp on its top
+  const P = CAT.paw;
+  const pp = (u, v) => { const c = Math.cos(P.rot), sn = Math.sin(P.rot); const x = u * P.rx, y = v * P.ry; return [P.x + x * c - y * sn, P.y + x * sn + y * c]; };
+  paintField(PA, [P.x - 120, P.y - 90, 240, 180], 120, {
+    col: (x, y) => { const [u, v] = ellLocal(P, x, y); if (u * u + v * v > 1) return null; return mix(hex('#e0843c'), hex('#fff0c8'), clamp(0.75 - v * 0.6 + u * 0.35, 0, 1)); },
+    ang: () => P.rot + Math.PI * 0.5, w: [8, 20], len: [18, 40], a: [0.6, 0.95],
+  });
+  flush(0);
+  for (let i = 0; i < 260; i++) {
+    const u = rr(-1, 1), v = rr(-1, 1); if (u * u + v * v > 0.95) continue;
+    const p = pp(u, v), a = P.rot + Math.PI * 0.5 + u * 0.4 + gauss() * 0.15, l = rr(10, 22);
+    stroke(CP, [p, [p[0] + Math.cos(a) * l, p[1] + Math.sin(a) * l]], { w: rr(1.2, 2.4), col: v < -0.1 ? '#fff0cc' : (R() < 0.5 ? '#d27a3c' : '#a24c22'), a: rr(0.4, 0.8), wob: 0.3, tin: 0.05, tout: 0.6 });
+  }
+  // toe divisions on the front of the paw
+  for (const tu of [-0.35, 0.05, 0.42]) stroke(CP, [pp(tu, 0.35), pp(tu + 0.04, 0.75), pp(tu + 0.02, 1.0)], { w: 3.5, col: '#5a1e10', a: 0.8, wob: 0.6, tin: 0.3, tout: 0.2, swell: 0.4 });
+  // the paw's underside contour, heavy, and its top lost in the light
+  const pc = []; for (let i = 0; i <= 18; i++) { const a = Math.PI * (0.05 + 0.95 * i / 18); pc.push(pp(Math.cos(a) * 1.02, Math.sin(a) * 1.04)); }
+  stroke(CP, pc, { w: 6, col: '#2a0c0c', a: 0.95, wob: 1.5, swell: 0.9, tr: 0.5 });
+  // the shadow the paw throws across the muzzle beneath it
+  stroke(PA, pc.slice(10).map(p => [p[0] - 4, p[1] + 10]), { w: 16, col: '#6a2a38', a: 0.7, wob: 2 });
+  const pt = []; for (let i = 0; i <= 12; i++) { const a = Math.PI * (1.15 + 0.7 * i / 12); pt.push(pp(Math.cos(a) * 1.0, Math.sin(a) * 1.0)); }
+  stroke(WC, pt, { w: 4, col: '#fff2d0', a: 0.75, wob: 1, tin: 0.3, tout: 0.4 });
+  // whiskers: few, long, the lamp catching them
+  for (let i = 0; i < 6; i++) {
+    const o = [wp[0] + rr(10, 40), wp[1] + rr(-12, 14)];
+    const a = rr(-0.25, 0.55), l = rr(140, 230), bend = rr(10, 30);
+    stroke(WC, [o, [o[0] + Math.cos(a) * l * 0.5, o[1] + Math.sin(a) * l * 0.5 - bend * 0.3], [o[0] + Math.cos(a + 0.18) * l, o[1] + Math.sin(a + 0.18) * l + bend]], { w: rr(1.4, 2.4), col: '#fff4d8', a: rr(0.55, 0.9), wob: 0.6, tin: 0.02, tout: 0.75 });
+  }
+  // the brow whiskers
+  for (let i = 0; i < 3; i++) { const o = hp(-0.1 + i * 0.12, -0.15); stroke(WC, [o, [o[0] + rr(30, 60), o[1] - rr(50, 80)], [o[0] + rr(70, 100), o[1] - rr(70, 100)]], { w: 1.4, col: '#ffeccc', a: 0.6, wob: 0.6, tin: 0.02, tout: 0.8 }); }
+  flush(0);
+}
+// contour of the whole cat: short sketchy strokes laid along the true silhouette, heavy where
+// the form turns from the lamp, lost on top where the storm light rims it; creases inside
+function blobPt(b, th, t) { const c = Math.cos(b.rot), sn = Math.sin(b.rot); const x = Math.cos(th) * b.rx * t, y = Math.sin(th) * b.ry * t; return [b.x + x * c - y * sn, b.y + x * sn + y * c]; }
+function blobEdge(b, th) {
+  let t = 0.3;
+  while (t < 1.8 && inCat(...blobPt(b, th, t))) t += 0.04;
+  let lo = t - 0.04, hi = t;
+  for (let k = 0; k < 8; k++) { const m = (lo + hi) / 2; if (inCat(...blobPt(b, th, m))) lo = m; else hi = m; }
+  return blobPt(b, th, lo);
+}
+function onSilhouette(p, c) {
+  const dx = p[0] - c[0], dy = p[1] - c[1], l = Math.hypot(dx, dy) || 1;
+  return !inCat(p[0] + dx / l * 7, p[1] + dy / l * 7) && inCat(p[0] - dx / l * 7, p[1] - dy / l * 7);
+}
+function contourWeight(p) {
+  const li = lampI(p[0], p[1]);
+  const below = smooth(CATC[1] - 40, CATC[1] + 160, p[1]);
+  return clamp(0.25 + below * 0.8 - li * 1.2 + (p[0] < CATC[0] ? 0.15 : 0), 0.08, 1);
+}
+function drawCatContour(mode = 'all') {
+  const out = [];
+  if (mode === 'flicks') { flicks(); return out; }
+  for (const b of CAT.blobs) {
+    const c = [b.x, b.y], rad = (b.rx + b.ry) / 2;
+    let th = R() * TAU;
+    const end = th + TAU;
+    while (th < end) {
+      const d = rr(40, 95) / rad;
+      const p1 = blobEdge(b, th), pm = blobEdge(b, th + d / 2), p2 = blobEdge(b, th + d);
+      if (onSilhouette(pm, c) && Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) < 160) {
+        const wgt = contourWeight(pm);
+        out.push(pm);
+        if (R() < 0.3 + wgt) {
+          stroke(CP, [p1, pm, p2], { w: 1.4 + wgt * 4.2, col: wgt > 0.6 ? '#22101c' : '#5a2216', a: 0.4 + wgt * 0.55, wob: 2.2, tr: 0.6, tin: 0.35, tout: 0.4, swell: 1.0, pf: 5 });
+          if (wgt > 0.55 && R() < 0.6) stroke(CP, [p1, pm, p2].map(p => [p[0] + gauss() * 3, p[1] + 2 + gauss() * 2]), { w: 1.6, col: '#3a1a24', a: 0.4, wob: 2, tin: 0.2, tout: 0.4 });
+        }
+      }
+      th += d * rr(0.75, 1.0);
+    }
+  }
+  // the tail: its underside is silhouette, its top is a crease against the belly
+  for (let side = -1; side <= 1; side += 2) {
+    let i = 2;
+    while (i < TAILP.length - 3) {
+      const n = ri(6, 12), pts = [];
+      for (let j = i; j < Math.min(TAILP.length - 1, i + n); j++) {
+        const a = TAILP[j], q = TAILP[j + 1]; const dx = q[0] - a[0], dy = q[1] - a[1], l = Math.hypot(dx, dy) || 1;
+        const w = tailW(j / (TAILP.length - 1));
+        pts.push([a[0] - dy / l * w * side * 0.98, a[1] + dx / l * w * side * 0.98]);
+      }
+      if (pts.length > 2) {
+        const crease = side < 0;
+        stroke(CP, pts, { w: crease ? 4 : 3.5, col: crease ? '#2a0c1c' : '#1e0c18', a: crease ? 0.75 : 0.7, wob: 1.2, tin: 0.25, tout: 0.3, swell: 0.4 });
+        if (crease) stroke(CH, pts.map(p => [p[0], p[1] - 4]), { w: 10, col: '#1a0a1a', a: 0.35, wob: 2 });
+      }
+      i += n + ri(0, 2);
+    }
+  }
+  // tail tip, darker, wrapped up by the paw
+  const tp = TAILP[TAILP.length - 1];
+  for (let i = 0; i < 40; i++) { const a = rr(-Math.PI, Math.PI), r = rr(0, 30); stroke(CP, [[tp[0] + Math.cos(a) * r, tp[1] + Math.sin(a) * r], [tp[0] + Math.cos(a) * (r + 14), tp[1] + Math.sin(a) * (r + 14)]], { w: 2, col: '#4a1a10', a: 0.7, wob: 0.3 }); }
+  // the head's crease where it lies against the shoulder and on the paw
+  const hb = CAT.blobs[3];
+  for (let th = Math.PI * 0.45; th < Math.PI * 1.35; th += 0.12) {
+    const p1 = blobPt(hb, th, 1.0), p2 = blobPt(hb, th + 0.13, 1.0), pm = blobPt(hb, th + 0.065, 1.01);
+    if (onSilhouette(pm, [hb.x, hb.y])) continue;           // only where it is inside the mass
+    if (R() < 0.2) continue;
+    stroke(CP, [p1, pm, p2], { w: rr(3, 5), col: '#3a1420', a: rr(0.55, 0.85), wob: 1, tin: 0.2, tout: 0.3 });
+    stroke(CH, [p1, pm, p2].map(p => [p[0] - 6, p[1] + 3]), { w: 12, col: '#2a1022', a: 0.3, wob: 1.5 });
+  }
+  flush(0);
+  if (mode === 'lines') return out;
+  flicks();
+  return out;
+  function flicks() {
+  // fur breaking the top silhouette: flicks outward, rim-lit by the storm or the lamp
+  for (let i = 0; i < 700; i++) {
+    const b = CAT.blobs[Math.floor(R() * 4)];
+    const th = rr(Math.PI * 1.0, Math.PI * 2.05);
+    const p = blobEdge(b, th);
+    if (!onSilhouette(p, [b.x, b.y])) continue;
+    const a = Math.atan2(p[1] - b.y, p[0] - b.x) + gauss() * 0.35 + 0.25;
+    const l = rr(8, 28), li = lampI(p[0], p[1]);
+    const col = li > 0.3 ? '#ffd890' : (p[0] < 1750 ? '#a6e8f2' : '#f0b878');
+    stroke(R() < 0.65 ? WC : CP, [[p[0] - Math.cos(a) * 8, p[1] - Math.sin(a) * 8], [p[0] + Math.cos(a) * l, p[1] + Math.sin(a) * l]], { w: rr(1.4, 2.8), col, a: rr(0.6, 1), wob: 0.4, tin: 0.05, tout: 0.7 });
+  }
+  flush(0);
+  }
+}
+
+// ================= THE LAMP =================
+const LAMP = { x: 2520, foot: 1652, fontTop: 1478, collar: 1440, chimTop: 1000 };
+function chimR(y) {          // chimney radius by height: bulb around the flame, narrow neck
+  const t = (LAMP.collar - y) / (LAMP.collar - LAMP.chimTop);
+  return 48 + 50 * Math.exp(-(((t - 0.36) / 0.22) ** 2)) - 6 * smooth(0.7, 0.95, t) + 6 * smooth(0.95, 1, t);
+}
+function fontR(y) { const t = (LAMP.foot - y) / (LAMP.foot - LAMP.fontTop); return 66 + 66 * Math.sin(Math.PI * clamp(t * 0.85 + 0.12, 0, 1)); }
+function drawLampGlowBehind() {
+  // the bloom: tight and hot near the chimney, a thin warm breath further out
+  for (let i = 0; i < 60; i++) {
+    const a = R() * TAU, r = Math.pow(R(), 1.3) * 330;
+    const x = FLAME[0] + Math.cos(a) * r, y = FLAME[1] + Math.sin(a) * r * 0.9;
+    const k = 1 - r / 330;
+    cloudDab(SM, x, y, rr(40, 90), rr(30, 60), mix(hex('#a8502c'), hex('#ffcf7a'), k), 0.05 + 0.45 * k * k, rr(0, TAU));
+  }
+  flush(14);
+  for (let i = 0; i < 30; i++) {
+    const a = R() * TAU, r = Math.pow(R(), 1.2) * 150;
+    cloudDab(SM, FLAME[0] + Math.cos(a) * r, FLAME[1] + Math.sin(a) * r * 1.3, rr(40, 70), rr(30, 50), mix(hex('#ffb44f'), hex('#fff0c0'), 1 - r / 150), 0.5, rr(0, TAU));
+  }
+  flush(10);
+  // halo rings, the way a cel painter rings a light: loose pastel arcs round the flame
+  for (let k = 0; k < 3; k++) {
+    const r = 170 + k * 70, a0 = rr(0, TAU), pts = [];
+    for (let j = 0; j <= 40; j++) { const t = a0 + TAU * 0.85 * j / 40; pts.push([FLAME[0] + Math.cos(t) * r, FLAME[1] + Math.sin(t) * r * 1.05]); }
+    ribbon(PA, pts, { w: 16 - k * 4, col: hex(k ? '#ffb860' : '#ffd890'), a: 0.32 - k * 0.08, rag: 0.3, gaps: 2, wob: 6 });
+  }
+  flush(0);
+}
+// cel shadow on the cat: violet pencil hatching stacked in two directions over the shadow side
+function drawCatShadowHatch() {
+  const box = [900, 1150, 1180, 620];
+  const shadowF = (x, y) => { if (!inCat(x, y)) return 0; const { lam } = catLight(x, y); return lam < 0.3 ? 1 : 0; };
+  for (let layer = 0; layer < 2; layer++) {
+    hatchArea(CP, box, 900, {
+      field: shadowF, angFn: (x, y) => furAng(x, y) + (layer ? 0.9 : 0.35), sp: 6, len: 44, count: ri(5, 9), w: 2.4,
+      col: layer ? '#4a2860' : '#6a2c58', a: 0.7, curve: 0.3, zig: 0.3,
+    });
+    flush(0);
+  }
+}
+// lamp bloom: rays out of the flame, the anime way, laid in chalk and smudged
+function drawLampCrisp() {
+  const X = LAMP.x;
+  const sidePts = (sg, inset = 0) => { const pts = []; for (let y = LAMP.chimTop; y <= LAMP.collar; y += 10) pts.push([X + sg * (chimR(y) - inset), y]); return pts; };
+  // chimney: a warm dark outer line on the shadow side, a hot line just inside it, restated once
+  handLine(CP, sidePts(1, -2), { w: 3.5, col: '#5a2a0a', a: 0.9, wob: 1, tr: 0.4, swell: 0.6, tin: 0.1, tout: 0.1 });
+  handLine(WC, sidePts(1, 6), { w: 4, col: '#ffc878', a: 0.85, wob: 1, swell: 0.5, tin: 0.15, tout: 0.15 });
+  handLine(WC, sidePts(-1, 4), { w: 5, col: '#fff2d6', a: 0.95, wob: 1, swell: 0.6, tin: 0.08, tout: 0.12 });
+  handLine(CP, sidePts(-1, -3).map(p => [p[0] - 2, p[1]]), { w: 2.2, col: '#7a3a10', a: 0.6, wob: 1.5, tin: 0.3, tout: 0.3 });
+  // a cool sliver of the window caught on the far side of the glass: two-tone, the cel way
+  const cool = []; for (let y = 1150; y <= 1380; y += 10) cool.push([X + chimR(y) * 0.8, y]);
+  handLine(WC, cool, { w: 6, col: '#a8e0e8', a: 0.8, wob: 0.8, swell: 0.5, tin: 0.2, tout: 0.3 });
+  // collar: brass bands and the gallery prongs gripping the chimney
+  const band = (y, w, col, a, rx = 68) => stroke(PA, [[X - rx, y], [X, y + 4], [X + rx, y]], { w, col, a, wob: 0.6, tin: 0.05, tout: 0.05 });
+  band(LAMP.collar + 4, 10, '#3a1c06', 0.95); band(LAMP.collar + 14, 9, '#ffd27a', 0.95); band(LAMP.collar + 24, 8, '#a8661e', 0.95); band(LAMP.collar + 34, 7, '#ffe8a8', 0.9, 64);
+  flush(0);
+  for (let k = -3; k <= 3; k++) { const x = X + k * 18; stroke(CP, [[x, LAMP.collar + 4], [x * 1 + k * 2, LAMP.collar - 26]], { w: 3, col: k < 0 ? '#ffe0a0' : '#6a3a10', a: 0.85, wob: 0.4 }); }
+  // the font: oil line, outline, rim of the foot
+  const meniscus = []; for (let j = 0; j <= 16; j++) { const t = Math.PI * j / 16; meniscus.push([X - Math.cos(t) * fontR(LAMP.fontTop + 50) * 0.97, LAMP.fontTop + 50 + Math.sin(t) * 12]); }
+  handLine(WC, meniscus, { w: 3.5, col: '#ffe0a0', a: 0.85, wob: 0.8, tin: 0.1, tout: 0.1 });
+  const fo = (sg) => { const pts = []; for (let y = LAMP.fontTop; y < LAMP.foot - 6; y += 8) pts.push([X + sg * fontR(y), y]); return pts; };
+  handLine(CP, fo(1), { w: 4.5, col: '#3a1404', a: 0.9, wob: 1, swell: 0.6 });
+  handLine(WC, fo(-1).map(p => [p[0] + 6, p[1]]), { w: 4, col: '#ffe8b8', a: 0.85, wob: 1, swell: 0.5, tin: 0.2, tout: 0.2 });
+  const foot = []; for (let j = 0; j <= 24; j++) { const t = Math.PI * (0.02 + 0.96 * j / 24); foot.push([X + Math.cos(t) * 134, LAMP.foot + Math.sin(t) * 26]); }
+  handLine(CP, foot, { w: 4, col: '#3a1a06', a: 0.85, wob: 1.2, swell: 0.4 });
+  handLine(WC, foot.slice(12, 24).map(p => [p[0], p[1] - 5]), { w: 3, col: '#ffd890', a: 0.7, wob: 1 });
+  flush(0);
+}
+function drawLampBloom() {
+  for (let i = 0; i < 26; i++) {
+    const a = R() * TAU, l0 = rr(60, 110), l1 = rr(180, 520) * (Math.abs(Math.sin(a)) > 0.9 ? 1.3 : 1);
+    stroke(WC, [[FLAME[0] + Math.cos(a) * l0, FLAME[1] + Math.sin(a) * l0], [FLAME[0] + Math.cos(a) * l1, FLAME[1] + Math.sin(a) * l1]], { w: rr(2, 5), col: '#ffe8b0', a: rr(0.15, 0.4), wob: 0.5, tin: 0.05, tout: 0.85 });
+  }
+  // the long vertical flare
+  stroke(WC, [[FLAME[0], FLAME[1] - 380], [FLAME[0] + 1, FLAME[1]], [FLAME[0], FLAME[1] + 300]], { w: 5, col: '#fff0c8', a: 0.4, wob: 0.6, tin: 0.45, tout: 0.45 });
+  stroke(WC, [[FLAME[0] - 260, FLAME[1]], [FLAME[0], FLAME[1] + 1], [FLAME[0] + 260, FLAME[1]]], { w: 4, col: '#fff0c8', a: 0.3, wob: 0.6, tin: 0.45, tout: 0.45 });
+  flush(0);
+}
+function drawLamp() {
+  const X = LAMP.x;
+  // foot
+  const footC = (x, y) => { const dx = (x - X) / 132, dy = (y - LAMP.foot) / 26; return dx * dx + dy * dy < 1 ? mix(hex('#5a3a1a'), hex('#e8b060'), clamp(0.5 - dx * 0.5 - dy * 0.3, 0, 1)) : null; };
+  paintField(PA, [X - 140, LAMP.foot - 30, 280, 60], 60, { col: footC, ang: () => 0, w: [8, 16], len: [30, 70], a: [0.7, 1] });
+  // the glass font: amber oil glowing from the flame above, the window seen through it
+  const fontC = (x, y) => {
+    if (y > LAMP.foot - 6 || y < LAMP.fontTop) return null;
+    const r = fontR(y), u = (x - X) / r; if (Math.abs(u) > 1) return null;
+    const oil = y > LAMP.fontTop + 50;
+    let c = oil ? mix(hex('#b8561c'), hex('#ffc060'), clamp(0.7 - Math.abs(u) * 0.5 + (u < 0 ? 0.15 : -0.2), 0, 1)) : mix(hex('#5a4a50'), hex('#e0a868'), 0.5);
+    if (Math.abs(u) > 0.82) c = shade(c, 0.6);
+    return c;
+  };
+  paintField(SM, [X - 140, LAMP.fontTop, 280, LAMP.foot - LAMP.fontTop], 120, { col: fontC, ang: () => 0, w: [14, 30], len: [30, 80], a: [0.7, 1] });
+  flush(6);
+  for (let y = LAMP.fontTop + 8; y < LAMP.foot - 10; y += 9) {
+    const r = fontR(y);
+    for (let k = 0; k < 3; k++) {
+      const u0 = rr(-0.95, 0.2), u1 = u0 + rr(0.3, 0.8);
+      const pts = []; for (let j = 0; j <= 6; j++) { const u = lerp(u0, Math.min(0.95, u1), j / 6); pts.push([X + u * r, y + (1 - u * u) * 8]); }
+      const c = fontC(pts[3][0], pts[3][1]); if (!c) continue;
+      ribbon(PA, pts, { w: rr(6, 12), col: c, a: rr(0.45, 0.8), rag: 0.1, streaks: 0, gaps: 0 });
+    }
+  }
+  flush(0);
+  // collar and burner: brass
+  const brass = (x, y, x0, x1) => mix(hex('#4a2c10'), hex('#ffd27a'), clamp(1 - Math.abs((x - (x0 + (x1 - x0) * 0.35)) / ((x1 - x0) * 0.5)), 0, 1));
+  for (let y = LAMP.collar; y < LAMP.fontTop + 4; y += 7) stroke(PA, [[X - 68, y + gauss()], [X + 68, y + gauss()]], { w: 9, col: brass(X, y, X - 68, X + 68), a: 0.9, wob: 0.6 });
+  paintField(PA, [X - 70, LAMP.collar, 140, LAMP.fontTop - LAMP.collar + 4], 80, { col: (x, y) => Math.abs(x - X) < 66 ? brass(x, y, X - 68, X + 68) : null, ang: () => Math.PI / 2, w: [5, 12], len: [10, 30], a: [0.6, 1] });
+  // wick knob on the side
+  stroke(PA, [[X + 70, LAMP.collar + 18], [X + 104, LAMP.collar + 22]], { w: 10, col: '#c08840', a: 0.9, wob: 0.5 });
+  stroke(PA, [[X + 104, LAMP.collar + 4], [X + 106, LAMP.collar + 40]], { w: 14, col: '#e0a850', a: 0.9, wob: 0.5 });
+  flush(0);
+  // chimney glass: mostly see-through, a warm haze inside, bright flame
+  const chimC = (x, y) => {
+    if (y < LAMP.chimTop || y > LAMP.collar) return null;
+    const r = chimR(y), u = (x - X) / r; if (Math.abs(u) > 1) return null;
+    const d = Math.hypot(x - FLAME[0], (y - FLAME[1]) * 0.7);
+    return mix(hex('#e88a3a'), hex('#fff2c8'), clamp(1 - d / 150, 0, 1));
+  };
+  paintField(SM, [X - 110, LAMP.chimTop, 220, LAMP.collar - LAMP.chimTop], 160, { col: chimC, ang: () => Math.PI / 2, w: [20, 40], len: [40, 120], a: [0.25, 0.55] });
+  flush(10);
+  // flame: a teardrop of chalk, yellow then white core, blue at the wick
+  const fl = (s, col, a, w) => {
+    const pts = [];
+    for (let i = 0; i <= 24; i++) { const t = i / 24 * TAU; const y = FLAME[1] + 46 * s - (1 - Math.cos(t / 2) ** 2) * 0 + (Math.cos(t) * -1) * 60 * s; const r = Math.sin(t / 2) ** 1.5 * 20 * s; pts.push([FLAME[0] + Math.sin(t) * r * 1.0 + 0, y]); }
+    stroke(WC, pts, { w, col, a, wob: 0.6, tin: 0, tout: 0, chunk: 2, step: 3 });
+  };
+  // flame: stacked vertical strokes, fat at the bottom, a licking point at the top
+  const flameStroke = (wid, col, a, top) => {
+    const pts = [[FLAME[0], FLAME[1] + 50], [FLAME[0] + 2, FLAME[1] + 18], [FLAME[0] + 1, FLAME[1] - 20], [FLAME[0] - 2, FLAME[1] - top]];
+    ribbon(PA, pts, { w: wid, col: hex(col), a, rag: 0.05, streaks: 0, gaps: 0, tin: 0.05, tout: 0.6, swell: 0.3, wob: 1 });
+  };
+  flameStroke(46, '#ff8a1a', 0.85, 70); flameStroke(34, '#ffc040', 0.95, 62); flush(0);
+  for (let i = 0; i < 6; i++) stroke(WC, [[FLAME[0] + gauss() * 3, FLAME[1] + 40], [FLAME[0] + gauss() * 3, FLAME[1] + 5], [FLAME[0] + gauss() * 2, FLAME[1] - 40]], { w: rr(8, 16), col: i < 3 ? '#fff6dc' : '#ffffff', a: 1, wob: 0.6, swell: 0.4, tout: 0.5 });
+  stroke(PA, [[FLAME[0] - 10, FLAME[1] + 52], [FLAME[0] + 10, FLAME[1] + 52]], { w: 7, col: '#5a8ae0', a: 0.8, wob: 0.4 });
+  flush(0);
+  // chimney contour: fine chalk lines, broken; the classic long highlight down the left of the bulb
+  const side = (sgn, col, w, a) => { const pts = []; for (let y = LAMP.chimTop; y <= LAMP.collar; y += 12) pts.push([X + sgn * chimR(y), y]); handLine(WC, pts, { w, col, a, wob: 1 }); return pts; };
+  // the glass catches the flame: warm bands down each side of the chimney, then chalk edges
+  for (const sg of [-1, 1]) {
+    const pts = []; for (let y = LAMP.chimTop + 6; y <= LAMP.collar - 4; y += 12) pts.push([X + sg * (chimR(y) - 9), y]);
+    ribbon(PA, pts, { w: 18, col: sg < 0 ? hex('#ffd890') : hex('#e8963e'), a: 0.75, rag: 0.1, gaps: 1, blunt: true });
+  }
+  for (let y = LAMP.chimTop + 20; y < LAMP.collar - 10; y += 26) {
+    const r = chimR(y), pts = []; for (let j = 0; j <= 8; j++) { const u = -0.85 + 1.7 * j / 8; pts.push([X + u * r, y + (1 - u * u) * 6]); }
+    ribbon(PA, pts, { w: 10, col: hex('#ffc070'), a: 0.25, rag: 0.2 });
+  }
+  flush(0);
+  side(-1, '#fff2d0', 4, 0.95); side(1, '#ffd29a', 3.5, 0.8);
+  const hl = []; for (let y = 1130; y <= 1400; y += 10) hl.push([X - chimR(y) * 0.62, y]);
+  handLine(WC, hl, { w: 9, col: '#fffaf0', a: 0.9, wob: 0.8, swell: 0.5 });
+  const hl2 = []; for (let y = 1180; y <= 1360; y += 10) hl2.push([X + chimR(y) * 0.72, y]);
+  handLine(WC, hl2, { w: 4, col: '#fff0d0', a: 0.75, wob: 0.8 });
+  // top lip and base ellipses: hand-drawn ovals, not quite closed
+  const oval = (cx, cy, rx, ry, col, w, a, from = 0, to = TAU) => { const pts = []; for (let i = 0; i <= 30; i++) { const t = from + (to - from) * i / 30; pts.push([cx + Math.cos(t) * rx, cy + Math.sin(t) * ry]); } handLine(WC, pts, { w, col, a, wob: 1.2 }); };
+  oval(X, LAMP.chimTop, chimR(LAMP.chimTop) + 2, 11, '#ffe8c0', 3, 0.8, 0.1, TAU - 0.4);
+  oval(X, LAMP.collar, 66, 13, '#ffe0a0', 3, 0.7, 0.3, Math.PI - 0.1);
+  // the font's glass: highlights and contour
+  const fl1 = []; for (let y = LAMP.fontTop + 10; y < LAMP.foot - 14; y += 8) fl1.push([X - fontR(y) * 0.7, y]);
+  handLine(WC, fl1, { w: 7, col: '#fff2d0', a: 0.85, wob: 0.6, swell: 0.5 });
+  const fc = []; for (let y = LAMP.fontTop; y < LAMP.foot - 4; y += 8) fc.push([X + fontR(y), y]);
+  handLine(CP, fc, { w: 4, col: '#4a1e0a', a: 0.8, wob: 1 });
+  const fcl = []; for (let y = LAMP.fontTop; y < LAMP.foot - 4; y += 8) fcl.push([X - fontR(y), y]);
+  handLine(CP, fcl, { w: 3, col: '#ffcf80', a: 0.6, wob: 1 });
+  oval(X, LAMP.foot, 132, 26, '#f2c070', 3.5, 0.75, 0.2, Math.PI - 0.2);
+  // wire bail handle arcing over
+
+  // anime star glints on the glass
+  const glint = (x, y, s) => {
+    stroke(WC, [[x - s, y], [x + s, y]], { w: 3, col: '#ffffff', a: 0.95, wob: 0, tin: 0.45, tout: 0.45 });
+    stroke(WC, [[x, y - s * 1.3], [x, y + s * 1.3]], { w: 3, col: '#ffffff', a: 0.95, wob: 0, tin: 0.45, tout: 0.45 });
+    stroke(WC, [[x - s * 0.4, y - s * 0.4], [x + s * 0.4, y + s * 0.4]], { w: 2, col: '#fff4d8', a: 0.7, wob: 0, tin: 0.45, tout: 0.45 });
+  };
+  glint(X - chimR(1250) * 0.62, 1240, 46);
+  glint(X - fontR(1560) * 0.7, 1555, 26);
+  flush(0);
+}
+// ================= THE KEEPER'S LOGBOOK =================
+// open on the sill, a pencil across it: the watch is being kept
+function drawLogbook() {
+  const q = [[2905, 1700], [3395, 1688], [3440, 1858], [2860, 1872]];         // page block
+  const spine = (t) => [lerp(lerp(q[0][0], q[1][0], 0.5), lerp(q[3][0], q[2][0], 0.5), t), lerp(lerp(q[0][1], q[1][1], 0.5), lerp(q[3][1], q[2][1], 0.5), t)];
+  const P = (u, v) => { const p = quadPt(q, u, v); const lift = Math.sin(Math.PI * u) * 0 + (1 - Math.abs(u - 0.5) * 2) * 14; return [p[0], p[1] - lift]; };
+  // the cover peeking under the pages, dark oxblood
+  const cov = [[2890, 1708], [3412, 1694], [3462, 1872], [2840, 1888]];
+  const covC = (x, y) => inPoly(cov, x, y) ? mix(hex('#3a1414'), hex('#8a4428'), clamp(lampI(x, y) * 2, 0, 0.6)) : null;
+  // only a sliver of the cover shows, a dark lip under the pages
+  const lip = []; for (let i = 0; i <= 16; i++) { const t = i / 16; lip.push([lerp(cov[3][0], cov[2][0], t), lerp(cov[3][1], cov[2][1], t) - 6 + n1(t * 5, 3) * 2]); }
+  stroke(PA, lip, { w: 16, col: '#4a1c14', a: 0.95, wob: 1.5 });
+  stroke(CP, lip.map(p => [p[0], p[1] + 8]), { w: 4, col: '#14080a', a: 0.8, wob: 1.5 });
+  flush(0);
+  // pages: lamplit cream on the left, cooler on the right, a shadow in the gutter
+  const pagePoly = []; for (let i = 0; i <= 20; i++) pagePoly.push(P(i / 20, 0)); for (let i = 20; i >= 0; i--) pagePoly.push(P(i / 20, 1));
+  const pageC = (x, y) => {
+      if (!inPoly(pagePoly, x, y)) return null;
+      const u = (x - 2880) / 540, g = Math.abs(u - 0.5);
+      let c = mix(hex('#a89478'), hex('#f2d6a8'), clamp(lampI(x, y) * 3, 0, 1) * (u < 0.5 ? 1 : 0.75));
+      if (g < 0.05) c = shade(c, 0.55 + g * 6);
+      return c;
+  };
+  const wpoly = pagePoly.map(p => [p[0] + gauss() * 1.2, p[1] + gauss() * 1.2]);
+  withClip(SM, wpoly, () => paintField(SM, [2850, 1660, 600, 220], 420, { col: (x, y) => pageC(x, y) || pageC(clamp(x, 2900, 3400), clamp(y, 1700, 1850)) || hex('#c8b090'), ang: () => -0.02, w: [16, 30], len: [60, 140], a: [1, 1], gaps: 0, streaks: 0 }));
+  flush(1.2, 0.08);
+  withClip(PA, wpoly, () => paintField(PA, [2850, 1660, 600, 220], 260, {
+    col: (x, y) => {
+      if (!inPoly(pagePoly, x, y)) return null;
+      const u = (x - 2880) / 540, g = Math.abs(u - 0.5);
+      let c = mix(hex('#c8b49a'), hex('#ffe6b8'), clamp(lampI(x, y) * 3, 0, 1) * (u < 0.5 ? 1 : 0.7));
+      if (g < 0.05) c = shade(c, 0.55 + g * 6);
+      return c;
+    }, ang: () => -0.02, w: [6, 14], len: [30, 90], a: [0.5, 0.85], cj: 3, gaps: 0,
+  }));
+  flush(0);
+  // faint ruled lines, then the keeper's hand: entries that are only marks, never words
+  for (let r = 0; r < 9; r++) {
+    const v = 0.12 + r * 0.095;
+    for (const side of [0, 1]) {
+      const u0 = side ? 0.54 : 0.05, u1 = side ? 0.95 : 0.46;
+      stroke(CP, [P(u0, v), P((u0 + u1) / 2, v), P(u1, v)], { w: 1.4, col: '#7a8ab0', a: 0.35, wob: 0.5 });
+      if (side && r > 5) continue;           // the right page is only half written: tonight's watch
+      const uEnd = side && r === 5 ? 0.72 : u1 - rr(0, 0.12);
+      let u = u0 + rr(0.01, 0.05);
+      const slope = gauss() * 0.004, rowEnd = r === 0 && !side ? u0 + 0.18 : (R() < 0.25 ? lerp(u0, uEnd, rr(0.4, 0.8)) : uEnd);
+      while (u < rowEnd - 0.03) {
+        const wl = rr(0.015, 0.1), pts = [], nk = Math.max(4, Math.round(wl * 150));
+        for (let k = 0; k <= nk; k++) {
+          const uu = u + wl * k / nk, p = P(uu, v - 0.03 + (uu - u0) * slope * 10);
+          const tall = R() < 0.12 ? rr(8, 14) : rr(2, 6);
+          pts.push([p[0] + (k % 2 ? 2 : -1), p[1] - (k % 2 ? tall : 0)]);
+        }
+        stroke(CP, pts, { w: 1.8, col: '#24140e', a: 0.9, wob: 0.4, tr: 0.6, step: 2, tin: 0.05, tout: 0.15, chunk: 2 });
+        u += wl + rr(0.012, 0.025);
+      }
+    }
+  }
+  // the page outline, found on the shadow side
+  const outl = []; for (let i = 0; i <= 20; i++) outl.push(P(i / 20, 0));
+  stroke(CP, outl, { w: 2.2, col: '#5a4030', a: 0.6, wob: 1.2 });
+  stroke(CP, [P(1, 0), P(1, 0.5), P(1, 1)], { w: 2.6, col: '#3a2418', a: 0.75, wob: 1 });
+  stroke(CP, [P(0, 0), P(0, 0.5), P(0, 1)], { w: 2, col: '#7a5a40', a: 0.5, wob: 1 });
+  // gutter line and page edges
+  stroke(CP, [spine(0.02), spine(0.5), spine(0.98)], { w: 3, col: '#4a3020', a: 0.7, wob: 1 });
+  stroke(CP, [P(0, 1), P(0.5, 1), P(1, 1)].map(p => [p[0], p[1] + 4]), { w: 3, col: '#2a1a14', a: 0.6, wob: 1.2 });
+  for (let k = 1; k < 4; k++) stroke(CP, [P(0.01, 1), P(0.4, 1)].map(p => [p[0], p[1] + 4 + k * 3]), { w: 1.2, col: '#b8a080', a: 0.5, wob: 1 });
+  // the pencil lying across the right page, its point toward the unfinished line
+  const a0 = [3360, 1840], a1 = [3165, 1758];
+  ribbon(PA, [a0, a1], { w: 13, col: hex('#d89a2a'), a: 0.95, blunt: true, rag: 0.05, streaks: 0, gaps: 0 });
+  flush(0);
+  stroke(CP, [[a0[0], a0[1] - 5], [a1[0], a1[1] - 5]], { w: 2.5, col: '#ffe0a0', a: 0.7, wob: 0.4 });
+  stroke(CP, [[a0[0], a0[1] + 6], [a1[0], a1[1] + 6]], { w: 2.5, col: '#5a3010', a: 0.8, wob: 0.4 });
+  const tip = [a1[0] - 38, a1[1] - 16];
+  ribbon(PA, [a1, tip], { w: 11, col: hex('#e8c8a0'), a: 0.95, rag: 0.05, streaks: 0, gaps: 0, tout: 0.8 });
+  stroke(CP, [[tip[0] + 10, tip[1] + 4], tip], { w: 3.5, col: '#1a1a1a', a: 0.95, wob: 0 });
+  stroke(PA, [[a0[0] + 2, a0[1] + 1], [a0[0] + 24, a0[1] + 10]], { w: 13, col: '#c86a7a', a: 0.9, wob: 0 });
+  flush(0);
+}
+function drawFringe() {
+  // the blanket's fringe at its left end, hanging over the folded edge
+  for (let i = 0; i < 30; i++) {
+    const v = rr(0.15, 1.0), p = blanketTop(0, v), y0 = p[1] + v * BLK.thick * 0.6;
+    const l = rr(26, 54), a = Math.PI * rr(0.62, 0.8);
+    stroke(CP, [[p[0] + 4, y0], [p[0] + Math.cos(a) * l * 0.5, y0 + Math.sin(a) * l * 0.5], [p[0] + Math.cos(a) * l + gauss() * 4, y0 + Math.sin(a) * l]], { w: rr(2.5, 4), col: R() < 0.7 ? '#3a3e80' : '#8a3a28', a: rr(0.5, 0.85), wob: 1.5, tin: 0.05, tout: 0.5 });
+  }
+  flush(0);
+}
+// ================= THE ROOM: the keeper's oilskin, the barometer, the blanket's flap =================
+function drawOilskin() {
+  // a yellow oilskin hung wet on a peg, sou'wester over it, lit only by the storm through the glass
+  const peg = [205, 430];
+  // hood on the peg, sloped shoulders, sleeves hanging close, the hem flaring
+  const coat = [[peg[0] - 30, peg[1] + 20], [peg[0] - 70, peg[1] + 70], [peg[0] - 150, peg[1] + 150], [peg[0] - 178, peg[1] + 260], [peg[0] - 182, peg[1] + 560], [peg[0] - 168, peg[1] + 720],
+    [peg[0] - 196, peg[1] + 940], [peg[0] - 110, peg[1] + 1000], [peg[0] + 20, peg[1] + 975], [peg[0] + 150, peg[1] + 1010], [peg[0] + 212, peg[1] + 930],
+    [peg[0] + 178, peg[1] + 720], [peg[0] + 196, peg[1] + 560], [peg[0] + 190, peg[1] + 260], [peg[0] + 155, peg[1] + 150], [peg[0] + 72, peg[1] + 70], [peg[0] + 30, peg[1] + 20]];
+  const poly = catmull(coat.concat([coat[0]]), 10);
+  const coatC = (x, y) => {
+    if (!inPoly(poly, x, y)) return null;
+    const u = (x - (peg[0] - 190)) / 405;                  // right side faces the window light
+    const fold = Math.sin((x - peg[0]) / 38 + Math.sin(y / 160) * 1.5);
+    let c = mix(hex('#17160c'), hex('#5e5420'), clamp(u * 0.8 + fold * 0.15, 0, 1));
+    c = mix(c, hex('#7a9a80'), smooth(0.82, 1.0, u) * 0.45);    // cold window light on the near edge
+    // the sleeve seams: a darker hollow where each arm hangs against the body
+    if (Math.abs(Math.abs(x - peg[0]) - 120) < 18 && y > peg[1] + 200 && y < peg[1] + 760) c = shade(c, 0.6);
+    return c;
+  };
+  paintField(SM, [0, peg[1], 450, 1080], 260, { col: coatC, ang: () => Math.PI / 2, w: [24, 50], len: [80, 200], a: [0.8, 1] });
+  flush(6);
+  paintField(PA, [0, peg[1], 450, 1080], 900, { col: coatC, ang: (x) => Math.PI / 2 + (x - peg[0]) / 900, angJ: 0.06, w: [8, 22], len: [60, 180], a: [0.5, 0.9], cj: 4 });
+  flush(0);
+  // folds: charcoal in the valleys, the hand restating them
+  for (let k = 0; k < 9; k++) {
+    const x0 = peg[0] + (k - 4) * 42 + gauss() * 8, pts = [];
+    for (let y = peg[1] + 140; y < peg[1] + 960; y += 40) pts.push([x0 + (x0 - peg[0]) * (y - peg[1]) / 1500 + Math.sin(y / 160) * 10, y]);
+    stroke(CH, pts, { w: rr(6, 12), col: '#0e0c06', a: rr(0.45, 0.75), wob: 3, tin: 0.2, tout: 0.4 });
+  }
+  // wet sheen: chalk streaks down the lit folds, drips off the hem
+  for (let k = 0; k < 12; k++) {
+    const x0 = peg[0] + rr(60, 200), y0 = peg[1] + rr(150, 760);
+    stroke(WC, [[x0, y0], [x0 + rr(-3, 3), y0 + rr(50, 180)]], { w: rr(1.8, 3.5), col: '#b8d8cc', a: rr(0.3, 0.6), wob: 1.5, tin: 0.2, tout: 0.5 });
+  }
+  // rim on the window side, broken
+  const rim = poly.filter(p => p[0] > peg[0] + 120);
+  for (let i = 0; i < rim.length - 5; i += ri(4, 8)) stroke(WC, rim.slice(i, i + ri(4, 7)).map(p => [p[0] - 5, p[1]]), { w: rr(2.5, 4.5), col: '#a8c8b8', a: rr(0.4, 0.75), wob: 1, tin: 0.2, tout: 0.3 });
+  for (let k = 0; k < 7; k++) { const x0 = peg[0] + rr(-150, 190), y0 = peg[1] + rr(980, 1040); stroke(WC, [[x0, y0], [x0, y0 + rr(20, 70)]], { w: rr(2, 3.5), col: '#c8e8e0', a: 0.6, wob: 0.5, tin: 0.4, tout: 0.2 }); }
+  // contour, lost where the dark swallows it
+  for (let i = 0; i < poly.length - 8; i += ri(5, 9)) { const seg = poly.slice(i, i + ri(6, 10)); if (R() < 0.75) stroke(CP, seg, { w: rr(2.5, 4), col: '#1a1608', a: rr(0.5, 0.85), wob: 1.5, tin: 0.2, tout: 0.3 }); }
+  // the sou'wester on the peg
+  const hat = []; for (let i = 0; i <= 24; i++) { const t = Math.PI + i / 24 * Math.PI; hat.push([peg[0] + Math.cos(t) * 120, peg[1] - 10 + Math.sin(t) * 95]); }
+  hat.push([peg[0] + 150, peg[1] + 10]); hat.push([peg[0] - 150, peg[1] + 10]);
+  paintField(PA, [peg[0] - 160, peg[1] - 120, 320, 150], 160, { col: (x, y) => inPoly(hat, x, y) ? mix(hex('#1c1a0c'), hex('#6a5e22'), clamp((x - peg[0] + 120) / 240, 0, 1) * 0.9) : null, ang: () => 0.2, w: [8, 18], len: [30, 80], a: [0.6, 0.95] });
+  flush(0);
+  stroke(CP, hat.slice(0, 25), { w: 3.5, col: '#1a1608', a: 0.8, wob: 1.2 });
+  stroke(CP, [[peg[0] - 160, peg[1] + 12], [peg[0], peg[1] + 4], [peg[0] + 162, peg[1] + 14]], { w: 4, col: '#1a1608', a: 0.85, wob: 1.5 });
+  stroke(WC, [[peg[0] + 40, peg[1] - 98], [peg[0] + 100, peg[1] - 60]], { w: 3.5, col: '#b8d8c8', a: 0.55, wob: 1 });
+  flush(0);
+}
+function drawBarometer() {
+  // a ship's barometer on the curved wall, its needle fallen all the way round
+  const C = [3712, 640], r = 118;
+  const ring = (rad, col, w, a) => { const pts = []; const a0 = rr(0, 1); for (let i = 0; i <= 40; i++) { const t = a0 + i / 37 * TAU; const ex = 0.88, tilt = 0.08, x = Math.cos(t) * rad * ex, y = Math.sin(t) * rad; pts.push([C[0] + x * Math.cos(tilt) - y * Math.sin(tilt), C[1] + x * Math.sin(tilt) + y * Math.cos(tilt)]); } stroke(CP, pts, { w, col, a, wob: 2.2, tin: 0.1, tout: 0.2 }); };
+  // the wall curves away: the dial is an oval, a little tilted
+  const ex = 0.88, tilt = 0.08;
+  const E = (t, rad) => { const x = Math.cos(t) * rad * ex, y = Math.sin(t) * rad; return [C[0] + x * Math.cos(tilt) - y * Math.sin(tilt), C[1] + x * Math.sin(tilt) + y * Math.cos(tilt)]; };
+  const blobFill = (rad, col) => { const x = SM.x; x.fillStyle = col; x.beginPath(); for (let i = 0; i <= 40; i++) { const p = E(i / 40 * TAU, rad * (1 + n1(i * 0.4, rad) * 0.015)); i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1]); } x.fill(); grow(SM, C[0] - rad, C[1] - rad, C[0] + rad, C[1] + rad); };
+  blobFill(r + 4, '#3a2610'); blobFill(r - 22, '#585244');
+  flush(1.5, 0.25);
+  for (let k = 0; k < 14; k++) { const a0 = Math.PI * rr(0.9, 1.4), pts = []; for (let j = 0; j <= 8; j++) { const t = a0 + j / 8 * 0.9; pts.push([C[0] + Math.cos(t) * (r - 10), C[1] + Math.sin(t) * (r - 10)]); } stroke(PA, pts.map(p => [C[0] + (p[0] - C[0]) * 0.88, p[1]]), { w: 10, col: '#b8803a', a: 0.6, wob: 0.6 }); }
+  flush(0);
+  ring(r, '#2a1806', 4, 0.8); ring(r - 22, '#3a2410', 3, 0.7);
+  for (let i = 0; i < 28; i++) { const t = Math.PI * 0.75 + i / 27 * Math.PI * 1.5 + gauss() * 0.01; const k = 0.88; stroke(CP, [[C[0] + Math.cos(t) * (r - 30) * k, C[1] + Math.sin(t) * (r - 30)], [C[0] + Math.cos(t) * (r - (i % 3 ? 40 : 48)) * k, C[1] + Math.sin(t) * (r - (i % 3 ? 40 : 48))]], { w: 2, col: '#1a1408', a: 0.75, wob: 0.3 }); }
+  const na = Math.PI * 0.85;
+  stroke(CP, [[C[0] - Math.cos(na) * 20, C[1] - Math.sin(na) * 20], [C[0] + Math.cos(na) * (r - 34), C[1] + Math.sin(na) * (r - 34)]], { w: 3.5, col: '#101010', a: 0.95, wob: 0.3, tin: 0.05, tout: 0.4 });
+  stroke(CP, [[C[0] + Math.cos(na + 0.6) * (r - 50), C[1] + Math.sin(na + 0.6) * (r - 50)], [C[0], C[1]]], { w: 2, col: '#8a5a20', a: 0.8, wob: 0.3 });
+  stroke(WC, [[C[0] - r * 0.55, C[1] - r * 0.6], [C[0] - r * 0.2, C[1] - r * 0.82]], { w: 5, col: '#ffe0b0', a: 0.6, wob: 0.6, swell: 0.5 });
+  flush(0);
+}
+function drawBlanketFlap() {
+  // one corner of the blanket slid off the fold and hangs over the edge of the sill
+  const top = OPEN.b + 2;
+  const flap = [[760, top - 30], [1240, top - 22], [1210, top + 110], [1110, top + 210], [980, top + 236], [840, top + 190], [770, top + 90]];
+  const poly = catmull(flap.concat([flap[0]]), 8);
+  const fc = (x, y) => inPoly(poly, x, y) ? mix(hex('#141634'), hex('#2e3670'), clamp(1 - (y - top) / 200, 0, 1) * 0.8) * 1 : null;
+  paintField(SM, [740, top - 40, 520, 300], 160, { col: fc, ang: () => Math.PI / 2, w: [24, 40], len: [60, 140], a: [0.9, 1] });
+  flush(3, 0.2);
+  paintField(PA, [740, top - 40, 520, 300], 340, { col: fc, ang: (x) => Math.PI / 2 + (x - 1000) / 1200, angJ: 0.06, w: [8, 18], len: [40, 100], a: [0.6, 0.9] });
+  flush(0);
+  for (let k = 0; k < 5; k++) { const x0 = 800 + k * 92, pts = []; for (let y = top - 10; y < top + 200; y += 30) pts.push([x0 + (y - top) * (k - 2) * 0.12 + gauss() * 2, y]); stroke(CP, pts, { w: 3, col: k % 2 ? '#8a3424' : '#9a7a40', a: 0.55, wob: 2 }); }
+  stroke(CP, [[800, top + 60], [1000, top + 64], [1200, top + 58]], { w: 3, col: '#8a3424', a: 0.5, wob: 2 });
+  for (let k = 0; k < 6; k++) { const x0 = rr(800, 1180); stroke(CH, [[x0, top + 10], [x0 + rr(-20, 20), top + rr(120, 200)]], { w: rr(8, 16), col: '#06061a', a: 0.5, wob: 3 }); }
+  for (let i = 0; i < poly.length - 6; i += ri(4, 8)) { const seg = poly.slice(i, i + ri(5, 9)); if (seg[0][1] > top + 20) stroke(CP, seg, { w: rr(2.5, 4), col: '#0c0c22', a: 0.8, wob: 1.5 }); }
+  // fringe off the hem
+  for (let i = 0; i < 40; i++) { const t = R(), p = poly[Math.floor(lerp(poly.length * 0.42, poly.length * 0.8, t))]; if (!p) continue; stroke(CP, [p, [p[0] + gauss() * 6, p[1] + rr(24, 50)]], { w: rr(2.5, 4), col: R() < 0.6 ? '#4a50a0' : '#c04a30', a: 0.85, wob: 1 }); }
+  flush(0);
+}
+function drawSillFrontGlow() {
+  // the lamp's light spills over the nose and reaches the top of the face near the lamp
+  const front = (x) => OPEN.b + Math.sin(x / 300) * 3;
+  for (let i = 0; i < 50; i++) {
+    const x = FLAME[0] + gauss() * 360, y = OPEN.b + 14 + Math.abs(gauss()) * 40;
+    const k = clamp(1 - Math.abs(x - FLAME[0]) / 700, 0, 1) ** 1.5; if (k < 0.05) continue;
+    cloudDab(SM, x, y, rr(80, 160), rr(8, 14), mix(hex('#3a2418'), hex('#b07040'), k), 0.15 + k * 0.3, gauss() * 0.03);
+  }
+  flush(6);
+}
+// ================= THE MUG =================
+const MUG = { x: 2955, top: 1442, base: 1610, rx: 88, ry: 22 };
+function drawMug() {
+  const { x: X, top, base, rx, ry } = MUG;
+  const bodyC = (x, y) => {
+    const u = (x - X) / rx; if (Math.abs(u) > 1) return null;
+    const yt = top + ry * Math.sqrt(1 - u * u), yb = base + ry * Math.sqrt(1 - u * u);
+    if (y < yt - ry * 2 * 0 || y > yb) return null;
+    if (y < top - ry || y > yb) return null;
+    // enamel: warm where it faces the lamp (left), a cel step, cool blue-grey turning away
+    const st = u + (fbm(x / 30, y / 30, 2, 5) - 0.5) * 0.15;
+    let c = st < 0.15 ? mix(hex('#ffe6bc'), hex('#fff6e6'), smooth(-0.9, -0.3, -st) ) : (st < 0.55 ? hex('#b8b4b8') : hex('#56607a'));
+    if (st < -0.6) c = mix(c, hex('#ffcf8a'), 0.5);
+    if (y < yt + 16) c = hex('#1c2a52');                 // navy rim band
+    return c;
+  };
+  const mpoly = []; for (let i = 0; i <= 18; i++) { const t = Math.PI + i / 18 * Math.PI; mpoly.push([X + Math.cos(t) * rx, top + Math.sin(t) * ry]); }
+  for (let i = 0; i <= 18; i++) { const t = i / 18 * Math.PI; mpoly.push([X + Math.cos(t) * rx, base + Math.sin(t) * ry]); }
+  // cast shadow on the sill, thrown away from the lamp
+  ribbon(CH, [[X - 40, base + 14], [X + 120, base + 8], [X + 260, base - 6]], { w: 46, col: hex('#120c10'), a: 0.75, rag: 0.3 });
+  flush(6);
+  withClip(SM, mpoly, () => paintField(SM, [X - rx - 10, top - ry - 10, rx * 2 + 20, base - top + ry * 2 + 20], 180, { col: (x, y) => bodyC(clamp(x, X - rx + 2, X + rx - 2), clamp(y, top, base)) || hex('#b8b4b8'), ang: () => Math.PI / 2, w: [16, 30], len: [40, 100], a: [1, 1], gaps: 0 }));
+  flush(3, 0.12);
+  withClip(PA, mpoly, () => paintField(PA, [X - rx - 10, top - ry - 10, rx * 2 + 20, base - top + ry * 2 + 20], 380, { col: bodyC, ang: () => Math.PI / 2 + gauss() * 0.1, w: [6, 16], len: [20, 60], a: [0.5, 0.9] }));
+  flush(0);
+  // inside of the mug: dark tea with a ring of lamplight
+  const ins = []; for (let i = 0; i <= 30; i++) { const t = i / 30 * TAU; ins.push([X + Math.cos(t) * (rx - 6), top + Math.sin(t) * (ry - 4)]); }
+  paintField(PA, [X - rx, top - ry, rx * 2, ry * 2], 60, { col: (x, y) => inPoly(ins, x, y) ? (y < top - 4 ? hex('#1a1014') : hex('#5a2e16')) : null, ang: () => 0, w: [6, 12], len: [20, 60], a: [0.7, 1] });
+  flush(0);
+  // rim oval, navy, with a chalk catchlight on the near lip
+  const rim = []; for (let i = 0; i <= 36; i++) { const t = i / 36 * TAU; rim.push([X + Math.cos(t) * rx, top + Math.sin(t) * ry]); }
+  stroke(CP, rim, { w: 5, col: '#101a3a', a: 0.9, wob: 0.8, tin: 0.02, tout: 0.05 });
+  stroke(WC, rim.slice(20, 30).map(p => [p[0], p[1] + 2]), { w: 3, col: '#ffffff', a: 0.85, wob: 0.6 });
+  // sides and base
+  stroke(CP, [[X - rx, top + 4], [X - rx - 2, (top + base) / 2], [X - rx + 1, base - 6]], { w: 3, col: '#a07850', a: 0.6, wob: 2.5, tin: 0.3, tout: 0.3 });
+  stroke(CP, [[X + rx, top], [X + rx + 2, (top + base) / 2], [X + rx - 1, base]], { w: 5, col: '#141a2e', a: 0.85, wob: 2.5, swell: 0.6 });
+  stroke(CP, [[X + rx - 3, top + 30], [X + rx + 1, base - 20]], { w: 2.5, col: '#141a2e', a: 0.5, wob: 3 });
+  hatchArea(CP, [X + rx * 0.35, top, rx * 0.65, base - top], 40, { ang: 1.35, sp: 5, len: 40, count: 6, w: 2.2, col: '#2a3048', a: 0.8, field: (x, y) => (x - X) / rx > 0.4 && (x - X) / rx < 0.98 && y > top + 18 && y < base + 6 ? 1 : 0 });
+  stroke(WC, [[X - rx * 0.62, top + 30], [X - rx * 0.64, (top + base) / 2], [X - rx * 0.6, base - 14]], { w: 7, col: '#fffaf0', a: 0.85, wob: 0.8, swell: 0.4 });
+  const bot = []; for (let i = 0; i <= 18; i++) { const t = i / 18 * Math.PI; bot.push([X + Math.cos(t) * rx, base + Math.sin(t) * ry]); }
+  stroke(CP, bot, { w: 5, col: '#101a3a', a: 0.85, wob: 1 });
+  // handle: a C on the shadow side
+  const hd = []; for (let i = 0; i <= 16; i++) { const t = -Math.PI / 2 + i / 16 * Math.PI; hd.push([X + rx - 4 + Math.cos(t) * 62, (top + base) / 2 - 4 + Math.sin(t) * 56]); }
+  stroke(PA, hd, { w: 20, col: '#4a5268', a: 0.95, wob: 1 });
+  stroke(CP, hd.map(p => [p[0] + 8, p[1]]), { w: 4, col: '#101a3a', a: 0.8, wob: 1 });
+  stroke(CP, hd.map(p => [p[0] - 9, p[1]]), { w: 3, col: '#101a3a', a: 0.6, wob: 1 });
+  // chips: black iron showing through, ragged edges, a white lip on each
+  const chip = (cx, cy, r) => {
+    const pts = []; for (let i = 0; i <= 9; i++) { const t = i / 9 * TAU; pts.push([cx + Math.cos(t) * r * rr(0.6, 1.2), cy + Math.sin(t) * r * rr(0.5, 1.0)]); }
+    paintField(CH, [cx - r * 1.5, cy - r * 1.5, r * 3, r * 3], 12, { col: (x, y) => inPoly(pts, x, y) ? hex('#0a0a12') : null, ang: () => 0.5, w: [3, 6], len: [6, 14], a: [0.9, 1] });
+    stroke(WC, pts.slice(5, 9).map(p => [p[0], p[1] - 2]), { w: 1.6, col: '#fff6e6', a: 0.7, wob: 0.4 });
+  };
+  chip(X - 34, top + 8, 20); chip(X + 52, top + 12, 13); chip(X - 46, 1545, 24); chip(X + 18, 1505, 10); chip(X + 66, 1588, 15); chip(X - 70, 1600, 12);
+  flush(0);
+  // steam: two lazy chalk wisps, nearly gone
+  for (let k = 0; k < 3; k++) {
+    const pts = []; const s = R() * 100; let x = X + rr(-30, 30);
+    for (let y = top - 20; y > top - 360; y -= 14) { x += n1((top - y) * 0.012, s) * 9 + 2; pts.push([x, y]); }
+    stroke(WC, pts, { w: rr(5, 10), col: '#e8e4dc', a: 0.16, wob: 2, tin: 0.3, tout: 0.6, swell: 0.6 });
+  }
+  flush(0);
+}
+function drawLampLightOver() {
+  // a last warm breath over everything the lamp touches, rubbed in
+  for (let i = 0; i < 70; i++) {
+    const a = R() * TAU, r = Math.pow(R(), 0.7) * 900;
+    const x = FLAME[0] + Math.cos(a) * r, y = FLAME[1] + 150 + Math.sin(a) * r * 0.6;
+    if (y < WIN.b - 100 && x > WIN.l && x < WIN.r) continue;
+    cloudDab(SM, x, y, rr(80, 180), rr(40, 90), hex('#ffb050'), 0.08 * (1 - r / 900), rr(0, 1));
+  }
+  flush(18);
+}
+
+// ================= FINISHING: where the hand stopped, ghosts, smudges, lifts =================
+function liftMask(drawMask, strength) {
+  TMPX.clearRect(0, 0, W, H);
+  TMPX.fillStyle = '#fff'; TMPX.strokeStyle = '#fff';
+  drawMask(TMPX);
+  const m = TMPX.getImageData(0, 0, W, H).data;
+  const img = CTX.getImageData(0, 0, W, H), d = img.data;
+  for (let i = 0, k = 0; k < W * H; k++, i += 4) {
+    const a = m[i + 3]; if (a < 3) continue;
+    const t = TOOTH[k], q = k * 3, s = (a / 255) * strength * (0.55 + 0.45 * t);
+    d[i] += (PAPERPIX[q] - d[i]) * s; d[i + 1] += (PAPERPIX[q + 1] - d[i + 1]) * s; d[i + 2] += (PAPERPIX[q + 2] - d[i + 2]) * s;
+  }
+  CTX.putImageData(img, 0, 0);
+  TMPX.clearRect(0, 0, W, H);
+}
+function finish() {
+  // 1. the margins: the drawing stops short of the sheet edge, raggedly, as a hand stops
+  liftMask((x) => {
+    x.filter = 'blur(9px)';
+    const blob = (pts) => { x.beginPath(); x.moveTo(pts[0][0], pts[0][1]); for (const p of pts) x.lineTo(p[0], p[1]); x.closePath(); x.fill(); };
+    // the corners were never finished: ragged fans of bare paper
+    const corner = (cx, cy, rx, ry, a0, a1, seed) => { const pts = [[cx, cy]]; for (let i = 0; i <= 30; i++) { const t = a0 + (a1 - a0) * i / 30; const r = 0.6 + 0.4 * (n1(i * 0.5, seed) * 0.5 + 0.5) + (R() < 0.15 ? -0.15 : 0); pts.push([cx + Math.cos(t) * rx * r, cy + Math.sin(t) * ry * r]); } blob(pts); };
+    corner(W, H, 600, 170, Math.PI, Math.PI * 1.5, 37);
+    x.filter = 'none';
+  }, 0.8);
+  // loose strokes that ran past where the area was finished
+  for (let i = 0; i < 26; i++) {
+    const side = ri(0, 3);
+    const x = side === 0 ? rr(0, 140) : side === 1 ? rr(W - 160, W) : rr(0, W);
+    const y = side === 2 ? rr(0, 110) : side === 3 ? rr(H - 150, H) : rr(0, H);
+    hatchPatch(CH, x, y, { ang: side < 2 ? 1.35 + gauss() * 0.2 : 0.4 + gauss() * 0.3, sp: 8, len: rr(60, 140), count: ri(3, 7), w: rr(4, 9), col: '#0a0b12', a: rr(0.25, 0.5), curve: 0.3 });
+  }
+  flush(0);
+  // 2. ghost construction lines: the perspective of the embrasure, the horizon, the cat's ovals, the lamp's axis
+  const ghost = (pts, col = '#8a96b8', a = 0.28, w = 2.2) => {
+    const dense = catmull(pts, 10);
+    let i = 0;
+    while (i < dense.length - 2) {
+      const n = ri(10, 40), seg = dense.slice(Math.max(0, i - ri(0, 3)), i + n);
+      if (seg.length > 2 && R() < 0.85) stroke(CP, seg.map(p => [p[0] + gauss() * 1.5, p[1] + gauss() * 1.5]), { w: w * rr(0.7, 1.3), col, a: a * rr(0.6, 1.2), wob: 3.5, wf: 0.02, tin: 0.2, tout: 0.3, step: 8 });
+      i += n;
+    }
+  };
+  ghost([[WIN.l - 62, WIN.b], [60, 2120]]); ghost([[WIN.r + 62, WIN.b], [3790, 2110]]);
+  ghost([[WIN.l - 62, WIN.t - 62], [120, 30]]); ghost([[WIN.r + 62, WIN.t - 62], [3740, 40]]);
+  ghost([[90, HOR + 4], [WIN.l - 40, HOR + 1]], '#7a88a8', 0.22); ghost([[WIN.r + 40, HOR - 2], [3760, HOR + 3]], '#7a88a8', 0.22);
+  const ov = (cx, cy, rx, ry, rot, col, a) => { const pts = []; const a0 = rr(0, TAU); for (let i = 0; i <= 44; i++) { const t = a0 + i / 40 * TAU; const x = Math.cos(t) * rx, y = Math.sin(t) * ry; pts.push([cx + x * Math.cos(rot) - y * Math.sin(rot), cy + x * Math.sin(rot) + y * Math.cos(rot)]); } ghost(pts, col, a, 2.4); };
+  ov(1420, 1430, 560, 300, -0.03, '#d07848', 0.32); ov(1880, 1482, 180, 156, 0.25, '#d07848', 0.3);
+  ov(1062, 1470, 250, 220, 0.2, '#d07848', 0.22);
+  ghost([[LAMP.x, 930], [LAMP.x + 2, 1700]], '#e0a060', 0.25);
+  ghost([[LAMP.x - 140, LAMP.foot], [LAMP.x + 150, LAMP.foot + 2]], '#e0a060', 0.25);
+  flush(0);
+  // 3. finger smudges: the horizon haze, the glow, the blanket's shadow, a cloud dragged by the wind
+  for (let i = 0; i < 10; i++) fingerSmear(rr(WIN.l + 100, WIN.r - 100), HOR + rr(-30, 20), rr(-140, -60), rr(-6, 6), rr(20, 34), 0.55);
+  for (let i = 0; i < 8; i++) { const a = rr(0, TAU), r = rr(160, 280); fingerSmear(FLAME[0] + Math.cos(a) * r, FLAME[1] + Math.sin(a) * r, Math.cos(a) * 80, Math.sin(a) * 80, 28, 0.5); }
+  for (let i = 0; i < 6; i++) fingerSmear(rr(WIN.l + 200, 1800), rr(WIN.t + 40, HOR - 120), rr(-200, -120), rr(-30, 10), rr(26, 40), 0.5);
+  for (let i = 0; i < 5; i++) fingerSmear(rr(820, 1100), rr(1640, 1760), rr(-90, -40), rr(-6, 10), 30, 0.5);
+  // 4. kneaded-eraser lifts: rain pulled out of the beam, a wipe across the glass
+  for (let i = 0; i < 40; i++) {
+    const x = rr(WIN.l + 30, WIN.r - 30), y = rr(HOR + 40, WIN.b - 160), l = rr(60, 200), a = Math.PI * rr(0.74, 0.8);
+    if (beamI(x, y) > 0.1 || burstI(x, y) > 0.1) continue;
+    erase([[x, y], [x + Math.cos(a) * l * 0.5 + gauss() * 3, y + Math.sin(a) * l * 0.5], [x + Math.cos(a) * l, y + Math.sin(a) * l]], rr(2.5, 5), 0.5);
+  }
+  for (let i = 0; i < 18; i++) {
+    const x = rr(1600, 2400), y = rr(WIN.t + 30, HOR - 80), l = rr(80, 220), a = Math.PI * 0.77;
+    if (beamI(x, y) > 0.05) continue;
+    erase([[x, y], [x + Math.cos(a) * l, y + Math.sin(a) * l]], rr(2.5, 4.5), 0.45);
+  }
+  // 5. the test strokes in the corner where the sticks were tried first
+  const tests = ['#ffb44f', '#8a5ac0', '#2f7f86', '#e8f0ee', '#c04a30', '#f09040'];
+  tests.forEach((c, i) => ribbon(PA, [[W - 520 + i * 62, H - 70 + gauss() * 4], [W - 486 + i * 62, H - 104 + gauss() * 4]], { w: rr(14, 22), col: hex(c), a: rr(0.6, 0.9), rag: 0.3, streaks: 0, gaps: 1, tin: 0.1, tout: 0.3 }));
+  flush(0);
+}
+
+// ================= MAIN =================
+makePaper();
+drawSky();
+drawLightning();
+drawSea();
+drawRocksAndSpray();
+drawBeamAndAirRain();
+drawGlassRain();
+drawFrame();
+drawStone();
+drawSill();
+drawLampGlowBehind();
+drawBarometer();
+drawBlanket();
+drawSillFrontGlow();
+drawFringe();
+drawLogbook();
+drawCat();
+drawCatFace();
+drawCatShadowHatch();
+drawCatContour('flicks');
+drawLamp();
+drawLampCrisp();
+drawLampBloom();
+drawMug();
+drawLampLightOver();
+finish();
+
+})();
+</script>
+</body></html>

@@ -1,0 +1,16 @@
+{
+  "label": "Claude Sonnet 5.6 (next)",
+  "model": "claude-sonnet-5-6",
+  "harness": "claude-code",
+  "reasoning_effort": "xhigh",
+  "date": "2026-12-02",
+  "category": "interactive-web",
+  "build_time_minutes": null,
+  "hardware": "",
+  "entry_html": "octopus.svg",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [],
+  "media": [],
+  "source_links": [],
+  "notes": "Self-contained SMIL animated octopus-on-unicycle SVG (1920x1080 seamless loop)."
+}

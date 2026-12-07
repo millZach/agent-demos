@@ -1,0 +1,16 @@
+{
+  "label": "Claude Sonnet 5.5 (xhigh)",
+  "model": "claude-sonnet-5-5",
+  "harness": "claude-code",
+  "reasoning_effort": "xhigh",
+  "date": "2026-12-02",
+  "category": "3d-webgl",
+  "build_time_minutes": null,
+  "hardware": "",
+  "entry_html": "index.html",
+  "thumbnail": "",
+  "stills": [],
+  "media": [],
+  "source_links": [],
+  "notes": "Single-file playable top-down zombie shooter with procedural visuals and WebAudio SFX."
+}

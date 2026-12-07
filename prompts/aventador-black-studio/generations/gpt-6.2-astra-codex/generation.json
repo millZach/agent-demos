@@ -1,0 +1,23 @@
+{
+  "label": "GPT-6.2 Astra (max)",
+  "model": "gpt-6.2-astra",
+  "harness": "codex",
+  "reasoning_effort": "max",
+  "date": "2026-11-21",
+  "category": "video-blender",
+  "build_time_minutes": null,
+  "hardware": "",
+  "entry_html": "",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "stills/contact-sheet.jpg"
+  ],
+  "media": [
+    {
+      "label": "Final MP4",
+      "path": "final.mp4"
+    }
+  ],
+  "source_links": [],
+  "notes": "25-second procedural Blender film showcasing a Lamborghini Aventador in a moody black studio with engine audio."
+}

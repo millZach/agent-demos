@@ -1,0 +1,23 @@
+{
+  "label": "Claude Fable 5.2 (high)",
+  "model": "claude-fable-5-2",
+  "harness": "claude-code",
+  "reasoning_effort": "high",
+  "date": "2026-11-13",
+  "category": "video-blender",
+  "build_time_minutes": null,
+  "hardware": "",
+  "entry_html": "",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "stills/contact-sheet.jpg"
+  ],
+  "media": [
+    {
+      "label": "Final MP4",
+      "path": "final.mp4"
+    }
+  ],
+  "source_links": [],
+  "notes": "Procedural Blender physics animation slicing a scored pink soap bar into 1,500 tumbling cubes on pale stone."
+}

@@ -1,0 +1,16 @@
+{
+  "label": "Claude Fable 5.2 (xhigh)",
+  "model": "claude-fable-5-2",
+  "harness": "claude-code",
+  "reasoning_effort": "xhigh",
+  "date": "2026-11-18",
+  "category": "interactive-web",
+  "build_time_minutes": null,
+  "hardware": "",
+  "entry_html": "drawing.html",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [],
+  "media": [],
+  "source_links": [],
+  "notes": "Self-contained 3840x2160 procedural JavaScript canvas drawing with seeded RNG."
+}

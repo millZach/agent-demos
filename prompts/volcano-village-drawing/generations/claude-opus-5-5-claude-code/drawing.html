@@ -1,0 +1,1128 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>The Moment His Feet Stop</title>
+<style>html,body{margin:0;background:#161412}canvas{display:block;max-width:100vw;max-height:100vh;margin:auto}</style>
+</head><body>
+<canvas id="art" width="3840" height="2160"></canvas>
+<script id="draw">
+(() => {
+"use strict";
+const W = 3840, H = 2160, N = W * H;
+const cv = document.getElementById('art');
+const ctx = cv.getContext('2d');
+const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+
+// ---------------------------------------------------------------- random
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+let rnd = mulberry32(0x5EED1117);
+const R = (a, b) => a + (b - a) * rnd();
+const gauss = () => { let u = 0; while (!u) u = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(6.2831853 * rnd()); };
+const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const sst = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const PI = Math.PI, TAU = PI * 2;
+
+// ---------------------------------------------------------------- noise
+const PERM = new Uint8Array(512);
+{ const p = []; for (let i = 0; i < 256; i++) p.push(i); for (let i = 255; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); const t = p[i]; p[i] = p[j]; p[j] = t; } for (let i = 0; i < 512; i++) PERM[i] = p[i & 255]; }
+const GV = new Float32Array(256); for (let i = 0; i < 256; i++) GV[i] = rnd() * 2 - 1;
+function n2(x, y) {
+  const xi = Math.floor(x), yi = Math.floor(y); let xf = x - xi, yf = y - yi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const X = xi & 255, Y = yi & 255;
+  const a = GV[PERM[X + PERM[Y]]], b = GV[PERM[X + 1 + PERM[Y]]], c = GV[PERM[X + PERM[Y + 1]]], d = GV[PERM[X + 1 + PERM[Y + 1]]];
+  return a + (b - a) * u + (c - a + (a - b + d - c) * u) * v;
+}
+const fbm = (x, y, o = 4) => { let s = 0, a = 0.5, f = 1; for (let i = 0; i < o; i++) { s += a * n2(x * f, y * f); f *= 2.03; a *= 0.5; } return s; };
+
+// value noise on a coarse grid, smoothly interpolated over the whole sheet (added into out)
+function gridField(out, cell, amp, aniso = 1) {
+  const cx = cell * aniso, gw = Math.ceil(W / cx) + 2, gh = Math.ceil(H / cell) + 2;
+  const g = new Float32Array(gw * gh); for (let i = 0; i < g.length; i++) g[i] = rnd() * 2 - 1;
+  for (let y = 0; y < H; y++) {
+    const fy = y / cell, iy = fy | 0; let ty = fy - iy; ty = ty * ty * (3 - 2 * ty);
+    const r0 = iy * gw, r1 = r0 + gw, row = y * W;
+    for (let x = 0; x < W; x++) {
+      const fx = x / cx, ix = fx | 0; let tx = fx - ix; tx = tx * tx * (3 - 2 * tx);
+      const a = g[r0 + ix], b = g[r0 + ix + 1], c = g[r1 + ix], d = g[r1 + ix + 1];
+      const top = a + (b - a) * tx, bot = c + (d - c) * tx;
+      out[row + x] += amp * (top + (bot - top) * ty);
+    }
+  }
+}
+
+// ---------------------------------------------------------------- paper (kozo)
+// texture maps are kept as bytes; one float scratch buffer is reused while building them
+const T = new Uint8Array(N);   // tooth height
+const M = new Uint8Array(N);   // baren mottle
+const WG = new Uint8Array(N);  // wood grain of the blocks
+const FB = new Uint8Array(N);  // long paper fibres
+const TMP = new Float32Array(N);
+const readRed = (cv, out) => { const g = cv.getContext('2d'); for (let y0 = 0; y0 < H; y0 += 256) { const h = Math.min(256, H - y0), d = g.getImageData(0, y0, W, h).data, o = y0 * W; for (let i = 0, n = W * h; i < n; i++) out[o + i] = d[i * 4]; } cv.width = 1; cv.height = 1; };
+{
+  // fine tooth: per-pixel noise blurred once
+  const t0 = new Uint8Array(N); for (let i = 0; i < N; i++) t0[i] = rnd() * 255;
+  TMP.fill(0);
+  for (let y = 1; y < H - 1; y++) { const r = y * W; for (let x = 1; x < W - 1; x++) { const i = r + x; TMP[i] = (t0[i] * 2 + t0[i - 1] + t0[i + 1] + t0[i - W] + t0[i + W]) / 1530; } }
+  gridField(TMP, 2.6, 0.22); gridField(TMP, 7, 0.16); gridField(TMP, 22, 0.1, 1.6);
+  // fibres drawn on their own canvas
+  const fc = mk(W, H), f = fc.getContext('2d');
+  f.lineCap = 'round';
+  for (let k = 0; k < 7000; k++) {
+    const long = k < 1500;
+    let x = R(-50, W + 50), y = R(-50, H + 50), a = R(0, TAU), da = R(-0.06, 0.06);
+    const len = long ? R(140, 600) : R(14, 110), steps = Math.max(3, len / 16 | 0);
+    f.strokeStyle = `rgba(255,255,255,${long ? (rnd() < 0.2 ? R(0.45, 0.8) : R(0.1, 0.35)) : R(0.08, 0.35)})`;
+    f.lineWidth = long ? R(0.6, 1.6) : R(0.5, 1.1);
+    f.beginPath(); f.moveTo(x, y);
+    for (let s = 0; s < steps; s++) { da += R(-0.03, 0.03); a += da + R(-0.07, 0.07); x += Math.cos(a) * len / steps; y += Math.sin(a) * len / steps; f.lineTo(x, y); }
+    f.stroke();
+  }
+  readRed(fc, FB);
+  // normalise tooth
+  let mean = 0; for (let i = 0; i < N; i++) mean += TMP[i]; mean /= N;
+  let v = 0; for (let i = 0; i < N; i += 7) v += (TMP[i] - mean) ** 2; const sd = Math.sqrt(v / (N / 7));
+  for (let i = 0; i < N; i++) T[i] = 255 * clamp01(0.5 + (TMP[i] - mean) / sd * 0.17 + FB[i] / 255 * 0.1);
+  // baren mottle: blotches plus rubbing arcs
+  TMP.fill(0); gridField(TMP, 260, 0.55, 1.5); gridField(TMP, 70, 0.22, 1.3); gridField(TMP, 6, 0.3); gridField(TMP, 2.2, 0.22);
+  const bc = mk(W, H), b = bc.getContext('2d');
+  b.lineCap = 'round';
+  for (let k = 0; k < 2200; k++) {
+    const r = R(25, 140), x = R(0, W), y = R(0, H), a0 = R(0, TAU);
+    b.strokeStyle = `rgba(255,255,255,${R(0.02, 0.07)})`; b.lineWidth = R(5, 22);
+    b.beginPath(); b.arc(x, y, r, a0, a0 + R(0.5, 2.2)); b.stroke();
+  }
+  readRed(bc, M);
+  for (let i = 0; i < N; i++) M[i] = 255 * clamp01(0.5 + TMP[i] * 0.6 + M[i] / 255 * 0.12);
+  // wood grain: warped horizontal lines with varying pitch
+  TMP.fill(0); gridField(TMP, 260, 90, 3); gridField(TMP, 55, 12, 2.5);
+  const pitch = new Float32Array(N); gridField(pitch, 170, 0.05, 2);
+  for (let y = 0; y < H; y++) { const r = y * W; for (let x = 0; x < W; x++) { const i = r + x; const s = Math.sin((y + TMP[i]) * (0.1 + pitch[i])); const gate = sst(-0.25, 0.35, n2(x * 0.0035, y * 0.012 + 40)); WG[i] = 255 * (sst(0.74, 1, s) * (0.25 + 0.75 * gate) + sst(0.94, 1, -s) * 0.3 * gate); } }
+}
+
+// paper colour into the pixel buffer
+const img = ctx.createImageData(W, H), D = img.data;
+const P0 = new Uint8ClampedArray(N * 3);
+{
+  const mot = TMP; mot.fill(0); gridField(mot, 140, 1, 1.5); gridField(mot, 35, 0.4);
+  for (let i = 0; i < N; i++) {
+    const m = mot[i] * 7, fb = FB[i] / 255 * 3.5, t = (T[i] / 255 - 0.5) * 9;
+    const j = i * 4;
+    D[j] = 233 + m + fb + t; D[j + 1] = 219 + m * 0.9 + fb + t; D[j + 2] = 189 + m * 0.7 + fb * 0.8 + t; D[j + 3] = 255;
+    P0[i * 3] = D[j]; P0[i * 3 + 1] = D[j + 1]; P0[i * 3 + 2] = D[j + 2];
+  }
+  // bark flecks and darker inclusions in the kozo
+  for (let k = 0; k < 1700; k++) {
+    const x = R(0, W) | 0, y = R(0, H) | 0, len = R(2, 14), a = R(0, TAU), dk = R(25, 70);
+    for (let s = 0; s < len; s++) { const xx = (x + Math.cos(a) * s) | 0, yy = (y + Math.sin(a) * s) | 0; if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue; const j = (yy * W + xx) * 4; D[j] -= dk; D[j + 1] -= dk * 1.05; D[j + 2] -= dk * 1.1; }
+  }
+}
+
+// ---------------------------------------------------------------- layers + compositing
+const L = mk(W, H), lc = L.getContext('2d');
+const L2 = mk(W, H), l2 = L2.getContext('2d');
+lc.lineCap = 'round'; lc.lineJoin = 'round';
+const clr = () => { lc.setTransform(1, 0, 0, 1, 0, 0); lc.globalCompositeOperation = 'source-over'; lc.clearRect(0, 0, W, H); };
+// print the layer's coverage onto the sheet as one pigment
+function ink(rgb, o = {}) {
+  const k = o.k ?? 1, grain = o.grain ?? 0.4, soft = o.soft ?? 0.2, mot = o.mottle ?? 0.14, wood = o.wood ?? 0, fib = o.fiber ?? 0.035, mode = o.mode || 'mul';
+  let src = lc;
+  if (o.blur) { l2.clearRect(0, 0, W, H); l2.filter = `blur(${o.blur}px)`; l2.drawImage(L, 0, 0); l2.filter = 'none'; src = l2; }
+  let [x0, y0, x1, y1] = o.box || [0, 0, W, H];
+  x0 = Math.max(0, x0 | 0); y0 = Math.max(0, y0 | 0); x1 = Math.min(W, Math.ceil(x1)); y1 = Math.min(H, Math.ceil(y1));
+  const bw = x1 - x0, bh = y1 - y0; if (bw <= 0 || bh <= 0) return;
+  const cr = rgb[0] / 255, cg = rgb[1] / 255, cb = rgb[2] / 255, q = 1 / 255;
+  const mt = mot * q, wd = wood * q, fbk = fib * q;
+  for (let s0 = 0; s0 < bh; s0 += 160) {
+    const sh = Math.min(160, bh - s0), ld = src.getImageData(x0, y0 + s0, bw, sh).data;
+    for (let y = 0; y < sh; y++) {
+      let li = y * bw * 4 + 3, i = (y + y0 + s0) * W + x0;
+      for (let x = 0; x < bw; x++, li += 4, i++) {
+        let a = ld[li]; if (a === 0) continue;
+        a = a * q * k; if (a > 1) a = 1;
+        const t = T[i] * q;
+        let dd = (t - (1 - a) + soft) / (2 * soft); dd = dd < 0 ? 0 : dd > 1 ? 1 : dd * dd * (3 - 2 * dd);
+        let d = a + (dd * (0.3 + 0.7 * a) - a) * grain;
+        d *= (1 - mt * M[i]) * (1 - wd * WG[i]) * (1 - fbk * FB[i]);
+        if (d <= 0) continue;
+        const j = i * 4;
+        if (mode === 'mul') { D[j] *= 1 - d * (1 - cr); D[j + 1] *= 1 - d * (1 - cg); D[j + 2] *= 1 - d * (1 - cb); }
+        else if (mode === 'over') { D[j] += (rgb[0] - D[j]) * d; D[j + 1] += (rgb[1] - D[j + 1]) * d; D[j + 2] += (rgb[2] - D[j + 2]) * d; }
+        else if (mode === 'erase') { const p = i * 3; D[j] += (P0[p] - D[j]) * d; D[j + 1] += (P0[p + 1] - D[j + 1]) * d; D[j + 2] += (P0[p + 2] - D[j + 2]) * d; }
+      }
+    }
+  }
+}
+
+// ---------------------------------------------------------------- marks
+let WARP = null;
+const wp = P => WARP ? P.map(WARP) : P;
+function dens(pts, closed = true, step = 4) { const out = [], n = pts.length, m = closed ? n : n - 1; for (let i = 0; i < m; i++) { const a = pts[i], b = pts[(i + 1) % n], k = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step)); for (let j = 0; j < k; j++) out.push([lerp(a[0], b[0], j / k), lerp(a[1], b[1], j / k)]); } if (!closed) out.push(pts[n - 1].slice()); return out; }
+// a straight-edged cut (roofs, walls, timbers): corners stay sharp, edges wander a little
+function cut(c, pts, a = 1, amp = 1, freq = 0.08) { poly(c, roughen(dens(pts, true, 4), amp, freq, true), a); }
+function crSpline(pts, closed = false, step = 3) {
+  const n = pts.length; if (n < 2) return pts.map(p => p.slice());
+  const out = [], get = i => closed ? pts[(i + n) % n] : pts[Math.max(0, Math.min(n - 1, i))];
+  const segs = closed ? n : n - 1;
+  for (let i = 0; i < segs; i++) {
+    const p0 = get(i - 1), p1 = get(i), p2 = get(i + 1), p3 = get(i + 2);
+    const m = Math.max(1, Math.ceil(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) / step));
+    for (let k = 0; k < m; k++) {
+      const t = k / m, t2 = t * t, t3 = t2 * t;
+      const f = (a, b, c, e) => 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - e) * t2 + (-a + 3 * b - 3 * c + e) * t3);
+      out.push([f(p0[0], p1[0], p2[0], p3[0]), f(p0[1], p1[1], p2[1], p3[1])]);
+    }
+  }
+  if (!closed) out.push(pts[n - 1].slice());
+  return out;
+}
+function roughen(P, amp, freq, closed) {
+  const n = P.length, so = rnd() * 500, out = new Array(n); let cum = 0;
+  for (let i = 0; i < n; i++) {
+    if (i) cum += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]);
+    const a = P[closed ? (i - 1 + n) % n : Math.max(0, i - 1)], b = P[closed ? (i + 1) % n : Math.min(n - 1, i + 1)];
+    const tx = b[0] - a[0], ty = b[1] - a[1], l = Math.hypot(tx, ty) || 1;
+    const d = amp * (n2(so + cum * freq, 3.7) * 0.75 + n2(so + cum * freq * 4.3, 8.1) * 0.35);
+    out[i] = [P[i][0] - ty / l * d, P[i][1] + tx / l * d];
+  }
+  return out;
+}
+function tracePath(c, P, close = true) { P = wp(P); c.moveTo(P[0][0], P[0][1]); for (let i = 1; i < P.length; i++) c.lineTo(P[i][0], P[i][1]); if (close) c.closePath(); }
+function poly(c, P, a = 1) { c.fillStyle = `rgba(0,0,0,${a})`; c.beginPath(); tracePath(c, P); c.fill(); }
+// a cut shape: smooth closed outline through pts, its edge wandering like a knife
+function shape(c, pts, a = 1, amp = 1.6, freq = 0.05) { poly(c, roughen(crSpline(pts, true, 3), amp, freq, true), a); }
+function shapePath(c, pts, amp = 1.2, freq = 0.05) { c.beginPath(); tracePath(c, roughen(crSpline(pts, true, 3), amp, freq, true)); }
+function clipTo(c, pts, amp = 1) { shapePath(c, pts, amp); c.clip(); }
+
+// one hand-drawn line: wobble, swell and taper, ragged edge
+function stroke(c, pts, o = {}) {
+  const w = o.w ?? 4, wmin = o.wmin ?? 0.35, ta = o.ta ?? 0.12, tb = o.tb ?? 0.22, a = o.a ?? 0.9;
+  const wob = o.wob ?? 1.1, wobF = o.wobF ?? 0.018, rough = o.rough ?? 1, swell = o.swell ?? 0.4, press = o.press;
+  const P = wp(o.raw ? pts : crSpline(pts, false, o.step || 2.2));
+  const n = P.length; if (n < 2) return;
+  const cum = new Float32Array(n);
+  for (let i = 1; i < n; i++) cum[i] = cum[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]);
+  const tot = cum[n - 1] || 1, so = rnd() * 900;
+  const Lp = new Array(n), Rp = new Array(n);
+  for (let i = 0; i < n; i++) {
+    const p0 = P[Math.max(0, i - 1)], p1 = P[Math.min(n - 1, i + 1)];
+    let tx = p1[0] - p0[0], ty = p1[1] - p0[1]; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
+    const nx = -ty, ny = tx, t = cum[i] / tot;
+    let pr = (press ? press(t) : 1) * (0.12 + 0.88 * sst(0, ta, t)) * (0.08 + 0.92 * sst(0, tb, 1 - t));
+    pr *= 1 + swell * n2(so + cum[i] * 0.011, 3.1);
+    const ww = wmin + (w - wmin) * Math.max(0, pr);
+    const off = wob * n2(so + cum[i] * wobF, 7.7);
+    const el = ww / 2 * (1 + rough * 0.3 * n2(so + cum[i] * 0.31, 1.3));
+    const er = ww / 2 * (1 + rough * 0.3 * n2(so + cum[i] * 0.31, 9.3));
+    Lp[i] = [P[i][0] + nx * (off + el), P[i][1] + ny * (off + el)];
+    Rp[i] = [P[i][0] + nx * (off - er), P[i][1] + ny * (off - er)];
+  }
+  c.fillStyle = `rgba(0,0,0,${a})`; c.beginPath();
+  c.moveTo(Lp[0][0], Lp[0][1]); for (let i = 1; i < n; i++) c.lineTo(Lp[i][0], Lp[i][1]);
+  for (let i = n - 1; i >= 0; i--) c.lineTo(Rp[i][0], Rp[i][1]);
+  c.closePath(); c.fill();
+}
+// searching line: a couple of light tries then the committed one
+function sketch(c, pts, o = {}) {
+  const tries = o.tries ?? 2;
+  for (let k = 0; k < tries; k++) {
+    const dx = R(-1, 1) * (o.spread ?? 3), dy = R(-1, 1) * (o.spread ?? 3);
+    const s = Math.floor(R(0, pts.length * 0.3)), e = Math.ceil(pts.length - R(0, pts.length * 0.3));
+    const sub = pts.slice(s, Math.max(s + 2, e)).map(p => [p[0] + dx + R(-1, 1), p[1] + dy + R(-1, 1)]);
+    stroke(c, sub, { ...o, w: (o.w ?? 4) * R(0.35, 0.6), a: (o.a ?? 0.9) * R(0.3, 0.5) });
+  }
+  stroke(c, pts, o);
+}
+// hatching inside a region, bursts of near-parallel strokes
+function hatch(c, region, ang, sp, len, o = {}) {
+  c.save(); clipTo(c, region, 2);
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const p of region) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, rad = Math.hypot(x1 - x0, y1 - y0) / 2 + len;
+  const dx = Math.cos(ang), dy = Math.sin(ang), px = -dy, py = dx;
+  for (let s = -rad; s < rad; s += sp * R(0.75, 1.3)) {
+    for (let u = -rad + R(0, len); u < rad; u += len * R(0.9, 1.6)) {
+      if (o.density !== undefined && rnd() > o.density) continue;
+      const l = len * R(0.55, 1.1), aj = ang + R(-0.06, 0.06), ddx = Math.cos(aj), ddy = Math.sin(aj);
+      const bx = cx + px * s + dx * u, by = cy + py * s + dy * u, bend = R(-1, 1) * l * 0.05;
+      stroke(c, [[bx, by], [bx + ddx * l / 2 + px * bend, by + ddy * l / 2 + py * bend], [bx + ddx * l, by + ddy * l]],
+        { w: (o.w ?? 2.4) * R(0.6, 1.25), a: (o.a ?? 0.6) * R(0.55, 1), wob: 0.6, ta: 0.25, tb: 0.35, step: 3 });
+    }
+  }
+  c.restore();
+}
+// a rough ellipse added into the current path
+function addEll(c, x, y, rx, ry, rot = 0, amp = 0.08, fq = 1.6) {
+  const n = Math.max(14, (rx + ry) / 5 | 0), so = rnd() * 200, cr = Math.cos(rot), sr = Math.sin(rot);
+  for (let i = 0; i <= n; i++) {
+    const t = i / n * TAU, rr = 1 + amp * (n2(so + Math.cos(t) * fq, so + Math.sin(t) * fq) + 0.4 * n2(so + Math.cos(t) * fq * 4, 50 + Math.sin(t) * fq * 4));
+    const ex = Math.cos(t) * rx * rr, ey = Math.sin(t) * ry * rr;
+    let px = x + ex * cr - ey * sr, py = y + ex * sr + ey * cr;
+    if (WARP) { const q = WARP([px, py]); px = q[0]; py = q[1]; }
+    i ? c.lineTo(px, py) : c.moveTo(px, py);
+  }
+  c.closePath();
+}
+function ell(c, x, y, rx, ry, rot = 0, a = 1, amp = 0.08) { c.fillStyle = `rgba(0,0,0,${a})`; c.beginPath(); addEll(c, x, y, rx, ry, rot, amp); c.fill(); }
+// tube along a spine with interpolated widths (limbs, fingers)
+function tube(spine, widths, step = 2) {
+  const P = crSpline(spine, false, step), n = P.length, Lp = [], Rp = [];
+  const cum = [0]; for (let i = 1; i < n; i++) cum.push(cum[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+  const tot = cum[n - 1] || 1;
+  for (let i = 0; i < n; i++) {
+    const p0 = P[Math.max(0, i - 1)], p1 = P[Math.min(n - 1, i + 1)];
+    let tx = p1[0] - p0[0], ty = p1[1] - p0[1]; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
+    const t = cum[i] / tot * (widths.length - 1), k = Math.min(widths.length - 2, Math.floor(t)), w = lerp(widths[k], widths[k + 1], t - k) / 2;
+    Lp.push([P[i][0] - ty * w, P[i][1] + tx * w]); Rp.push([P[i][0] + ty * w, P[i][1] - tx * w]);
+  }
+  return Lp.concat(Rp.reverse());
+}
+
+// ---------------------------------------------------------------- palette (pigment as multiply factors x255)
+const INDIGO = [44, 58, 104], INDIGO_M = [104, 128, 172], INDIGO_P = [184, 200, 224];
+const CHAR = [38, 35, 34], CHAR_G = [132, 128, 126];
+const VERM = [228, 74, 40], VERM_D = [186, 50, 34];
+const YEL = [250, 232, 160], HOT = [255, 251, 222], BERO = [44, 112, 208];
+const RUST = [204, 128, 86], TIMBER = [206, 186, 158], ASH = [152, 148, 158], ASH_D = [112, 110, 124], THATCH = [176, 160, 140];
+
+// ---------------------------------------------------------------- scene geometry
+const HZ = 780, VPX = 1249, FL = 3857, EYE = 3.0;
+const P3 = (X, Y, z) => [VPX + FL * X / z, HZ + FL * (EYE - Y) / z];
+const CRATER = [1458, 352];
+const BANK_Z = 62;
+const bankTop = HZ + FL * 1.6 / BANK_Z, waterLine = HZ + FL * 3.0 / BANK_Z; // ~880, ~967
+const bankY = x => (x < 2250 ? waterLine : lerp(waterLine, 850, sst(2250, 3150, x))) + 4 * n2(x * 0.008, 2.5);
+
+const VOLC = [[-80, 872], [150, 834], [380, 770], [600, 700], [760, 642], [900, 592], [1010, 550], [1090, 520], [1150, 488], [1215, 452], [1290, 410], [1350, 380], [1394, 362], [1424, 352], [1442, 362], [1466, 368], [1490, 358], [1518, 346], [1556, 366], [1612, 396], [1690, 430], [1780, 468], [1848, 512], [1910, 530], [2000, 560], [2150, 612], [2380, 690], [2650, 758], [2950, 812], [3300, 850], [3700, 866], [3950, 872], [3950, 1000], [-80, 1000]];
+
+// fountain: jets, a torn body, spatter, falling bombs
+function jetPts(j) { const P = []; for (let s = 0; s <= 7; s++) { const t = s / 7, a = j.ang + j.curl * t * t; P.push([j.x + Math.cos(a) * j.len * t + Math.sin(t * 3 + j.len) * 6, CRATER[1] + 10 + Math.sin(a) * j.len * t]); } return P; }
+rnd = mulberry32(1101); const JETS = [];
+for (let k = 0; k < 120; k++) {
+  const spread = gauss() * 0.33 + (rnd() < 0.35 ? R(0, 0.25) : 0), ang = -PI / 2 + spread + 0.1;
+  const len = R(130, 420) * (1 - Math.min(0.72, Math.abs(spread) * 0.8)) * (rnd() < 0.12 ? 1.25 : 1);
+  JETS.push({ ang, len: len * (spread > 0 ? 1.1 : 0.9), w: R(5, 32) * (1 - Math.abs(spread) * 0.5), curl: R(-0.15, 0.3) + spread * (0.6 + rnd() * 1.2), x: CRATER[0] + R(-40, 40) });
+}
+const SPATTER = []; for (const j of JETS) if (rnd() < 0.6) { const e = jetPts(j)[7]; for (let q = 0; q < 3; q++) SPATTER.push([e[0] + R(-34, 34), e[1] + R(-34, 26), R(1.5, 5)]); }
+const BOMBS = [];
+for (let k = 0; k < 16; k++) { const side = rnd() < 0.5 ? -1 : 1; BOMBS.push({ vx: side * R(80, 300), vy: R(220, 340), g: R(230, 300), t0: R(0.55, 0.95), t1: R(1.15, 1.9), w: R(2, 4.5) }); }
+function bombPts(b, t0, t1) { const P = []; for (let s = 0; s <= 5; s++) { const t = lerp(t0, t1, s / 5) * b.vy / b.g; P.push([CRATER[0] + b.vx * t, CRATER[1] - b.vy * t + b.g * t * t]); } return P; }
+const FBODY = [[-74, 18], [-58, -40], [-52, -110], [-14, -170], [-10, -250], [36, -340], [44, -270], [80, -236], [56, -150], [84, -70], [80, 16]].map(p => [CRATER[0] + p[0], CRATER[1] + p[1]]);
+function drawFountain(c, grow = 0, a = 1) {
+  for (const j of JETS) stroke(c, jetPts(j), { w: j.w + grow * 2, wmin: 1 + grow, ta: 0.02, tb: 0.6, a, wob: 3, rough: 2.4, swell: 0.7 });
+  shape(c, FBODY.map(p => [p[0] + Math.sign(p[0] - CRATER[0]) * grow, p[1] - grow]), a, 8, 0.07);
+  c.fillStyle = `rgba(0,0,0,${a})`;
+  const g1 = Math.min(grow, 1);
+  for (const s of SPATTER) { c.beginPath(); addEll(c, s[0], s[1], s[2] + g1, (s[2] + g1) * 0.8, s[2], 0.3); c.fill(); }
+  for (const b of BOMBS) { let t = b.t0; while (t < b.t1) { const t2 = t + 0.04 + 0.1 * Math.abs(n2(t * 9, b.vx)); stroke(c, bombPts(b, t, t2), { w: b.w + g1 * 2, wmin: 1, ta: 0.3, tb: 0.3, a, wob: 1, step: 2 }); t = t2 + 0.05 + 0.12 * Math.abs(n2(t * 7, b.vy)); } }
+}
+
+// plume lobes
+rnd = mulberry32(2303); const LOBES = [];
+{
+  for (let k = 0; k < 18; k++) {
+    const t = k / 17, x = lerp(CRATER[0], 1800, t * t) + R(-50, 50), y = lerp(CRATER[1] - 130, -140, t) + R(-30, 30);
+    const r = lerp(90, 330, t) * R(0.85, 1.2);
+    LOBES.push({ x, y, rx: r * 1.15, ry: r * 0.85, tone: R(0.7, 1) });
+  }
+  for (let k = 0; k < 18; k++) { const x = R(700, 1500), y = R(-160, lerp(60, 250, (x - 700) / 800)); LOBES.push({ x, y, rx: R(140, 300), ry: R(90, 170), tone: R(0.6, 1) }); }
+  for (let k = 0; k < 64; k++) { const x = R(1300, 4050), low = lerp(380, 640, sst(1500, 3500, x)), r = R(150, 360); LOBES.push({ x, y: R(-200, low - 80), rx: r * R(1.2, 1.8), ry: r * R(0.6, 0.85), tone: R(0.6, 1) }); }
+  for (let k = 0; k < 40; k++) { const x = R(1580, 4000), low = lerp(400, 660, sst(1500, 3500, x)) + 70 * n2(x * 0.003, 9); LOBES.push({ x, y: low - R(10, 120), rx: R(100, 250), ry: R(46, 110), tone: R(0.5, 0.9) }); }
+  for (const l of LOBES) { l.bumps = []; const nb = 5 + (rnd() * 5 | 0); for (let b = 0; b < nb; b++) { const a = R(PI * 0.95, PI * 2.05); l.bumps.push([Math.cos(a) * R(0.25, 0.7), Math.sin(a) * R(0.15, 0.6), R(0.35, 0.62)]); } }
+}
+function lobePath(c, l, s = 1) {
+  addEll(c, l.x, l.y, l.rx * 0.72 * s, l.ry * 0.6 * s, 0, 0.13, 2.2);
+  for (const b of l.bumps) addEll(c, l.x + b[0] * l.rx, l.y + b[1] * l.ry, l.rx * b[2] * s, l.ry * b[2] * 1.05 * s, 0, 0.15, 2.6);
+}
+rnd = mulberry32(3709); const TEAR = [];
+{ const so = rnd() * 50;
+  for (let k = 0; k < 72; k++) { const t = k / 72 * TAU; let r = 1 + 0.3 * n2(so + Math.cos(t) * 1.6, Math.sin(t) * 1.6) + 0.1 * n2(so + t * 7, 3);
+    if (rnd() < 0.22) r += R(-0.2, 0.08);
+    const sk = Math.cos(t) * 40;
+    TEAR.push([2965 + Math.cos(t) * 330 * r, 290 + Math.sin(t) * 112 * r * (Math.sin(t) > 0 ? 0.8 : 1.2) - sk * 0.6]); } }
+function tearShape(c, a = 1, grow = 0) { c.fillStyle = `rgba(0,0,0,${a})`; c.beginPath(); tracePath(c, roughen(TEAR.map(p => [2965 + (p[0] - 2965) * (1 + grow), 290 + (p[1] - 290) * (1 + grow * 2)]), 5, 0.18, true)); c.fill(); }
+
+// ---------------------------------------------------------------- bridge geometry
+const DECK_Y = 1.4, FASC_Y = 1.17, XL = 1.6, XR = 2.8, Z0 = 4.3, Z1 = BANK_Z;
+const BENTS = []; for (let z = 7.4; z < Z1 - 2; z += 3.1 + z * 0.004) BENTS.push(z);
+const zs = []; for (let z = Z0; z <= Z1; z *= 1.04) zs.push(z); zs.push(Z1);
+const deckPoly = () => zs.map(z => P3(XL, DECK_Y, z)).concat(zs.slice().reverse().map(z => P3(XR, DECK_Y, z)));
+const fasciaPoly = () => zs.map(z => P3(XL, DECK_Y, z)).concat(zs.slice().reverse().map(z => P3(XL, FASC_Y, z)));
+const POSTV = {}; function postQuad(z, X0 = 1.43, X1 = 1.6, Ytop = FASC_Y) { const v = POSTV[z] || (POSTV[z] = [R(-0.03, 0.02), R(-0.025, 0.03), R(-0.05, 0.05)]); const d = 0.17; X0 += v[0]; X1 += v[1]; const L = v[2]; return [P3(X0, Ytop, z), P3(X1, Ytop, z), P3(X1 + L, -0.02, z), P3(X0 + L, -0.02, z), P3(X0 + L, -0.02, z + d), P3(X0, Ytop, z + d)]; }
+function bridgeMask(c, a = 1) { poly(c, deckPoly(), a); poly(c, fasciaPoly(), a); for (const z of BENTS) poly(c, postQuad(z), a); }
+
+// ---------------------------------------------------------------- figures geometry (screen px)
+// local frame: a along u, b toward visual "up" side of u
+const frame = (o, u) => { const l = Math.hypot(u[0], u[1]), U = [u[0] / l, u[1] / l], V = [U[1], -U[0]]; const s = V[1] > 0 ? -1 : 1; return (a, b) => [o[0] + U[0] * a + V[0] * b * s, o[1] + U[1] * a + V[1] * b * s]; };
+// SISTER: running toward our bank, weight forward, torso twisted back by the arm that holds him
+const S = {};
+S.face = [[3010, 1010], [3001, 1036], [3000, 1048], [2993, 1062], [2987, 1074], [2995, 1081], [2994, 1090], [2999, 1097], [2997, 1104], [3004, 1118], [3022, 1132], [3058, 1128], [3078, 1094], [3076, 1050], [3058, 1024], [3033, 1012]];
+S.hair = [[3006, 1024], [3010, 1000], [3030, 986], [3063, 982], [3096, 994], [3118, 1018], [3126, 1050], [3118, 1086], [3104, 1118], [3086, 1138], [3076, 1120], [3082, 1094], [3076, 1060], [3064, 1036], [3038, 1026]];
+S.bun = [3132, 1004];
+S.neck = [[3022, 1126], [3066, 1122], [3070, 1178], [3018, 1184]];
+S.kimono = [[3006, 1172], [2972, 1178], [2945, 1190], [2930, 1222], [2918, 1270], [2900, 1314], [2886, 1352], [2878, 1436], [2852, 1520], [2812, 1610], [2766, 1700], [2740, 1730], [2796, 1754], [2860, 1746], [2918, 1726], [2960, 1706], [3000, 1716], [3050, 1712], [3100, 1694], [3118, 1630], [3122, 1556], [3106, 1470], [3074, 1392], [3076, 1302], [3104, 1242], [3114, 1194], [3108, 1166], [3078, 1160], [3050, 1164]];
+S.obi = [[2884, 1354], [3074, 1306], [3078, 1388], [2880, 1438]];
+S.knot = [[2862, 1362], [2888, 1356], [2884, 1434], [2856, 1444], [2846, 1402]];
+S.under = [[2954, 1650], [2976, 1716], [2950, 1722], [2928, 1728], [2940, 1690]];
+S.armRup = [[2950, 1170], [2915, 1176], [2878, 1190], [2846, 1206], [2818, 1222], [2804, 1238], [2806, 1262], [2822, 1276], [2850, 1270], [2880, 1258], [2912, 1240], [2940, 1224], [2956, 1200]];
+S.armRbag = [[2926, 1228], [2890, 1264], [2858, 1290], [2830, 1298], [2818, 1278], [2846, 1252]];
+S.armRfore = tube([[2816, 1248], [2744, 1278], [2674, 1305]], [48, 42, 33]);
+S.armLup = [[3092, 1168], [3122, 1166], [3142, 1186], [3156, 1220], [3164, 1258], [3160, 1290], [3140, 1304], [3120, 1296], [3110, 1262], [3100, 1226], [3092, 1196]];
+S.armLfore = tube([[3138, 1296], [3186, 1280], [3226, 1256]], [44, 38, 32]);
+const lh = frame([3224, 1257], [0.88, -0.48]);
+S.handL = [[-2, 15], [14, 19], [28, 20], [40, 17], [47, 8], [48, -4], [42, -14], [28, -18], [12, -17], [-2, -14]].map(p => lh(p[0], p[1]));
+const fa = frame([2674, 1305], [-128, 55]); // her right fist, the grip: a along the forearm, b toward the thumb side
+S.fistL = [[0, 17], [12, 22], [26, 27], [40, 30], [52, 30], [62, 27], [70, 21], [76, 12], [78, 1], [76, -10], [70, -19], [60, -26], [46, -29], [30, -27], [14, -22], [2, -17]];
+S.fist = S.fistL.map(p => fa(p[0], p[1]));
+const KNUCK = [[46, 17], [48, 5], [47, -6], [44, -17]];
+S.legF = tube([[3092, 1688], [3074, 1786], [3052, 1882]], [50, 56, 44, 31]);
+S.footF = [[3030, 1876], [3062, 1884], [3088, 1898], [3112, 1910], [3126, 1920], [3120, 1930], [3090, 1932], [3050, 1930], [3030, 1922], [3024, 1900]];
+S.zoriF = [[3016, 1925], [3060, 1929], [3132, 1931], [3138, 1939], [3060, 1942], [3014, 1935]];
+S.legB = tube([[2866, 1724], [2810, 1784], [2752, 1840]], [48, 52, 40, 30]);
+S.footB = [[2745, 1830], [2770, 1846], [2790, 1870], [2812, 1892], [2820, 1906], [2794, 1908], [2768, 1888], [2744, 1866], [2734, 1848]];
+S.zoriB = [[2728, 1864], [2770, 1892], [2824, 1911], [2828, 1919], [2766, 1900], [2724, 1872]];
+// BROTHER: heel planted, leaning back against her pull, face turned back toward the village
+const B = {};
+B.face = [[2364, 1110], [2354, 1128], [2352, 1138], [2346, 1145], [2335, 1156], [2343, 1162], [2342, 1170], [2345, 1176], [2343, 1182], [2350, 1196], [2366, 1208], [2392, 1214], [2412, 1200], [2418, 1170], [2410, 1140], [2392, 1118]];
+B.hair = [[2360, 1118], [2366, 1100], [2386, 1088], [2416, 1086], [2442, 1096], [2460, 1120], [2464, 1150], [2456, 1180], [2440, 1202], [2428, 1194], [2424, 1172], [2414, 1148], [2396, 1130], [2376, 1120]];
+B.neck = [[2380, 1206], [2416, 1198], [2428, 1242], [2390, 1246]];
+B.kimono = [[2392, 1238], [2366, 1252], [2348, 1274], [2344, 1320], [2358, 1380], [2376, 1430], [2384, 1470], [2386, 1530], [2398, 1592], [2446, 1604], [2506, 1604], [2574, 1584], [2570, 1536], [2542, 1480], [2522, 1430], [2505, 1370], [2490, 1310], [2475, 1268], [2458, 1246], [2428, 1238]];
+B.obi = [[2374, 1420], [2518, 1398], [2524, 1432], [2380, 1454]];
+B.obiTail = [[2508, 1428], [2530, 1430], [2538, 1468], [2526, 1500], [2512, 1468]];
+B.sleeveL = [[2452, 1244], [2495, 1262], [2540, 1284], [2580, 1302], [2612, 1314], [2652, 1330], [2664, 1350], [2656, 1374], [2630, 1390], [2598, 1408], [2562, 1424], [2530, 1408], [2506, 1372], [2490, 1330], [2478, 1290]];
+// his left hand hanging open below her fist
+const hb = frame([2646, 1348], [0.5, 0.87]);
+B.handL = [[-2, 15], [10, 17], [26, 15], [30, 4], [28, -8], [24, -16], [10, -16], [-2, -14]].map(p => hb(p[0], p[1]));
+B.fingersL = [[11, 26, 58, 0.12], [2, 27, 62, 0.05], [-7, 26, 58, -0.02], [-14, 22, 49, -0.1]].map(([b, a0, a1, bend]) => tube([hb(a0, b), hb((a0 + a1) / 2, b - 2), hb(a1, b - 2 - (a1 - a0) * bend)], [10, 8.5, 6.5]));
+B.thumbL = tube([hb(6, 14), hb(18, 22), hb(28, 25)], [11, 9, 7]);
+B.sleeveR = [[2368, 1252], [2330, 1268], [2296, 1282], [2262, 1278], [2258, 1306], [2268, 1350], [2292, 1392], [2322, 1408], [2346, 1384], [2356, 1336], [2360, 1290]];
+// his right hand open, reaching back for the village
+const hr = frame([2258, 1292], [-0.95, -0.32]);
+B.handR = [[-2, 14], [12, 15], [24, 12], [26, 0], [24, -12], [10, -14], [-2, -12]].map(p => hr(p[0], p[1]));
+B.fingersR = [[10, 22, 50, 0.2], [2, 24, 54, 0.06], [-5, 23, 50, -0.08], [-11, 20, 42, -0.25]].map(([b, a0, a1, sp]) => tube([hr(a0, b), hr((a0 + a1) / 2, b + (a1 - a0) * sp * 0.5), hr(a1, b + (a1 - a0) * sp)], [9.5, 8, 6]));
+B.thumbR = tube([hr(4, -12), hr(14, -20), hr(26, -26)], [10, 8.5, 6.5]);
+B.legF = tube([[2554, 1594], [2592, 1680], [2630, 1764]], [40, 46, 36, 27]);
+B.footF = [[2621, 1754], [2614, 1780], [2622, 1799], [2646, 1793], [2668, 1772], [2684, 1748], [2687, 1733], [2675, 1731], [2656, 1745], [2638, 1755]];
+B.zoriF = [[2607, 1801], [2648, 1797], [2690, 1739], [2699, 1743], [2652, 1807], [2609, 1809]];
+B.legB = tube([[2440, 1600], [2428, 1660], [2402, 1722]], [40, 44, 35, 27]);
+B.footB = [[2392, 1712], [2382, 1730], [2398, 1744], [2422, 1756], [2440, 1760], [2438, 1748], [2420, 1732], [2410, 1716]];
+B.zoriB = [[2378, 1737], [2420, 1759], [2448, 1765], [2447, 1772], [2416, 1768], [2374, 1744]];
+const FIGWARP = ([x, y]) => { const ds = sst(2700, 2880, x), db = 1 - sst(2540, 2660, x); return [x + ds * 0.075 * Math.max(0, 1930 - y) - db * 0.12 * Math.max(0, 1790 - y), y]; };
+const SKIN = [S.face, S.neck, S.legF, S.footF, S.legB, S.footB, S.armRfore, S.armLfore, S.handL, S.fist, B.face, B.neck, B.handR, B.thumbR, B.legF, B.footF, B.legB, B.footB, ...B.fingersR];
+const FIGPARTS = SKIN.concat([S.hair, S.kimono, S.armRup, S.armRbag, S.armLup, S.zoriF, S.zoriB, B.hair, B.kimono, B.obiTail, B.sleeveL, B.sleeveR, B.zoriF, B.zoriB]);
+const FIGCUT = [S.obi, B.obi];
+function figMask(c, a = 1, grow = 0) {
+  const prevW = WARP; WARP = FIGWARP;
+  c.fillStyle = `rgba(0,0,0,${a})`; c.strokeStyle = `rgba(0,0,0,${a})`; c.lineWidth = grow * 2;
+  for (const p of FIGPARTS) { c.beginPath(); tracePath(c, crSpline(p, true, 3)); c.fill(); if (grow) c.stroke(); }
+  for (const p of FIGCUT) { c.beginPath(); tracePath(c, dens(p, true, 4)); c.fill(); if (grow) c.stroke(); }
+  c.beginPath(); addEll(c, S.bun[0], S.bun[1], 30 + grow, 26 + grow, 0.3, 0.06); c.fill();
+  WARP = prevW;
+}
+const cutFigs = (grow = 1) => { lc.globalCompositeOperation = "destination-out"; figMask(lc, 1, Math.min(grow, 0.5)); lc.globalCompositeOperation = 'source-over'; };
+const cutBridge = (a = 1) => { lc.globalCompositeOperation = 'destination-out'; bridgeMask(lc, a); lc.globalCompositeOperation = 'source-over'; };
+const fill = (p, a = 1) => poly(lc, crSpline(p, true, 3), a);
+
+// ---------------------------------------------------------------- village geometry (oblique elevation)
+const HOUSES = [
+  { x: 30, w: 420, base: 874, h: 148, roof: 'thatch', rh: 156, lit: [[0.1, 0.27, 0.18, 0.62]], posts: 6 },
+  { x: 520, w: 290, base: 879, h: 124, roof: 'thatch', rh: 108, lit: [[0.56, 0.7, 0.32, 0.6]], posts: 4 },
+  { x: 860, w: 260, base: 870, h: 120, roof: 'tile', rh: 66, lit: [], posts: 4 },
+  { x: 1150, w: 170, base: 881, h: 126, roof: 'tile', rh: 56, lit: [[0.2, 0.74, 0.26, 0.5]], posts: 3 },
+  { x: 1500, w: 330, base: 879, h: 146, roof: 'tile', rh: 78, door: true, lit: [], posts: 5 },
+  { x: 1900, w: 300, base: 873, h: 130, roof: 'thatch', rh: 136, lit: [[0.58, 0.82, 0.14, 0.66], [0.14, 0.3, 0.3, 0.6, 0.5]], posts: 5 },
+  { x: 2240, w: 160, base: 862, h: 92, roof: 'thatch', rh: 78, lit: [], posts: 3 },
+];
+const DOOR = { x0: 1610, x1: 1670, y0: 765, y1: 879 };
+const STEP = [[DOOR.x0 - 30, 880], [DOOR.x1 + 30, 880], [DOOR.x1 + 40, 905], [DOOR.x0 - 24, 905]];
+const LIGHT = [[DOOR.x0 - 3, 883], [DOOR.x1 + 3, 883], [DOOR.x1 + 11, 901], [DOOR.x0 + 3, 901]];
+function roofPts(h) {
+  const top = h.base - h.h;
+  if (h.roof === 'thatch') { const ov = 30; return [[h.x - ov, top + 18], [h.x - ov + 4, top - 2], [h.x + h.w * 0.22, top - h.rh + 14], [h.x + h.w * 0.27, top - h.rh], [h.x + h.w * 0.73, top - h.rh], [h.x + h.w * 0.78, top - h.rh + 14], [h.x + h.w + ov - 4, top - 2], [h.x + h.w + ov, top + 18]]; }
+  const ov = 24; return [[h.x - ov, top + 10], [h.x - ov + 5, top - 4], [h.x + h.w * 0.06, top - h.rh * 0.55], [h.x + h.w * 0.07, top - h.rh + 2], [h.x + h.w * 0.065, top - h.rh - 9], [h.x + h.w * 0.935, top - h.rh - 9], [h.x + h.w * 0.93, top - h.rh + 2], [h.x + h.w * 0.94, top - h.rh * 0.55], [h.x + h.w + ov - 5, top - 4], [h.x + h.w + ov, top + 10]];
+}
+// people spilling out of the village toward the bridge
+rnd = mulberry32(4111); const PEOPLE = [];
+for (const [x, dir, kind, hh] of [[250, 1, 'bundle', 90], [575, 1, 'bundle', 94], [612, 1, 'small', 58], [652, 1, 'lantern', 88], [960, 1, '', 92], [1000, 1, 'child', 86], [1170, 1, 'bundle', 96], [1204, 1, '', 84], [1236, 1, 'small', 60], [1262, 1, 'lantern', 92], [1296, 1, 'bundle', 90], [1326, 1, '', 98], [1462, -1, 'bundle', 90], [1784, -1, '', 94], [1822, -1, 'small', 56], [1846, -1, 'child', 90], [1990, -1, 'lantern', 86], [2160, -1, 'bundle', 88]]) PEOPLE.push({ x: x + R(-6, 6), yb: 884 + R(-3, 5), h: hh * R(0.94, 1.05), dir, kind, lean: R(0.12, 0.45), knot: rnd() < 0.5 });
+const BPEOPLE = [[2.05, 52, 'lantern', -0.1], [2.45, 47, 'bundle', 0.1], [2.15, 40, 'child', 0.2], [2.5, 34, '', 0.25]].map(([X, z, kind, lean]) => { const p = P3(X, DECK_Y, z); return { x: p[0], yb: p[1], h: 1.5 * FL / z, dir: 1, kind, lean, front: true }; });
+function tinyParts(p) {
+  const { x, yb, h, dir, lean } = p, f = p.front ? 0.4 : 1;
+  const hx = x + dir * lean * h * 0.22 * f, hy = yb - h * 0.885, hr = h * 0.072;
+  const sx = x + dir * lean * h * 0.16 * f, sy = yb - h * 0.77;
+  const mx = x + dir * lean * h * 0.05 * f, my = yb - h * 0.3;
+  const sw = p.front ? h * 0.12 : h * 0.085;
+  const body = [[sx - sw, sy + h * 0.02], [sx - sw * 0.4, sy - h * 0.03], [sx + sw * 0.4, sy - h * 0.03], [sx + sw, sy + h * 0.02], [mx + sw * 1.35, my], [mx - sw * 1.35, my]];
+  const legs = p.front ? [[[mx - h * 0.05, my], [x - h * 0.06, yb]], [[mx + h * 0.05, my], [x + h * 0.07, yb - h * 0.02]]] : [[[mx, my], [x - dir * h * 0.15, yb]], [[mx, my], [x + dir * h * 0.13, yb - h * 0.04]]];
+  const arms = [[[sx - sw * 0.6, sy + h * 0.04], [sx - sw - dir * h * 0.08, sy + h * 0.2], [sx - sw - dir * h * 0.04, sy + h * 0.3]], [[sx + sw * 0.6, sy + h * 0.04], [sx + sw + dir * h * 0.1, sy + h * 0.16], [sx + sw + dir * h * 0.16, sy + h * 0.1]]];
+  return { hx, hy, hr, sx, sy, body, legs, arms };
+}
+function drawPeople(list, pass) {
+  for (const p of list) {
+    const t = tinyParts(p), h = p.h;
+    if (pass === 'dark') {
+      cut(lc, t.body, 0.95, 0.8, 0.2);
+      for (const l of t.legs) stroke(lc, l, { w: h * 0.05, wmin: h * 0.03, ta: 0.05, tb: 0.1, a: 0.95, wob: 0.5 });
+      for (const l of t.arms) stroke(lc, l, { w: h * 0.045, wmin: h * 0.025, ta: 0.05, tb: 0.15, a: 0.95, wob: 0.5 });
+      ell(lc, t.hx, t.hy - t.hr * 0.25, t.hr * R(0.95, 1.15), t.hr * R(0.75, 0.95), R(-0.3, 0.3), 0.95, 0.18); if (p.knot) ell(lc, t.hx - p.dir * t.hr * 0.5, t.hy - t.hr * 1.05, t.hr * 0.45, t.hr * 0.35, 0.5, 0.95, 0.2);
+      if (p.kind === 'child') { ell(lc, t.sx - p.dir * h * 0.1, t.sy - h * 0.02, h * 0.07, h * 0.09, 0, 0.95, 0.15); ell(lc, t.sx - p.dir * h * 0.12, t.sy - h * 0.13, h * 0.045, h * 0.045, 0, 0.95, 0.1); }
+      if (p.kind === 'lantern') stroke(lc, [[t.sx + p.dir * h * 0.16, t.sy + h * 0.1], [t.sx + p.dir * h * 0.2, t.sy + h * 0.22]], { w: 2, a: 0.9 });
+    } else if (pass === 'pale') {
+      ell(lc, t.hx + p.dir * t.hr * (p.front ? 0 : 0.25), t.hy + t.hr * 0.25, t.hr * 0.7, t.hr * 0.65, 0, 1, 0.1);
+      if (p.kind === 'bundle') ell(lc, t.sx - p.dir * h * 0.12, t.sy + h * 0.06, h * 0.11, h * 0.09, 0.3, 1, 0.2);
+    } else if (pass === 'lamp' && p.kind === 'lantern') ell(lc, t.sx + p.dir * h * 0.2, t.sy + h * 0.26, h * 0.05, h * 0.065, 0, 1, 0.15);
+  }
+}
+
+const waterPoly = () => { const pts = []; for (let x = -40; x <= W + 40; x += 20) pts.push([x, bankY(x)]); pts.push([W + 40, H + 40], [-40, H + 40]); return pts; };
+const cutWater = () => { lc.globalCompositeOperation = 'destination-out'; poly(lc, waterPoly(), 1); lc.globalCompositeOperation = 'source-over'; };
+const embankPoly = () => { const pts = []; for (let x = -40; x <= 2290; x += 30) pts.push([x, bankTop - 2 + 2 * n2(x * 0.02, 5)]); for (let x = 2290; x >= -40; x -= 30) pts.push([x, bankY(x) + 2]); return pts; };
+function villageMask(c, withBank = true) { for (const h of HOUSES) { cut(c, [[h.x, h.base - h.h], [h.x + h.w, h.base - h.h], [h.x + h.w, h.base], [h.x, h.base]], 1, 0.3); cut(c, roofPts(h), 1, 0.3); } if (withBank) poly(c, embankPoly(), 1); }
+const cutVillage = (withBank = true) => { lc.globalCompositeOperation = 'destination-out'; lc.fillStyle = '#000'; villageMask(lc, withBank); lc.globalCompositeOperation = 'source-over'; };
+
+// ================================================================ PRINTING
+// 1. sky: deep indigo bokashi, lighter toward the horizon
+clr();
+{
+  const g = lc.createLinearGradient(0, 0, 0, HZ + 120);
+  g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.45, 'rgba(0,0,0,0.9)'); g.addColorStop(0.8, 'rgba(0,0,0,0.62)'); g.addColorStop(1, 'rgba(0,0,0,0.44)');
+  lc.fillStyle = g; lc.fillRect(0, 0, W, HZ + 120);
+  lc.globalCompositeOperation = 'destination-out';
+  lc.fillStyle = 'rgba(0,0,0,0.8)'; lc.beginPath(); for (const l of LOBES) lobePath(lc, l, 0.92); lc.fill();
+  drawFountain(lc, 3);
+  tearShape(lc, 1);
+  lc.globalCompositeOperation = 'source-over'; cutVillage(); cutWater();
+}
+ink(INDIGO, { grain: 0.22, mottle: 0.16, wood: 0.13, box: [0, 0, W, HZ + 130] });
+// last blue of evening inside the tear: luminous low, deepening to the upper rim
+clr();
+{ const g = lc.createLinearGradient(0, 160, 0, 430); g.addColorStop(0, 'rgba(0,0,0,0.95)'); g.addColorStop(0.55, 'rgba(0,0,0,0.7)'); g.addColorStop(1, 'rgba(0,0,0,0.42)');
+  lc.save(); tearShape(lc, 1, 0.006); lc.globalCompositeOperation = 'source-in'; lc.fillStyle = g; lc.fillRect(2500, 0, 1000, 600); lc.restore(); }
+ink(BERO, { grain: 0.3, mottle: 0.2, wood: 0.15, box: [2500, 0, 3450, 600] });
+clr();
+{ const g = lc.createLinearGradient(0, 160, 0, 300); g.addColorStop(0, 'rgba(0,0,0,0.45)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+  lc.save(); tearShape(lc, 1, 0.006); lc.globalCompositeOperation = 'source-in'; lc.fillStyle = g; lc.fillRect(2500, 0, 1000, 600); lc.restore(); }
+ink(INDIGO, { grain: 0.35, mottle: 0.2, wood: 0.1, box: [2500, 0, 3450, 600] });
+
+// strands of ash dragged across the lower part of the opening
+clr();
+{ let x0 = 1e9, x1 = -1e9, y1 = -1e9; for (const p of TEAR) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
+  for (let k = 0; k < 13; k++) { const y = y1 - R(0, 150), xa = lerp(x0, x1, R(-0.15, 0.6)), len = (x1 - x0) * R(0.25, 0.75); stroke(lc, [[xa, y + R(-6, 6)], [xa + len * 0.45, y - R(4, 20)], [xa + len, y - R(0, 36)]], { w: R(8, 34), wmin: 1, ta: 0.3, tb: 0.5, a: R(0.4, 0.85), wob: 7, rough: 2 }); }
+  for (let k = 0; k < 4; k++) { const p = TEAR[Math.floor(R(0, TEAR.length))], cx = (x0 + x1) / 2; stroke(lc, [p, [lerp(p[0], cx, 0.25), p[1] + R(-10, 10)], [lerp(p[0], cx, 0.45), p[1] + R(-20, 20)]], { w: R(10, 22), wmin: 1, ta: 0.05, tb: 0.8, a: 0.7, wob: 4 }); } }
+ink(ASH, { grain: 0.4, soft: 0.3, mottle: 0.2, blur: 2, box: [2400, 0, 3600, 640] });
+clr(); { const sx = TEAR.reduce((a, p) => a + p[0], 0) / TEAR.length + 70, sy = TEAR.reduce((a, p) => Math.min(a, p[1]), 1e9) + 38; ell(lc, sx, sy, 2.4, 2.2, 0, 1, 0.2); stroke(lc, [[sx - 6, sy], [sx + 6, sy]], { w: 1, a: 0.5 }); stroke(lc, [[sx, sy - 6], [sx, sy + 6]], { w: 1, a: 0.5 }); }
+ink([236, 232, 214], { mode: 'over', grain: 0.2, box: [2400, 0, 3600, 640] });
+// 2. ash: broad overlapping impressions
+clr();
+for (const l of LOBES) { lc.fillStyle = `rgba(0,0,0,${0.22 + 0.1 * l.tone})`; lc.beginPath(); lobePath(lc, l); lc.fill(); }
+// wisps of ash torn across the opening
+lc.globalCompositeOperation = 'destination-out'; drawFountain(lc, 3); tearShape(lc, 1);
+lc.globalCompositeOperation = 'source-over';
+for (const [x, y, rx, ry] of [0.05, 0.3, 0.55, 0.8].map(f => { const p = TEAR[Math.floor(f * TEAR.length)]; return [p[0], p[1], R(60, 110), R(36, 56)]; })) { lc.fillStyle = 'rgba(0,0,0,0.42)'; lc.beginPath(); addEll(lc, x, y, rx, ry, 0, 0.18, 2.4); addEll(lc, x + rx * 0.4, y - ry * 0.3, rx * 0.6, ry * 0.7, 0, 0.18, 2.4); lc.fill(); }
+for (let k = 0; k < 9; k++) { const y = R(200, 400), x = R(2680, 3000); stroke(lc, [[x, y], [x + R(60, 120), y - R(5, 25)], [x + R(150, 280), y - R(10, 40)]], { w: R(6, 22), wmin: 1, ta: 0.3, tb: 0.5, a: R(0.2, 0.45), wob: 5, rough: 3 }); }
+ink(ASH, { grain: 0.32, mottle: 0.22, wood: 0.14, box: [0, 0, W, 900] });
+clr();
+for (const l of LOBES) { lc.fillStyle = `rgba(0,0,0,${0.36 * l.tone})`; lc.beginPath(); addEll(lc, l.x + l.rx * 0.15, l.y - l.ry * 0.2, l.rx * 0.6, l.ry * 0.42, R(-0.2, 0.2), 0.2, 2.4); lc.fill(); }
+lc.globalCompositeOperation = 'destination-out'; drawFountain(lc, 4); tearShape(lc, 1, 0.02);
+ink(ASH_D, { grain: 0.35, mottle: 0.22, wood: 0.1, blur: 7, box: [0, 0, W, 900] });
+// darker torn rim around the opening
+clr(); { const P = roughen(TEAR, 5, 0.18, true); for (let i = 0; i < P.length; i += 1) { const a = P[i], b = P[(i + 1) % P.length]; const ang = Math.atan2(a[1] - 290, a[0] - 2965); if (!(ang < -0.4 && ang > -2.9) || rnd() > 0.75) continue; if (true) stroke(lc, [[a[0] + (a[0] - 2965) * 0.03, a[1] + (a[1] - 290) * 0.06], [b[0] + (b[0] - 2965) * 0.03, b[1] + (b[1] - 290) * 0.06]], { w: R(8, 22), wmin: 2, ta: 0.3, tb: 0.3, a: R(0.3, 0.6), wob: 2 }); } }
+lc.globalCompositeOperation = 'destination-out'; tearShape(lc, 1);
+ink(ASH_D, { grain: 0.45, mottle: 0.2, blur: 2, box: [2500, 50, 3450, 560] });
+// fire glow on the undersides
+clr();
+{
+  lc.save(); lc.beginPath(); for (const l of LOBES) lobePath(lc, l, 0.97); lc.clip();
+  const g = lc.createRadialGradient(CRATER[0], CRATER[1] - 60, 30, CRATER[0], CRATER[1] - 60, 1500);
+  g.addColorStop(0, 'rgba(0,0,0,0.95)'); g.addColorStop(0.3, 'rgba(0,0,0,0.6)'); g.addColorStop(0.65, 'rgba(0,0,0,0.2)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+  lc.fillStyle = g; lc.fillRect(0, 0, W, 900);
+  for (const l of LOBES) { const d = Math.hypot(l.x - CRATER[0], l.y - CRATER[1]); if (d > 1900) continue; lc.fillStyle = `rgba(0,0,0,${0.55 * (1 - d / 1900)})`; lc.beginPath(); addEll(lc, l.x - l.rx * 0.1, l.y + l.ry * 0.38, l.rx * 0.62, l.ry * 0.3, 0, 0.2, 2.4); lc.fill(); }
+  lc.restore();
+  lc.globalCompositeOperation = 'destination-out'; tearShape(lc, 1, 0.02);
+}
+ink(VERM, { grain: 0.45, mottle: 0.25, blur: 3, box: [0, 0, W, 900] });
+// billow edges re-stated in charcoal here and there (the cut of the cloud block)
+clr();
+for (const l of LOBES) { if (rnd() > 0.25 || l.y > 600) continue; for (const b of l.bumps) { if (rnd() > 0.35) continue; const cx = l.x + b[0] * l.rx, cy = l.y + b[1] * l.ry, rx = l.rx * b[2], ry = l.ry * b[2] * 1.05; const a0 = R(PI * 1.05, PI * 1.4), a1 = a0 + R(0.5, 1.1); const pts = []; for (let s = 0; s <= 8; s++) { const t = lerp(a0, a1, s / 8); pts.push([cx + Math.cos(t) * rx, cy + Math.sin(t) * ry]); } stroke(lc, pts, { w: R(2, 4), wmin: 0.4, ta: 0.25, tb: 0.45, a: R(0.25, 0.5), wob: 1.5 }); } }
+lc.globalCompositeOperation = 'destination-out'; tearShape(lc, 1); drawFountain(lc, 6);
+ink(CHAR, { grain: 0.55, soft: 0.25, mottle: 0.1, box: [0, 0, W, 900] });
+
+// ichimonji bokashi: a dark band wiped along the top of the block
+clr(); { const g = lc.createLinearGradient(0, 30, 0, 330); g.addColorStop(0, 'rgba(0,0,0,0.7)'); g.addColorStop(0.45, 'rgba(0,0,0,0.3)'); g.addColorStop(1, 'rgba(0,0,0,0)'); lc.fillStyle = g; lc.fillRect(0, 0, W, 340);
+  lc.globalCompositeOperation = 'destination-out'; drawFountain(lc, 2, 0.75); }
+ink(INDIGO, { grain: 0.3, mottle: 0.2, wood: 0.15, box: [0, 0, W, 340] });
+ink(CHAR, { k: 0.45, grain: 0.35, mottle: 0.2, box: [0, 0, W, 340] });
+// 3. fountain: vermilion chalk, a hotter core
+clr(); drawFountain(lc, 0);
+ink(VERM, { grain: 0.32, soft: 0.25, mottle: 0.06, box: [900, 0, 2000, 480] });
+clr();
+shape(lc, [[-40, 12], [-26, -40], [-4, -120], [14, -150], [30, -90], [24, -40], [44, 12]].map(p => [CRATER[0] + p[0], CRATER[1] + p[1]]), 0.8, 7, 0.09);
+ink([252, 210, 112], { grain: 0.4, mottle: 0.06, box: [1250, 0, 1700, 420] });
+
+// 4. volcano cone: dark bokashi, lit near the crater
+const LAVA = [
+  [[1432, 362], [1408, 410], [1380, 452], [1360, 500], [1328, 550], [1312, 596], [1290, 640]],
+  [[1474, 366], [1490, 414], [1482, 462], [1508, 522], [1500, 582], [1534, 646]],
+  [[1506, 356], [1552, 400], [1594, 440], [1614, 492], [1664, 534], [1700, 570]],
+  [[1420, 364], [1362, 400], [1302, 432], [1244, 470], [1206, 502]],
+];
+clr();
+{
+  const g = lc.createLinearGradient(0, 340, 0, 880);
+  g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.45, 'rgba(0,0,0,0.88)'); g.addColorStop(1, 'rgba(0,0,0,0.5)');
+  lc.fillStyle = g; lc.beginPath(); tracePath(lc, roughen(crSpline(VOLC, true, 3), 1.6, 0.04, true)); lc.fill();
+  lc.globalCompositeOperation = 'destination-out';
+  for (const lv of LAVA) stroke(lc, lv, { w: 17, wmin: 3, ta: 0.05, tb: 0.6, a: 1, wob: 6, rough: 0.9 });
+  for (let k = 0; k < 22; k++) { // ravines fanning down from the summit, cut lightly from the block
+    const u = k / 21 * 2 - 1 + R(-0.02, 0.02), x0 = CRATER[0] + u * 150, y0 = CRATER[1] + 40 + Math.abs(u) * 70;
+    const a0 = PI / 2 - u * 1.05, len = R(180, 460) * (1 - Math.abs(u) * 0.35);
+    const pts = []; for (let s = 0; s <= 7; s++) { const t = s / 7, a = a0 - u * 0.25 * t; pts.push([x0 + Math.cos(a) * len * t + Math.sin(t * 5 + k) * 4, y0 + Math.sin(a) * len * t * 0.62]); }
+    stroke(lc, pts, { w: R(2.5, 5), wmin: 0.4, ta: 0.15, tb: 0.55, a: R(0.25, 0.42), wob: 2.5 });
+  }
+  lc.globalCompositeOperation = 'source-over'; cutVillage(); cutWater();
+}
+ink(INDIGO, { grain: 0.2, mottle: 0.14, wood: 0.16, box: [0, 300, W, 1010] });
+ink(CHAR, { k: 0.78, grain: 0.3, mottle: 0.15, wood: 0.1, box: [0, 300, W, 1010] });
+clr();
+{ lc.save(); lc.beginPath(); tracePath(lc, crSpline(VOLC, true, 4)); lc.clip();
+  const g = lc.createRadialGradient(CRATER[0], CRATER[1], 10, CRATER[0], CRATER[1] + 70, 380);
+  g.addColorStop(0, 'rgba(0,0,0,0.85)'); g.addColorStop(0.45, 'rgba(0,0,0,0.3)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+  lc.fillStyle = g; lc.fillRect(900, 300, 1200, 600); lc.restore(); }
+ink(VERM, { grain: 0.55, mottle: 0.25, box: [900, 300, 2100, 900] });
+clr(); for (const lv of LAVA) { stroke(lc, lv, { w: 15, wmin: 2.5, ta: 0.05, tb: 0.6, a: 1, wob: 6, rough: 0.9 }); }
+ink(VERM, { grain: 0.3, box: [1100, 300, 1800, 700] });
+clr(); for (const lv of LAVA) stroke(lc, lv.slice(0, 3), { w: 6, wmin: 1, ta: 0.05, tb: 0.5, a: 0.8, wob: 3 });
+ink([252, 200, 110], { grain: 0.45, box: [1150, 320, 1700, 520] });
+// falling ash veils over the right slope (opaque grey chalk)
+clr();
+for (let k = 0; k < 90; k++) {
+  const x = R(1700, 3950), y0 = lerp(420, 650, sst(1500, 3500, x)) + R(-40, 40), len = R(120, 380);
+  stroke(lc, [[x, y0], [x - len * 0.18, y0 + len * 0.5], [x - len * 0.32, y0 + len]], { w: R(14, 60), wmin: 4, ta: 0.1, tb: 0.7, a: R(0.06, 0.18), wob: 6 });
+}
+cutVillage();
+ink([118, 116, 130], { mode: 'over', grain: 0.6, soft: 0.3, mottle: 0.15, blur: 10, box: [1500, 380, W, 900] });
+
+// 5. far shore on the right: low pale hills, distant trees
+const shoreTop = x => 832 - 20 * Math.max(0, n2(x * 0.004, 4)) - 9 * n2(x * 0.02, 7) + 14 * sst(2600, 3900, x);
+clr();
+{ const pts = []; for (let x = 2150; x <= 3960; x += 30) pts.push([x, shoreTop(x)]); for (let x = 3960; x >= 2150; x -= 30) pts.push([x, bankY(x) + 3]); poly(lc, roughen(pts, 1.2, 0.05, true), 0.85); }
+cutFigs();
+ink(INDIGO_M, { k: 0.6, grain: 0.35, mottle: 0.18, wood: 0.1, box: [2000, 760, W, 960] });
+clr();
+for (let x = 2200; x < 3900; x += R(14, 46)) { const h = R(8, 26); ell(lc, x, shoreTop(x) + 3 - h / 2, R(5, 12), h / 2, 0, 0.55, 0.2); }
+for (let x = 2260; x < 3900; x += R(6, 30)) stroke(lc, [[x, bankY(x) + 1], [x + R(-3, 3), bankY(x) - R(4, 16)]], { w: 2, a: 0.5, wob: 0.3 });
+cutFigs();
+ink(INDIGO, { k: 0.5, grain: 0.4, mottle: 0.15, box: [2100, 760, W, 960] });
+
+// 6. pines and a few trees between and behind the houses
+clr();
+{ const pts = [[-40, 900]]; for (let x = -40; x <= 2400; x += 30) pts.push([x, 846 + 14 * n2(x * 0.006, 1) + 6 * n2(x * 0.03, 3)]); pts.push([2400, 900]); poly(lc, pts, 0.7);
+  for (const [xp, hgt] of [[470, 230], [1100, 200], [1440, 250], [1860, 210], [2210, 170]]) { const yb = 870;
+    stroke(lc, [[xp, yb], [xp + 6, yb - hgt * 0.45], [xp - 4, yb - hgt * 0.8], [xp + 10, yb - hgt]], { w: 9, wmin: 4, a: 0.9, wob: 2, ta: 0.02 });
+    for (let t = 0; t < 4; t++) { const yy = yb - hgt * (0.45 + t * 0.17), ww = 60 - t * 10; ell(lc, xp + R(-14, 14) + (t % 2 ? 14 : -10), yy, ww, 12 + R(0, 5), R(-0.15, 0.15), 0.9, 0.35); } }
+}
+cutVillage(false); lc.globalCompositeOperation = 'destination-out'; poly(lc, embankPoly(), 1); lc.globalCompositeOperation = 'source-over';
+ink(INDIGO, { grain: 0.25, mottle: 0.16, wood: 0.12, box: [0, 580, 2500, 920] });
+ink([128, 132, 100], { k: 0.6, grain: 0.3, mottle: 0.2, box: [0, 580, 2500, 920] });
+
+// 7. village
+// stone embankment
+clr();
+poly(lc, embankPoly(), 0.7);
+ink(CHAR_G, { grain: 0.4, mottle: 0.2, box: [0, 840, 2400, 1000] });
+ink(INDIGO_M, { k: 0.5, grain: 0.4, mottle: 0.2, box: [0, 840, 2400, 1000] });
+rnd = mulberry32(6701); const STONES = [];
+{ const rows = 4, rh = (waterLine - bankTop - 6) / rows; for (let row = 0; row < rows; row++) { const y = bankTop + 3 + row * rh; let x = -30 - R(0, 40); while (x < 2290) { const w = R(24, 70) * (1 + row * 0.08), h = rh * R(0.8, 1.15); STONES.push([x, y + R(-2, 3), w, h, R(-3, 3), R(-3, 3)]); x += w + R(0, 3); } } }
+clr(); for (const s of STONES) if (rnd() < 0.6) cut(lc, [[s[0] + 2, s[1] + 2], [s[0] + s[2] - 2, s[1] + 1], [s[0] + s[2] - 3, s[1] + s[3] - 1], [s[0] + 3, s[1] + s[3] - 2]], R(0.15, 0.5), 1.2, 0.2);
+{ const g = lc.createLinearGradient(0, bankTop + 30, 0, waterLine); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.75)'); lc.fillStyle = g; lc.beginPath(); tracePath(lc, embankPoly()); lc.fill(); }
+ink(CHAR, { k: 0.55, grain: 0.4, mottle: 0.15, box: [0, 860, 2400, 1000] });
+clr();
+for (const s of STONES) { const q = [[s[0] + 3, s[1] + s[4]], [s[0] + s[2] - 3, s[1] + s[5]], [s[0] + s[2] - 1, s[1] + s[3] + s[5] * 0.5], [s[0] + 1, s[1] + s[3] + s[4] * 0.5]]; const P = dens(q.concat([q[0]]), false, 3); stroke(lc, P.slice(0, Math.floor(P.length * R(0.55, 1))), { raw: true, w: R(1.5, 2.6), wmin: 0.5, ta: 0.08, tb: 0.15, a: 0.8, wob: 0.6 }); }
+stroke(lc, dens([STEP[3], STEP[0], STEP[1], STEP[2], STEP[3]], false, 3), { raw: true, w: 2.4, wmin: 0.8, ta: 0.05, tb: 0.05, a: 0.85, wob: 0.6 });
+ink(CHAR, { grain: 0.35, soft: 0.2, box: [0, 860, 2400, 1000] });
+// walls: pale plaster, timber posts, lower boarding
+clr();
+for (const h of HOUSES) cut(lc, [[h.x, h.base - h.h], [h.x + h.w, h.base - h.h], [h.x + h.w, h.base], [h.x, h.base]], 0.62, 0.8);
+ink(INDIGO_M, { grain: 0.3, mottle: 0.15, box: [0, 600, 2500, 900] });
+clr();
+for (const h of HOUSES) {
+  cut(lc, [[h.x, h.base - h.h * 0.34], [h.x + h.w, h.base - h.h * 0.34], [h.x + h.w, h.base], [h.x, h.base]], 0.62, 0.8);
+  for (let k = 0; k <= h.posts; k++) { const u = h.x + 6 + (h.w - 12) * k / h.posts + R(-4, 4); stroke(lc, [[u, h.base - h.h], [u + R(-2, 2), h.base]], { w: R(5, 8), a: 0.9, wob: 0.5, ta: 0.02, tb: 0.05 }); }
+  stroke(lc, [[h.x, h.base - h.h + 6], [h.x + h.w, h.base - h.h + 6 + R(-2, 2)]], { w: 7, a: 0.85, wob: 0.6, ta: 0.02, tb: 0.02 });
+}
+lc.globalCompositeOperation = 'destination-out'; lc.fillStyle = '#000'; cut(lc, [[DOOR.x0, DOOR.y0], [DOOR.x1, DOOR.y0], [DOOR.x1, DOOR.y1], [DOOR.x0, DOOR.y1]], 1, 0.4);
+for (const h of HOUSES) for (const Lt of h.lit) { const x0 = h.x + h.w * Lt[0], x1 = h.x + h.w * Lt[1], y0 = h.base - h.h + h.h * Lt[2], y1 = h.base - h.h + h.h * Lt[3]; cut(lc, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], 1, 0.5); }
+ink(CHAR, { k: 0.85, grain: 0.3, mottle: 0.15, wood: 0.2, box: [0, 600, 2500, 900] });
+// roofs: tile dark, thatch warm grey, fire rim along the ridges
+clr(); for (const h of HOUSES) if (h.roof === 'tile') cut(lc, roofPts(h), 0.95, 1.2);
+ink(INDIGO, { grain: 0.25, mottle: 0.15, wood: 0.25, box: [0, 500, 2500, 900] });
+ink(CHAR, { k: 0.72, grain: 0.3, mottle: 0.15, box: [0, 500, 2500, 900] });
+clr(); for (const h of HOUSES) if (h.roof === 'thatch') cut(lc, roofPts(h), 0.9, 2.2, 0.05);
+ink(THATCH, { grain: 0.3, mottle: 0.2, wood: 0.25, box: [0, 500, 2500, 900] });
+ink(CHAR_G, { k: 0.7, grain: 0.35, mottle: 0.2, box: [0, 500, 2500, 900] });
+clr();
+for (const h of HOUSES) {
+  const top = h.base - h.h;
+  if (h.roof === 'tile') { for (let r = 1; r < 6; r++) { const y = top - h.rh * r / 6; stroke(lc, [[h.x - 18 + 22 * r / 6, y], [h.x + h.w + 18 - 22 * r / 6, y + R(-1, 1)]], { w: R(1.8, 3), a: 0.75, wob: 0.6, ta: 0.05, tb: 0.05 }); } stroke(lc, [[h.x + h.w * 0.065, top - h.rh - 4], [h.x + h.w * 0.935, top - h.rh - 4]], { w: 10, a: 0.95, ta: 0.02, tb: 0.02, wob: 0.6 }); }
+  else { for (let k = 0; k < h.w / 5; k++) { const u = R(0.02, 0.98), x = h.x - 20 + (h.w + 40) * u, yt = top - h.rh * R(0.0, 0.9) * (1 - Math.abs(u - 0.5) * 0.9); stroke(lc, [[x, yt], [x + (u - 0.5) * 18, yt + R(16, 40)]], { w: R(1.5, 3), a: R(0.4, 0.8), wob: 0.5, ta: 0.1, tb: 0.3 }); }
+    stroke(lc, [[h.x + h.w * 0.26, top - h.rh + 4], [h.x + h.w * 0.74, top - h.rh + 4]], { w: 16, a: 0.95, ta: 0.02, tb: 0.02, wob: 1 });
+    stroke(lc, [[h.x - 28, top + 16], [h.x + h.w + 28, top + 16]], { w: 5, a: 0.7, ta: 0.05, tb: 0.05, wob: 1 }); }
+}
+ink(CHAR, { grain: 0.4, mottle: 0.1, box: [0, 500, 2500, 900] });
+clr(); for (const h of HOUSES) { const r = roofPts(h), n = r.length; stroke(lc, r.slice(1, n - 1), { w: 4, wmin: 0.6, ta: 0.15, tb: 0.15, a: 0.8, wob: 1.2 }); }
+ink(VERM, { grain: 0.5, box: [0, 500, 2500, 900] });
+// lit windows (shoji) and the doorway
+clr();
+for (const h of HOUSES) for (const Lt of h.lit) { const x0 = h.x + h.w * Lt[0], x1 = h.x + h.w * Lt[1], y0 = h.base - h.h + h.h * Lt[2], y1 = h.base - h.h + h.h * Lt[3]; cut(lc, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], 0.9 * (Lt[4] ?? 1), 0.5); }
+cut(lc, [[DOOR.x0, DOOR.y0], [DOOR.x1, DOOR.y0], [DOOR.x1, DOOR.y1], [DOOR.x0, DOOR.y1]], 1, 0.3);
+ink(YEL, { mode: 'over', grain: 0.22, soft: 0.2, mottle: 0.08, box: [0, 600, 2500, 920] });
+clr();
+for (const h of HOUSES) for (const Lt of h.lit) { const x0 = h.x + h.w * Lt[0], x1 = h.x + h.w * Lt[1], y0 = h.base - h.h + h.h * Lt[2], y1 = h.base - h.h + h.h * Lt[3]; const su = R(10, 19), sv = R(12, 24); for (let u = x0 + su; u < x1 - 4; u += su) stroke(lc, [[u, y0 + 2], [u + R(-1, 1), y1 - 2]], { w: 1.6, a: 0.6, wob: 0.4 }); for (let v = y0 + sv; v < y1 - 4; v += sv) stroke(lc, [[x0 + 2, v], [x1 - 2, v + R(-1, 1)]], { w: 1.4, a: 0.5, wob: 0.4 }); }
+// inside the doorway: the edge of the raised floor, a lamp stand
+stroke(lc, [[DOOR.x0 + 2, DOOR.y1 - 34], [DOOR.x1 - 2, DOOR.y1 - 33]], { w: 3, a: 0.55, wob: 0.3, ta: 0.05, tb: 0.05 });
+stroke(lc, [[DOOR.x0 + 40, DOOR.y1 - 34], [DOOR.x0 + 40, DOOR.y1 - 64]], { w: 2.2, a: 0.5, wob: 0.2 });
+ink(VERM_D, { grain: 0.4, box: [0, 600, 2500, 920] });
+clr(); ell(lc, DOOR.x0 + 40, DOOR.y1 - 72, 9, 12, 0, 1, 0.1); ink(HOT, { mode: 'over', grain: 0.3, box: [1600, 760, 1700, 880] });
+// the step and its tidy rectangle of lamplight
+clr(); cut(lc, STEP, 0.55, 0.6); lc.globalCompositeOperation = 'destination-out'; cut(lc, LIGHT, 1, 0.25);
+ink(CHAR_G, { grain: 0.4, box: [1500, 860, 1800, 920] });
+ink(INDIGO, { k: 0.35, grain: 0.4, box: [1500, 860, 1800, 920] });
+clr(); cut(lc, LIGHT, 1, 0.25); ink(YEL, { mode: 'over', grain: 0.15, soft: 0.15, mottle: 0.05, box: [1500, 860, 1800, 920] });
+// people spilling out
+clr(); drawPeople(PEOPLE, 'dark'); ink(INDIGO, { grain: 0.25, box: [0, 700, 2500, 900] }); ink(CHAR, { k: 0.6, grain: 0.3, box: [0, 700, 2500, 900] });
+clr(); drawPeople(PEOPLE, 'pale'); ink([0, 0, 0], { mode: 'erase', grain: 0.2, box: [0, 700, 2500, 900] });
+clr(); drawPeople(PEOPLE, 'lamp'); ink(YEL, { mode: 'over', grain: 0.2, box: [0, 700, 2500, 900] });
+
+// 8. water: black, reflections and ripples cut out of the block
+rnd = mulberry32(5303); const REFL = [];
+for (const src of [{ x: CRATER[0] + 10, w: 1.15, drift: 0.17, y1: 1990 }, { x: CRATER[0] - 30, w: 0.8, drift: 0.12, y1: 1800 }, { x: 1300, w: 0.55, drift: 0.05, y1: 1500 }, { x: 1640, w: 0.5, drift: 0.22, y1: 1450 }]) {
+  let zx = 0;
+  for (let y = waterLine + 4; y < src.y1;) {
+    const d = (y - waterLine) / (1990 - waterLine);
+    zx += R(-1, 1) * (8 + d * 60); zx *= 0.85;
+    const cx = src.x + (y - waterLine) * src.drift + zx;
+    const len = (60 + d * 260) * R(0.4, 1.25) * (1 - d * 0.45) * src.w, th = (4 + d * 15) * (0.6 + 0.4 * src.w);
+    if (rnd() > d * 0.5) REFL.push({ x: cx + R(-1, 1) * (16 + d * 60), y, len, th, a: (1 - d * 0.45) * (0.5 + 0.5 * src.w) });
+    if (rnd() < 0.45) REFL.push({ x: cx + R(-1, 1) * (60 + d * 170), y: y + R(-2, 2), len: len * R(0.25, 0.6), th: th * 0.7, a: (1 - d) * 0.6 * src.w });
+    y += 3 + d * 22 * R(0.6, 1.4);
+  }
+}
+const REFL_P = REFL.map(r => { const n = 2 + (rnd() * 2 | 0), P = []; let dy = 0; for (let i = 0; i <= n; i++) { dy += R(-0.45, 0.45) * r.th; P.push([r.x - r.len / 2 + r.len * i / n + R(-2, 2), r.y + dy]); } return P; });
+const GLINTS = []; for (let k = 0; k < 46; k++) { const red = k < 22, x = red ? R(700, 1500) : R(80, 2300), y = red ? R(1250, 2050) : R(1150, 2080), d = (y - waterLine) / (H - waterLine); GLINTS.push({ red, x, y, len: (20 + d * 90) * R(0.5, 1.3), th: 1.5 + d * 4 }); }
+function drawGlints(c, which) { for (const g of GLINTS) if (which === 'all' || g.red === (which === 'red')) stroke(c, [[g.x, g.y], [g.x + g.len * 0.5, g.y + R(-1, 1)], [g.x + g.len, g.y + R(-1, 1)]], { w: g.th, wmin: 0.5, ta: 0.3, tb: 0.4, a: 0.9, wob: 1 }); }
+function drawRefl(c, scale = 1) { REFL.forEach((r, i) => stroke(c, REFL_P[i], { w: r.th * scale, wmin: 1, ta: 0.22, tb: 0.32, a: r.a, wob: 1.2, step: 2.5, rough: 0.6 })); }
+rnd = mulberry32(5909); const RIPPLES = [];
+for (let k = 0; k < 70; k++) { const y = lerp(waterLine + 6, H, Math.pow(rnd(), 1.5)), d = (y - waterLine) / (H - waterLine); RIPPLES.push({ x: R(-200, W), y, len: (60 + d * 1000) * R(0.4, 1.3), th: 1 + d * 3.2, amp: 1 + d * 6 }); }
+for (let k = 0; k < 110; k++) { const x = R(2150, W), y = R(bankY(x) + 4, 1060); RIPPLES.push({ x, y, len: R(30, 160), th: R(0.8, 1.8), amp: 0.8 }); }
+for (let k = 0; k < 40; k++) { const x = R(-40, 2200), y = R(waterLine + 4, 1040); RIPPLES.push({ x, y, len: R(30, 140), th: R(0.8, 1.6), amp: 0.8 }); }
+for (const r of RIPPLES) { r.segs = []; let u = 0; while (u < r.len) { const l = r.len * R(0.18, 0.6); r.segs.push([u, Math.min(r.len, u + l), R(0.5, 1.5), R(0.5, 1)]); u += l + r.len * R(0.03, 0.15); } r.dbl = rnd() < 0.25 ? R(4, 9) * (1 + r.th * 0.4) : 0; }
+function drawRipples(c, a = 1) { for (const r of RIPPLES) for (const [u0, u1, wk, ak] of r.segs) for (const off of r.dbl ? [0, r.dbl] : [0]) { const pts = []; for (let s = 0; s <= 6; s++) { const u = lerp(u0, u1, s / 6); pts.push([r.x + u, r.y + off + Math.sin(u * 0.012 + r.x) * r.amp]); } stroke(c, pts, { w: r.th * wk * (off ? 0.6 : 1), wmin: 0.3, ta: R(0.2, 0.45), tb: R(0.25, 0.5), a: a * ak, wob: 1.4, swell: 0.6 }); } }
+const DOORREF = [[DOOR.x0 + 30, waterLine + 6], [DOOR.x0 + 24, waterLine + 50], [DOOR.x0 + 36, waterLine + 100], [DOOR.x0 + 28, waterLine + 150]];
+clr();
+{
+  const g = lc.createLinearGradient(0, 850, 0, H);
+  g.addColorStop(0, 'rgba(0,0,0,0.42)'); g.addColorStop(0.1, 'rgba(0,0,0,0.78)'); g.addColorStop(0.26, 'rgba(0,0,0,0.96)'); g.addColorStop(1, 'rgba(0,0,0,1)');
+  lc.fillStyle = g; lc.beginPath(); tracePath(lc, waterPoly()); lc.fill();
+  lc.globalCompositeOperation = 'destination-out';
+  drawRefl(lc, 1.28); drawRipples(lc, 0.7); drawGlints(lc, 'all');
+  stroke(lc, DOORREF, { w: 22, wmin: 3, ta: 0.05, tb: 0.6, a: 0.8, wob: 5 });
+  for (const h of HOUSES) for (const Lt of h.lit) { const x = h.x + h.w * (Lt[0] + Lt[1]) / 2; stroke(lc, [[x, waterLine + 6], [x - 4, waterLine + 40], [x + 3, waterLine + 80]], { w: 12, wmin: 2, ta: 0.05, tb: 0.6, a: 0.5, wob: 4 }); }
+  cutBridge(); cutFigs(4);
+}
+ink(INDIGO, { grain: 0.18, mottle: 0.12, wood: 0.07, box: [0, 830, W, H] });
+ink(CHAR, { k: 0.97, grain: 0.22, mottle: 0.12, wood: 0.06, box: [0, 830, W, H] });
+clr(); { lc.fillStyle = 'rgba(0,0,0,0.55)'; lc.beginPath(); tracePath(lc, waterPoly()); lc.fill(); cutBridge(); cutFigs(4); }
+ink(BERO, { grain: 0.35, mottle: 0.2, wood: 0.12, box: [0, 830, W, H] });
+// broad soft bands where the baren pressed less: the quiet water breathes
+clr(); for (const [x, y, rx, ry] of [[500, 1560, 700, 26], [300, 1820, 600, 34], [900, 2010, 800, 30], [1300, 1700, 420, 20], [3500, 1300, 500, 22]]) { lc.fillStyle = 'rgba(0,0,0,0.6)'; lc.beginPath(); addEll(lc, x, y, rx, ry, R(-0.02, 0.02), 0.25, 1.5); lc.fill(); } cutBridge(); cutFigs(1);
+ink([0, 0, 0], { mode: 'erase', k: 0.13, grain: 0.5, blur: 14, box: [0, 1200, W, H] });
+clr(); drawRefl(lc, 1.24); drawGlints(lc, 'red'); cutBridge(); cutFigs(4);
+ink(VERM, { grain: 0.25, soft: 0.25, mottle: 0.08, box: [0, 900, W, H] });
+clr(); REFL.forEach((r, i) => { if (r.y < 1300 && r.a > 0.6) stroke(lc, REFL_P[i], { w: r.th * 0.5, wmin: 0.8, ta: 0.3, tb: 0.3, a: 0.9 * (1 - (r.y - waterLine) / 340), wob: 1, step: 3 }); }); cutBridge();
+ink([252, 206, 120], { mode: 'over', grain: 0.4, mottle: 0.05, box: [1200, 950, 1900, 1320] });
+clr();
+{ lc.save(); lc.beginPath(); tracePath(lc, waterPoly()); lc.clip();
+  const g = lc.createRadialGradient(CRATER[0] + 60, waterLine, 20, CRATER[0] + 100, waterLine + 120, 950); g.addColorStop(0, 'rgba(0,0,0,0.55)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+  lc.fillStyle = g; lc.fillRect(0, 900, W, 1100); lc.restore(); cutBridge(); cutFigs(4); }
+ink(VERM, { grain: 0.65, mottle: 0.25, wood: 0.35, box: [0, 900, W, 2000] });
+clr(); stroke(lc, DOORREF, { w: 16, wmin: 2, ta: 0.05, tb: 0.6, a: 0.85, wob: 5 });
+for (const h of HOUSES) for (const Lt of h.lit) { const x = h.x + h.w * (Lt[0] + Lt[1]) / 2; stroke(lc, [[x, waterLine + 6], [x - 4, waterLine + 40], [x + 3, waterLine + 80]], { w: 9, wmin: 1.5, ta: 0.05, tb: 0.6, a: 0.5, wob: 4 }); }
+cutBridge(); ink(YEL, { grain: 0.5, box: [0, 950, 2500, 1150] });
+
+// 9. bridge
+clr(); poly(lc, deckPoly(), 0.9); cutFigs(2);
+ink(TIMBER, { grain: 0.3, mottle: 0.16, wood: 0.1, box: [1200, 850, W, H] });
+const BOUNDS = [XL, 1.84, 2.07, 2.33, 2.56, XR];
+clr();
+for (let b = 0; b < 5; b++) { const t = R(0.25, 0.55); const P = zs.map(z => P3(BOUNDS[b] + 0.012, DECK_Y, z)).concat(zs.slice().reverse().map(z => P3(BOUNDS[b + 1] - 0.012, DECK_Y, z))); poly(lc, P, t); }
+cutFigs(2);
+ink(CHAR_G, { grain: 0.35, mottle: 0.16, wood: 0.12, box: [1200, 850, W, H] });
+clr(); { lc.save(); lc.beginPath(); tracePath(lc, deckPoly()); lc.clip(); const g = lc.createLinearGradient(1400, 900, 2700, 2100); g.addColorStop(0, 'rgba(0,0,0,0.65)'); g.addColorStop(0.55, 'rgba(0,0,0,0.18)'); g.addColorStop(1, 'rgba(0,0,0,0)'); lc.fillStyle = g; lc.fillRect(1200, 850, 2700, 1400); lc.restore(); cutFigs(2); }
+ink(VERM, { grain: 0.5, mottle: 0.2, wood: 0.08, box: [1200, 850, W, H] });
+// cool dusk shadow toward the near end
+clr(); { lc.save(); lc.beginPath(); tracePath(lc, deckPoly()); lc.clip(); const g = lc.createLinearGradient(2100, 1300, 3300, 2160); g.addColorStop(0, 'rgba(0,0,0,0.1)'); g.addColorStop(1, 'rgba(0,0,0,0.85)'); lc.fillStyle = g; lc.fillRect(1200, 850, 2700, 1400); lc.restore(); cutFigs(2); }
+ink(INDIGO_M, { grain: 0.4, mottle: 0.18, wood: 0.08, box: [1200, 850, W, H] });
+clr();
+poly(lc, fasciaPoly(), 0.85);
+for (const z of BENTS) poly(lc, postQuad(z), 0.95);
+for (let k = 0; k < BENTS.length - 1; k += 2) { const a = BENTS[k], b = BENTS[k + 1]; stroke(lc, [P3(1.47, 1.1, a), P3(1.47, 0.25, b)], { w: Math.max(2, FL * 0.09 / b), a: 0.85, wob: 0.5, ta: 0.02, tb: 0.02 }); stroke(lc, [P3(1.47, 0.25, a), P3(1.47, 1.1, b)], { w: Math.max(2, FL * 0.07 / b), a: 0.6, wob: 0.5, ta: 0.02, tb: 0.02 }); }
+cutFigs(2);
+ink(CHAR, { k: 1, grain: 0.22, mottle: 0.12, wood: 0.15, box: [1200, 850, W, H] });
+ink(INDIGO, { k: 0.6, grain: 0.3, mottle: 0.15, box: [1200, 850, W, H] });
+clr(); poly(lc, fasciaPoly(), 0.55); ink(TIMBER, { grain: 0.4, mottle: 0.15, wood: 0.4, box: [1200, 850, W, H] });
+clr(); for (const z of BENTS) { const q = postQuad(z); stroke(lc, [q[0], q[3]], { w: Math.max(2, FL * 0.04 / z), a: 0.9, wob: 0.3, ta: 0.05, tb: 0.05 }); } poly(lc, fasciaPoly(), 0.32); cutFigs(2);
+ink(VERM, { grain: 0.4, box: [1200, 850, W, H] });
+clr(); for (const z of BENTS) { const b = P3(1.52, 0, z), h = FL * 1.0 / z; const pts = []; for (let s = 0; s <= 8; s++) pts.push([b[0] + Math.sin(s * 1.9 + z) * h * 0.07, b[1] + h * s / 8]); stroke(lc, pts, { w: FL * 0.16 / z, wmin: 1, ta: 0.02, tb: 0.7, a: 0.85, wob: 2, rough: 3 }); } cutFigs(3);
+ink(CHAR, { grain: 0.3, box: [1200, 900, W, H] });
+// far people on the bridge
+clr(); drawPeople(BPEOPLE, 'dark'); ink(INDIGO, { grain: 0.25, box: [1300, 700, 1700, 1000] }); ink(CHAR, { k: 0.65, grain: 0.3, box: [1300, 700, 1700, 1000] });
+clr(); drawPeople(BPEOPLE, 'pale'); ink([0, 0, 0], { mode: 'erase', grain: 0.2, box: [1300, 700, 1700, 1000] });
+clr(); drawPeople(BPEOPLE, 'lamp'); ink(YEL, { mode: 'over', grain: 0.2, box: [1300, 700, 1700, 1000] });
+// bridge key block: long decisive cuts
+clr();
+{
+  const line = (X, Y, za, zb, o) => { const P = []; for (let z = za; z <= zb * 1.0001; z *= 1.06) P.push(P3(X + R(-0.004, 0.004), Y, z)); P.push(P3(X, Y, zb)); stroke(lc, P, o); };
+  line(XL, DECK_Y, Z0, Z1, { w: 9, wmin: 1.2, ta: 0.01, tb: 0.5, a: 0.95, wob: 1.2, swell: 0.3 });
+  line(XR, DECK_Y, Z0, Z1, { w: 8, wmin: 1, ta: 0.01, tb: 0.55, a: 0.9, wob: 1.2, swell: 0.3 });
+  line(XL, FASC_Y, Z0, Z1, { w: 6, wmin: 1, ta: 0.01, tb: 0.5, a: 0.85, wob: 1, swell: 0.3 });
+  for (let b = 1; b < 5; b++) { let z = Z0; while (z < Z1) { const z2 = Math.min(Z1, z * R(1.6, 3.2)); line(BOUNDS[b], DECK_Y, z, z2, { w: 5.5 * 4.3 / Math.sqrt(z * 4.3), wmin: 0.6, ta: 0.08, tb: 0.15, a: R(0.7, 0.95), wob: 0.8 }); z = z2 * R(1.01, 1.08); } }
+  // plank butt joints
+  for (let b = 0; b < 5; b++) for (let z = Z0 + R(0, 3); z < 40; z += R(3.5, 4.5)) { const p = P3(BOUNDS[b] + 0.02, DECK_Y, z), q = P3(BOUNDS[b + 1] - 0.02, DECK_Y, z); stroke(lc, [p, q], { w: Math.max(1.2, FL * 0.012 / z), a: 0.8, wob: 0.4, ta: 0.1, tb: 0.1 }); }
+  // grain lines inside the near planks
+  for (let b = 0; b < 5; b++) for (let k = 0; k < 3; k++) { const X = lerp(BOUNDS[b], BOUNDS[b + 1], R(0.2, 0.8)), za = Z0 * R(1, 1.3), zb = za * R(1.4, 2.6); line(X, DECK_Y, za, zb, { w: R(1.2, 2.4), wmin: 0.3, ta: 0.3, tb: 0.4, a: R(0.3, 0.55), wob: 1.4 }); }
+  for (const z of BENTS) { const q = postQuad(z); stroke(lc, [q[1], q[2]], { w: Math.max(1.5, FL * 0.025 / z), a: 0.85, wob: 0.4, ta: 0.02, tb: 0.2 }); stroke(lc, [q[0], q[1]], { w: Math.max(1, FL * 0.02 / z), a: 0.7, wob: 0.2 }); }
+  cutFigs(1);
+}
+ink(CHAR, { grain: 0.32, soft: 0.2, mottle: 0.08, box: [1200, 840, W, H] });
+
+// 9b. reeds on our bank, bottom right, cropped by the sheet
+rnd = mulberry32(7103); const REEDS = [];
+for (let k = 0; k < 46; k++) { const x0 = R(3440, 3880), h = R(200, 640) * (x0 > 3600 ? 1 : 0.75), lean = R(-0.5, -0.05), w = R(7, 16);
+  const pts = []; for (let s = 0; s <= 8; s++) { const t = s / 8; pts.push([x0 + lean * h * t * t * 0.6 + Math.sin(t * 3 + x0) * 6, H + 20 - h * t]); }
+  if (rnd() < 0.3) { const e = pts[8]; pts.push([e[0] - R(20, 50), e[1] + R(10, 50)]); }
+  REEDS.push({ pts, w, plume: rnd() < 0.2 }); }
+clr();
+for (const r of REEDS) { stroke(lc, r.pts, { w: r.w, wmin: 0.6, ta: 0.01, tb: 0.85, a: 0.95, wob: 2, rough: 0.7 });
+  if (r.plume) { const e = r.pts[r.pts.length - 1]; for (let q = 0; q < 12; q++) { const a0 = -PI / 2 - 0.9 + R(0, 0.9), l = R(30, 70); stroke(lc, [e, [e[0] + Math.cos(a0) * l * 0.5 + R(-4, 4), e[1] + Math.sin(a0) * l * 0.5], [e[0] + Math.cos(a0 - 0.3) * l, e[1] + Math.sin(a0 - 0.3) * l]], { w: R(2, 4), wmin: 0.4, ta: 0.1, tb: 0.7, a: 0.7, wob: 1.5 }); } } }
+ink([132, 114, 88], { mode: 'over', grain: 0.3, soft: 0.25, mottle: 0.15, box: [3300, 1400, W, H] });
+clr(); for (const r of REEDS) { const P = crSpline(r.pts, false, 3); stroke(lc, P.slice(0, Math.floor(P.length * R(0.4, 0.9))).map(p => [p[0] - r.w * 0.3, p[1]]), { raw: true, w: r.w * 0.4, wmin: 0.5, ta: 0.05, tb: 0.6, a: 0.6, wob: 1 }); }
+ink([200, 92, 52], { mode: 'over', k: 0.7, grain: 0.5, box: [3300, 1400, W, H] });
+clr(); for (const r of REEDS) if (rnd() < 0.6) stroke(lc, r.pts.map(p => [p[0] + r.w * 0.35, p[1]]), { w: 2.2, wmin: 0.4, ta: 0.05, tb: 0.5, a: 0.8, wob: 1 });
+ink(CHAR, { grain: 0.4, box: [3300, 1400, W, H] });
+// falling ash: grey chalk flecks, and sparks near the fountain
+clr();
+for (let k = 0; k < 220; k++) { const x = R(0, W), y = R(0, 960); if (rnd() < 0.5 && y > 700) continue; const s = R(1, 2.8); if (rnd() < 0.3) stroke(lc, [[x, y], [x - s * 1.2, y + s * 3.2]], { w: s, wmin: 0.6, a: R(0.4, 0.9), wob: 0.3 }); else ell(lc, x, y, s, s * R(0.5, 1), R(0, 3), R(0.4, 0.9), 0.35); }
+for (let k = 0; k < 60; k++) { const x = R(0, W), y = R(960, H); const s = R(1, 3); ell(lc, x, y, s, s * R(0.5, 1), R(0, 3), R(0.25, 0.6), 0.35); }
+cutFigs(1);
+ink([168, 164, 170], { mode: 'over', k: 0.75, grain: 0.5, soft: 0.25, box: [0, 0, W, H] });
+clr();
+for (let k = 0; k < 70; k++) { const a0 = -PI / 2 + gauss() * 0.9, d = R(160, 560), x = CRATER[0] + Math.cos(a0) * d * 1.3, y = CRATER[1] + Math.sin(a0) * d * 0.7 + d * 0.25; const s = R(1, 2.6); stroke(lc, [[x, y], [x + Math.cos(a0) * s * 1.5, y + s * 2]], { w: s, wmin: 0.6, a: R(0.6, 1), wob: 0.3 }); }
+ink(VERM, { grain: 0.3, box: [700, 0, 2300, 800] });
+
+// 10. the figures: colour blocks
+WARP = FIGWARP;
+// a long contour laid down the way a hand does it: several strokes, each swelling and lifting, small gaps and overlaps
+function KL(c, pts, w, o = {}) {
+  const P = crSpline(pts, false, 3), n = P.length; let i = 0;
+  while (i < n - 2) {
+    let j = Math.min(n - 1, i + Math.floor(R(o.min ?? 22, o.max ?? 55))); if (n - 1 - j < 8) j = n - 1;
+    const tm = (i + j) / 2 / (n - 1);
+    stroke(c, P.slice(i, j + 1), { raw: true, w: w * (o.press ? o.press(tm) : 1) * R(0.85, 1.12), wmin: o.wmin ?? 0.5, ta: R(0.06, 0.22), tb: R(0.12, 0.32), a: (o.a ?? 0.92) * R(0.85, 1), wob: o.wob ?? 0.8, swell: 0.5, rough: o.rough ?? 1 });
+    if (j === n - 1) break;
+    i = j - Math.floor(R(-1.5, 3));
+  }
+}
+const inRegion = (pts) => { lc.beginPath(); tracePath(lc, crSpline(pts, true, 3)); };
+// shadows of the children thrown forward on the deck
+clr();
+{ const sh = (x, y, len, w) => { lc.fillStyle = 'rgba(0,0,0,0.42)'; lc.beginPath(); addEll(lc, x + len * 0.3, y + len * 0.04, len * 0.48, w, 0.12, 0.15); lc.fill(); lc.fillStyle = 'rgba(0,0,0,0.5)'; lc.beginPath(); addEll(lc, x + 4, y, len * 0.22, w * 0.6, 0.05, 0.15); lc.fill(); };
+  sh(3070, 1936, 190, 22); sh(2790, 1910, 140, 18); sh(2640, 1806, 140, 17); sh(2420, 1766, 110, 14); }
+ink(CHAR, { k: 0.6, grain: 0.45, blur: 12, box: [2300, 1700, 3450, 2010] });
+// skin: paper with the faintest flush; her knuckles stay white
+clr();
+for (const p of SKIN) fill(p, 0.1);
+ell(lc, 3028, 1092, 13, 9, 0, 0.06, 0.3); ell(lc, 2372, 1184, 9, 7, 0, 0.05, 0.3);
+lc.globalCompositeOperation = 'destination-out';
+stroke(lc, [fa(44, 22), fa(48, 9), fa(48, -5), fa(44, -21)], { w: 9, wmin: 6, ta: 0.05, tb: 0.05, a: 1, wob: 0.5 }); // knuckle ridge: blood pressed out
+ink(VERM, { grain: 0.18, mottle: 0.05, blur: 2, box: [2050, 920, 3420, 1980] });
+clr(); { lc.save(); shapePath(lc, S.fist, 0.3); lc.clip(); for (const b of [14, 3, -8, -18]) { const p = fa(64, b); ell(lc, p[0], p[1], 13, 6, 0.4, 0.32, 0.2); } const q = fa(22, 2); ell(lc, q[0], q[1], 20, 16, 0.4, 0.14, 0.2); const r = fa(58, 25); ell(lc, r[0], r[1], 12, 5, 0.4, 0.2, 0.2); lc.restore();
+  lc.globalCompositeOperation = 'destination-out'; stroke(lc, [fa(44, 22), fa(48, 9), fa(48, -5), fa(44, -21)], { w: 8, wmin: 5, ta: 0.05, tb: 0.05, a: 1, wob: 0.5 }); }
+ink(VERM_D, { grain: 0.45, blur: 2, box: [2580, 1270, 2700, 1370] });
+// sister kimono: off-white, cool shadow on the side away from the fire
+clr(); for (const p of [S.kimono, S.armRup, S.armRbag, S.armLup]) fill(p, 0.15);
+ink(INDIGO_P, { grain: 0.35, mottle: 0.12, box: [2750, 1100, 3260, 1790] });
+clr();
+{ lc.save(); lc.beginPath(); for (const p of [S.kimono, S.armLup]) tracePath(lc, crSpline(p, true, 3)); lc.clip();
+  const g = lc.createLinearGradient(2965, 0, 3125, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.55, 'rgba(0,0,0,0.12)'); g.addColorStop(1, 'rgba(0,0,0,0.55)'); lc.fillStyle = g; lc.fillRect(2780, 1140, 360, 640);
+  // fold troughs in the skirt and under the bunched sleeve
+  for (const f of [[[2925, 1440], [2895, 1560], [2850, 1690]], [[2995, 1428], [2985, 1560], [2970, 1700]], [[3070, 1410], [3090, 1540], [3095, 1680]], [[2960, 1200], [3000, 1258], [3050, 1298]]]) stroke(lc, f, { w: 26, wmin: 6, ta: 0.3, tb: 0.5, a: 0.35, wob: 3 });
+  lc.restore(); fill(S.armRbag, 0.3); }
+lc.globalCompositeOperation = 'destination-out'; cut(lc, S.obi, 1, 0.5);
+ink(INDIGO_M, { grain: 0.45, mottle: 0.12, blur: 5, box: [2750, 1100, 3260, 1790] });
+// indigo kasuri crosses scattered over her kimono, leaning with her body
+clr();
+{ lc.save(); lc.beginPath(); for (const p of [S.kimono, S.armRup, S.armLup]) tracePath(lc, crSpline(p, true, 3)); lc.clip();
+  const ca = Math.cos(0.26), sa = Math.sin(0.26);
+  for (let v = -340; v < 340; v += 31) for (let u = -200 + ((v / 31) & 1) * 23; u < 220; u += 46) {
+    const px = 2990 + u * ca - v * sa + R(-5, 5), py = 1450 + u * sa + v * ca + R(-4, 4), s = R(5, 8);
+    stroke(lc, [[px - s * ca, py - s * sa], [px + s * ca, py + s * sa]], { w: R(3, 4.6), wmin: 1, a: R(0.55, 0.9), wob: 0.6, ta: 0.2, tb: 0.2 });
+    stroke(lc, [[px + s * sa, py - s * ca], [px - s * sa, py + s * ca]], { w: R(3, 4.6), wmin: 1, a: R(0.55, 0.9), wob: 0.6, ta: 0.2, tb: 0.2 }); }
+  lc.restore(); }
+lc.globalCompositeOperation = 'destination-out'; cut(lc, S.obi, 1, 0.5); fill(S.under);
+ink(INDIGO, { k: 0.72, grain: 0.45, mottle: 0.12, box: [2750, 1100, 3260, 1790] });
+// red underskirt flashing between her legs, the tie in her hair, sandal thongs
+clr(); fill(S.under, 0.95);
+stroke(lc, [[2745, 1732], [2796, 1754], [2860, 1746]], { w: 7, wmin: 3, a: 0.9, ta: 0.05, tb: 0.2 });
+ell(lc, S.bun[0] - 22, S.bun[1] + 20, 9, 6, 0.5, 0.95, 0.2);
+ink(VERM, { grain: 0.3, mottle: 0.1, box: [2780, 920, 3260, 1770] });
+// brother kimono: persimmon rust, striped; cut around her fist and arm
+clr(); for (const p of [B.kimono, B.sleeveL, B.sleeveR]) fill(p, 0.95);
+shape(lc, [fa(68, 28), fa(80, 36), fa(94, 34), fa(98, 22), fa(86, 14), fa(74, 18)], 0.95, 1, 0.1); // cloth squeezed out past the thumb
+shape(lc, [fa(26, -25), fa(46, -29), fa(66, -23), fa(72, -36), fa(56, -50), fa(34, -46)], 0.95, 1, 0.1); // and bulging out under the little finger
+lc.globalCompositeOperation = 'destination-out'; fill(S.fist); fill(S.armRfore); cut(lc, B.obi, 1, 0.5);
+ink(RUST, { grain: 0.25, mottle: 0.14, wood: 0.18, box: [2050, 1150, 2720, 1650] });
+clr();
+{ lc.save(); inRegion(B.kimono); lc.clip();
+  for (let k = -6; k < 13; k++) { const x0 = 2330 + k * 19; stroke(lc, [[x0 + 62, 1230], [x0 + 32, 1410], [x0 + 4, 1612]], { w: 5, wmin: 2.5, a: 0.85, wob: 1, ta: 0.02, tb: 0.02 }); }
+  lc.restore();
+  lc.save(); inRegion(B.sleeveL); lc.clip();
+  const seam = [[2452, 1244], [2470, 1270], [2478, 1300], [2486, 1330], [2498, 1360], [2514, 1390], [2540, 1418], [2562, 1424]];
+  for (let k = 0; k < seam.length - 1; k++) for (const off of [0, 0.5]) { const s0 = [lerp(seam[k][0], seam[k + 1][0], off), lerp(seam[k][1], seam[k + 1][1], off)], t = (k + off) / (seam.length - 1);
+    const tgt = fa(lerp(70, 44, t), lerp(32, -34, t)), mid = [lerp(s0[0], tgt[0], 0.5) + 4, lerp(s0[1], tgt[1], 0.5) - 10 * (1 - t)];
+    stroke(lc, [s0, mid, tgt], { w: 5, wmin: 2.5, a: 0.85, wob: 0.8, ta: 0.02, tb: 0.02 }); }
+  lc.restore();
+  lc.save(); inRegion(B.sleeveR); lc.clip();
+  for (let k = 0; k < 9; k++) { const x0 = 2252 + k * 17; stroke(lc, [[x0 + 14, 1264], [x0 + 6, 1330], [x0 + 22, 1412]], { w: 5, wmin: 2.5, a: 0.85, wob: 1, ta: 0.02, tb: 0.02 }); }
+  lc.restore(); }
+lc.globalCompositeOperation = 'destination-out'; fill(S.fist); fill(S.armRfore); cut(lc, B.obi, 1, 0.5);
+ink(VERM_D, { k: 0.55, grain: 0.35, mottle: 0.12, box: [2050, 1150, 2720, 1650] });
+ink(CHAR, { k: 0.35, grain: 0.35, mottle: 0.12, box: [2050, 1150, 2720, 1650] });
+// shadow side of his kimono, the hollow under the pulled sleeve, troughs between the tension folds
+clr();
+{ lc.save(); lc.beginPath(); for (const p of [B.kimono, B.sleeveR, B.sleeveL]) tracePath(lc, crSpline(p, true, 3)); lc.clip();
+  const g = lc.createLinearGradient(2420, 0, 2570, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.5)'); lc.fillStyle = g; lc.fillRect(2200, 1420, 400, 200);
+  ell(lc, 2490, 1350, 30, 62, 0.25, 0.45, 0.3);
+  stroke(lc, [fa(8, -26), fa(30, -34), fa(56, -34), fa(76, -22), fa(82, -2)], { w: 16, wmin: 6, ta: 0.2, tb: 0.2, a: 0.6, wob: 1 }); ell(lc, 2320, 1360, 30, 40, 0, 0.3, 0.3);
+  for (const f of [[fa(64, 24), [2560, 1318], [2500, 1290]], [fa(62, -18), [2560, 1366], [2510, 1360]], [fa(46, -38), [2560, 1404], [2530, 1410]]]) stroke(lc, f, { w: 16, wmin: 3, ta: 0.05, tb: 0.8, a: 0.4, wob: 2 });
+  lc.restore(); }
+lc.globalCompositeOperation = 'destination-out'; fill(S.fist); fill(S.armRfore);
+ink(INDIGO, { k: 0.65, grain: 0.4, mottle: 0.12, blur: 4, box: [2050, 1150, 2720, 1650] });
+// obis, hair, sandals
+clr(); cut(lc, S.obi, 1, 0.6); ink(INDIGO, { grain: 0.2, mottle: 0.12, wood: 0.25, box: [2820, 1280, 3160, 1460] }); ink(CHAR, { k: 0.35, grain: 0.3, box: [2820, 1280, 3160, 1460] });
+clr(); fill(S.hair); ell(lc, S.bun[0], S.bun[1], 30, 26, 0.3, 1, 0.06); fill(B.hair); ink(INDIGO, { grain: 0.15, mottle: 0.1, wood: 0.1, box: [2200, 920, 3260, 1240] });
+clr(); cut(lc, B.obi, 0.9, 0.6); fill(B.obiTail, 0.9); fill(S.hair); ell(lc, S.bun[0], S.bun[1], 30, 26, 0.3, 1, 0.06); fill(B.hair);
+ink(CHAR, { grain: 0.15, mottle: 0.1, wood: 0.1, box: [2050, 920, 3260, 1520] });
+clr(); for (const z of [S.zoriF, S.zoriB, B.zoriF, B.zoriB]) fill(z, 0.8); ink(THATCH, { grain: 0.35, mottle: 0.1, box: [2350, 1730, 3150, 1950] }); ink(CHAR_G, { k: 0.4, grain: 0.4, box: [2350, 1730, 3150, 1950] });
+// tasuki: vermilion cord over her shoulders, tying the sleeves up
+clr();
+for (const c of [[[2984, 1174], [2962, 1190], [2950, 1216], [2948, 1238]], [[3078, 1162], [3100, 1180], [3108, 1210], [3106, 1236]], [[2840, 1206], [2830, 1236], [2834, 1270]], [[3104, 1262], [3132, 1272], [3160, 1270]]])
+  stroke(lc, c, { w: 8, wmin: 4.5, ta: 0.05, tb: 0.05, a: 1, wob: 1 });
+for (const c of [[[2608, 1356], [2624, 1348]], [[2380, 1740], [2392, 1752]]]) { /* placeholders for thong marks kept in the key block */ }
+ink(VERM, { grain: 0.25, mottle: 0.1, box: [2780, 1120, 3240, 1310] });
+// fire-light on the children's backs: vermilion chalk along the lit edges
+clr();
+stroke(lc, [[2930, 1222], [2918, 1270], [2900, 1314], [2886, 1360], [2878, 1440], [2852, 1520], [2812, 1610], [2766, 1700], [2742, 1728]], { w: 11, wmin: 2, ta: 0.1, tb: 0.3, a: 0.6, wob: 1.5 });
+stroke(lc, [[2350, 1276], [2346, 1324], [2360, 1384], [2378, 1434], [2386, 1500], [2386, 1580]], { w: 10, wmin: 2, ta: 0.1, tb: 0.3, a: 0.55, wob: 1.5 });
+stroke(lc, [[2362, 1114], [2352, 1136], [2337, 1156], [2344, 1180], [2352, 1200]], { w: 6, wmin: 1, ta: 0.2, tb: 0.3, a: 0.45, wob: 0.6 });
+stroke(lc, [[3008, 1016], [2999, 1046], [2988, 1074], [2998, 1100], [3006, 1120]], { w: 6, wmin: 1, ta: 0.2, tb: 0.3, a: 0.35, wob: 0.6 });
+stroke(lc, [[2440, 1606], [2470, 1606], [2520, 1602]], { w: 6, wmin: 1, a: 0.3 });
+ink(VERM, { grain: 0.6, soft: 0.3, mottle: 0.1, box: [2050, 920, 3300, 1800] });
+// indigo wax pencil: hatching in her shadows, laid in two directions
+clr();
+hatch(lc, [[3050, 1440], [3108, 1460], [3122, 1600], [3104, 1690], [3060, 1705], [3070, 1560]], -1.15, 7, 30, { w: 2.2, a: 0.55 });
+hatch(lc, [[3076, 1180], [3112, 1180], [3112, 1290], [3080, 1300], [3076, 1240]], -0.9, 7, 24, { w: 2, a: 0.5 });
+hatch(lc, [[2895, 1440], [2945, 1440], [2925, 1600], [2880, 1720], [2770, 1735], [2830, 1600]], -1.3, 8, 34, { w: 2, a: 0.4, density: 0.75 });
+hatch(lc, [[3030, 1460], [3070, 1450], [3085, 1560], [3050, 1580]], -0.5, 8, 26, { w: 1.8, a: 0.35, density: 0.6 });
+ink(INDIGO, { grain: 0.55, soft: 0.25, mottle: 0.05, box: [2780, 1120, 3250, 1770] });
+// charcoal hatching in his shadows and under his chin
+clr();
+hatch(lc, [[2500, 1440], [2540, 1460], [2560, 1590], [2520, 1600], [2510, 1520]], -1.25, 7, 30, { w: 2.2, a: 0.5 });
+hatch(lc, [[2470, 1300], [2496, 1330], [2512, 1400], [2480, 1380]], -1.0, 7, 22, { w: 2, a: 0.45 });
+hatch(lc, [[2384, 1204], [2416, 1196], [2424, 1236], [2392, 1240]], -0.4, 7, 14, { w: 1.4, a: 0.3, density: 0.6 });
+hatch(lc, [[3086, 1700], [3104, 1702], [3080, 1880], [3060, 1878]], -1.25, 6, 16, { w: 1.5, a: 0.4, density: 0.8 });
+hatch(lc, [[2852, 1740], [2872, 1752], [2780, 1852], [2762, 1840]], -0.6, 6, 14, { w: 1.4, a: 0.35, density: 0.7 });
+hatch(lc, [[2572, 1602], [2590, 1600], [2648, 1760], [2628, 1766]], -1.15, 6, 14, { w: 1.4, a: 0.4, density: 0.8 });
+hatch(lc, [[2448, 1604], [2462, 1610], [2420, 1724], [2404, 1720]], -1.3, 6, 12, { w: 1.3, a: 0.35, density: 0.7 });
+hatch(lc, [[3026, 1126], [3070, 1120], [3072, 1176], [3028, 1180]], -0.5, 5, 22, { w: 1.6, a: 0.35, density: 0.7 });
+lc.globalCompositeOperation = 'destination-out'; fill(S.fist);
+ink(CHAR, { grain: 0.55, soft: 0.25, mottle: 0.05, box: [2200, 1060, 3200, 1630] });
+
+// 11. key block over the figures: charcoal, the pressure always moving
+clr();
+{
+  const K = (pts, w, o = {}) => stroke(lc, pts, { w, wmin: o.wmin ?? 0.6, ta: o.ta ?? 0.1, tb: o.tb ?? 0.22, a: o.a ?? 0.92, wob: o.wob ?? 0.8, swell: o.swell ?? 0.4, press: o.press });
+  const sp = (p, i0, i1) => { const n = p.length, out = []; i1 %= n; for (let i = i0; i !== i1; i = (i + 1) % n) out.push(p[i]); out.push(p[i1]); return out; };
+  const F = (pts, w, o) => K(pts.map(p => fa(p[0], p[1])), w, o);
+  // --- her face: fear, calling him, the first sound too small
+  K(sp(S.face, 0, 4), 4.2, { ta: 0.05, tb: 0.1 }); K(sp(S.face, 4, 11), 4.6, { press: t => 0.8 + 0.5 * Math.sin(t * PI * 2) ** 2, ta: 0.05 });
+  K(sp(S.face, 11, 13), 3, { a: 0.7, tb: 0.6 });
+  K([[3010, 1011], [3022, 1014], [3034, 1019], [3046, 1028]], 2.3, { ta: 0.04, tb: 0.55, press: t => 1.2 - t * 0.6 }); // brow raised high, inner end up: fear
+  K([[3012, 1004], [3018, 1001]], 1.1, { a: 0.45 }); K([[3014, 1008], [3021, 1006]], 1, { a: 0.35 });
+  K([[2999, 1023], [3006, 1015]], 1.7, {});
+  K([[3013, 1055], [3024, 1045], [3041, 1050]], 4, { ta: 0.04, tb: 0.35 }); // the near eye, wide open
+  K([[3016, 1065], [3028, 1068], [3039, 1063]], 1.8, { a: 0.6 });
+  ell(lc, 3020, 1059, 3.8, 4.4, 0, 1, 0.1); // looking down at him, white showing above
+  K([[3000, 1056], [3010, 1051]], 3.6, { ta: 0.1 }); ell(lc, 3004, 1055, 2.4, 2.8, 0, 0.9, 0.1); // far eye
+  K([[2993, 1079], [2998, 1081], [3004, 1078]], 2.4, {}); // nostril
+  K([[2991, 1091], [2999, 1093], [3007, 1092]], 2.8, {}); // upper lip
+  ell(lc, 2999, 1099, 5.4, 5.4, 0.1, 0.95, 0.2); // small open mouth
+  K([[2995, 1107], [3004, 1107]], 1.8, { a: 0.6 });
+  K([[3080, 1076], [3088, 1086], [3086, 1102], [3076, 1108]], 2.8, { a: 0.8 }); // ear
+  K([[3028, 1134], [3024, 1180]], 2.8, { a: 0.7 }); K([[3068, 1124], [3072, 1174]], 2.4, { a: 0.55 }); // neck
+  KL(lc, sp(S.hair, 0, 10), 3.8, { a: 0.85 });
+  const strands = (edge, fc, n, len) => { const P = crSpline(edge, false, 2); for (let k = 0; k < n; k++) { const p = P[Math.floor(k / n * P.length)], d = Math.hypot(fc[0] - p[0], fc[1] - p[1]), ux = (fc[0] - p[0]) / d, uy = (fc[1] - p[1]) / d; const l = len * R(0.5, 1.2); K([[p[0] - ux * 5, p[1] - uy * 5], [p[0] + ux * l * 0.5 + R(-1, 1), p[1] + uy * l * 0.5], [p[0] + ux * l, p[1] + uy * l]], R(1, 1.8), { a: R(0.5, 0.8), ta: 0.05, tb: 0.75 }); } };
+  strands([S.hair[13], S.hair[14], S.hair[0]], [3020, 1080], 13, 10);
+  strands([B.hair[12], B.hair[13], B.hair[0]], [2375, 1165], 8, 8);
+  for (let k = 0; k < 10; k++) { const t = k / 9, p = [lerp(3008, 3062, t), lerp(1024, 1038, t) - Math.sin(t * PI) * 8]; K([p, [p[0] + R(-2, 4), p[1] + R(6, 12)]], 1.1, { a: 0.6, ta: 0.05, tb: 0.6 }); } // fine hair at the hairline
+  for (const s of [[[3078, 990], [3038, 966], [3002, 962], [2968, 974]], [[3092, 1000], [3054, 974], [3014, 970]], [[3110, 1030], [3078, 1004], [3048, 990]], [[3108, 1112], [3128, 1134], [3150, 1130]]]) K(s, 2.3, { a: 0.75, ta: 0.05, tb: 0.85 }); // loose strands flying back
+  // --- her body
+  KL(lc, sp(S.kimono, 0, 12), 5.6, { press: t => 0.8 + 0.4 * Math.sin(t * PI) }); // lit back contour, carrying the pull
+  KL(lc, sp(S.kimono, 11, 19), 3.6, { a: 0.85 }); // hem
+  KL(lc, sp(S.kimono, 18, 28), 4.6, {}); // front
+  KL(lc, [[3014, 1172], [3028, 1220], [3048, 1270], [3064, 1318]], 4.2, {}); // collar, left over right
+  KL(lc, [[3048, 1166], [3054, 1220], [3058, 1270], [3066, 1316]], 3.2, { a: 0.8 });
+  K([[3004, 1180], [3018, 1230], [3036, 1280]], 2.4, { a: 0.6 });
+  KL(lc, [S.obi[0], S.obi[1]], 4.8, {}); KL(lc, [S.obi[3], S.obi[2]], 4.8, {});
+  K([[2965, 1340], [3025, 1326]], 2, { a: 0.5 }); K([[2935, 1398], [3015, 1378]], 1.8, { a: 0.45 });
+  // her twist: tension from the near shoulder across the chest to the far hip
+  K([[2958, 1208], [2998, 1250], [3040, 1290], [3068, 1310]], 3.6, { tb: 0.6, press: t => 1.3 - t });
+  K([[2948, 1238], [2982, 1276], [3020, 1310]], 2.8, { tb: 0.6, a: 0.75 });
+  // skirt: folds trailing back from the obi, the front tight over the thigh
+  KL(lc, [[2912, 1440], [2895, 1530], [2860, 1620], [2810, 1710]], 3.4, { a: 0.8 });
+  KL(lc, [[2982, 1428], [2972, 1540], [2962, 1640], [2960, 1704]], 3.6, { a: 0.85 }); // the opening of the kimono
+  K([[3070, 1420], [3095, 1520], [3105, 1620]], 3, { a: 0.75 });
+  K([[2880, 1650], [2840, 1700], [2800, 1744]], 2.6, { a: 0.65 }); K([[3010, 1600], [3050, 1650], [3070, 1700]], 2.4, { a: 0.6 });
+  KL(lc, crSpline(S.under, true, 4), 2.6, { a: 0.8 });
+  // bunched sleeves
+  KL(lc, S.armRup.slice(0, 7), 4.8, {}); KL(lc, S.armRup.slice(6), 4, { a: 0.85 });
+  K([[2930, 1180], [2900, 1212], [2862, 1232]], 2.6, { a: 0.7, tb: 0.6 }); K([[2930, 1232], [2896, 1240], [2860, 1250]], 2.6, { a: 0.7, tb: 0.6 }); K([[2912, 1192], [2880, 1222], [2848, 1238]], 2.2, { a: 0.6, tb: 0.6 });
+  KL(lc, crSpline(S.armRbag, true, 4), 3.2, { a: 0.8 });
+  KL(lc, S.armLup.slice(0, 7), 4.4, { a: 0.88 }); KL(lc, S.armLup.slice(6).concat([S.armLup[0]]), 3.8, { a: 0.8 });
+  K([[3108, 1186], [3126, 1222], [3134, 1258]], 2.6, { a: 0.7, tb: 0.6 }); K([[3138, 1184], [3148, 1222], [3150, 1258]], 2.2, { a: 0.6, tb: 0.6 });
+  // her bare forearm: the underside firm, the top lighter; the tendon standing up
+  const fr = S.armRfore, nh = fr.length >> 1;
+  K(fr.slice(0, nh), 4.4, { press: t => 0.7 + 0.6 * t, ta: 0.05, tb: 0.05 }); K(fr.slice(nh), 3.2, { a: 0.8, ta: 0.05, tb: 0.05 });
+  K([[2790, 1270], [2744, 1288], [2698, 1304]], 1.6, { a: 0.5, swell: 0.8 });
+  K([[2804, 1252], [2794, 1262], [2798, 1276]], 1.8, { a: 0.5 });
+  const fl = S.armLfore; K(fl.slice(0, fl.length >> 1), 3.4, { a: 0.85 }); K(fl.slice(fl.length >> 1), 3.6, { a: 0.85 });
+  KL(lc, crSpline(S.handL, true, 4), 3.4, {}); const LH = (pts, w, o) => K(pts.map(p => lh(p[0], p[1])), w, o);
+  LH([[30, 17], [37, 5], [33, -12]], 2, { a: 0.7 }); LH([[35, 8], [47, 6]], 1.8, { a: 0.7 }); LH([[36, -3], [48, -4]], 1.8, { a: 0.7 }); LH([[33, -11], [44, -12]], 1.6, { a: 0.6 }); LH([[4, 15], [20, 18], [33, 12]], 2.2, { a: 0.75 });
+  // legs and feet
+  K(S.legF.slice(0, S.legF.length >> 1), 3.8, {}); K(S.legF.slice(S.legF.length >> 1), 4.4, { press: t => 1.1 - 0.4 * t });
+  K([[3030, 1876], [3036, 1868], [3046, 1872]], 1.8, { a: 0.6 }); // ankle bone
+  KL(lc, crSpline(S.footF, true, 4), 3.4, {}); K([[3098, 1914], [3102, 1926]], 1.6, { a: 0.6 }); K([[3110, 1916], [3113, 1927]], 1.6, { a: 0.6 });
+  K([[3088, 1904], [3074, 1890], [3056, 1886]], 2.6, { a: 0.85 }); K([[3088, 1904], [3060, 1912], [3034, 1910]], 2.4, { a: 0.8 }); // sandal thong
+  KL(lc, sp(S.zoriF, 0, 3), 2.6, { a: 0.8 }); KL(lc, sp(S.zoriF, 3, 5), 2.2, { a: 0.7 });
+  K(S.legB.slice(0, S.legB.length >> 1), 4, {}); K(S.legB.slice(S.legB.length >> 1), 3.6, {});
+  KL(lc, crSpline(S.footB, true, 4), 3.4, {}); K([[2800, 1882], [2786, 1866], [2770, 1854]], 2.4, { a: 0.8 });
+  KL(lc, sp(S.zoriB, 0, 3), 2.6, { a: 0.8 });
+  // --- her fist: the grip
+  // the thumb, laid along the top of the fist with its tip pressing past the index finger
+  F([[0, 17], [12, 22], [26, 27], [40, 30], [54, 30], [64, 29], [71, 26]], 3.8, { ta: 0.05, tb: 0.1 });
+  F([[16, 19], [32, 20], [48, 20], [60, 20], [69, 21]], 2.6, { a: 0.85 });
+  F([[68, 29], [74, 26], [76, 22], [72, 19]], 3, { a: 0.9 });
+  F([[63, 27], [69, 26], [71, 23]], 1.6, { a: 0.7 }); // thumbnail
+  // four curled fingers, each its own rounded end; heaviest under the index and middle, which take the weight
+  const FING = [[19, 8, 76, 6.2], [8, -3, 79, 6.0], [-3, -13, 76, 3.8], [-13, -23, 70, 2.8]];
+  for (const [hi, lo, end, w] of FING) F([[end - 7, hi], [end - 1, hi - 2], [end + 1, (hi + lo) / 2], [end - 2, lo + 1.5], [end - 8, lo]], w, { ta: 0.05, tb: 0.25, press: t => 1.15 - 0.5 * t });
+  F([[48, 8], [62, 8.5], [73, 8]], 2.8, { a: 0.9 }); F([[49, -3], [64, -3], [77, -3]], 2.8, { a: 0.9 }); F([[46, -13], [60, -13.5], [72, -13]], 2.4, { a: 0.85 }); // between the fingers
+  F([[61, 18], [62, 10]], 1.4, { a: 0.55 }); F([[64, 7], [64, -1]], 1.4, { a: 0.55 }); F([[62, -4], [62, -11]], 1.3, { a: 0.5 }); F([[58, -14], [58, -21]], 1.2, { a: 0.45 }); // middle joints
+  F([[44, 21], [48, 15], [47, 9]], 2.4, { a: 0.85 }); F([[47, 8], [50, 3], [48, -2]], 2.4, { a: 0.85 }); F([[47, -3], [48, -8], [46, -12]], 2.1, { a: 0.75 }); F([[45, -13], [45, -18], [42, -22]], 1.9, { a: 0.7 }); // knuckles
+  F([[66, -18], [60, -25], [46, -29], [30, -27], [14, -22], [2, -17]], 2.8, { a: 0.8 });
+  F([[8, 9], [28, 11], [44, 13]], 1.2, { a: 0.4 }); F([[8, -6], [28, -7], [44, -8]], 1.2, { a: 0.35 }); F([[2, 13], [0, -13]], 1.4, { a: 0.45 });
+  // the cloth she has hold of: squeezed out past her thumb, bulging under her little finger, creased into her grip
+  F([[71, 27], [82, 36], [94, 34], [98, 22], [86, 14]], 2.8, { a: 0.85 }); F([[80, 33], [86, 24], [80, 18]], 1.8, { a: 0.7 });
+  F([[26, -25], [34, -46], [56, -50], [72, -36], [66, -23]], 3, { a: 0.85 }); F([[40, -46], [44, -36], [46, -30]], 2, { a: 0.75 }); F([[58, -46], [58, -36], [60, -28]], 2, { a: 0.75 });
+  // --- his face: looking back, held by what he sees
+  K(sp(B.face, 0, 4), 4, { ta: 0.05, tb: 0.1 }); K(sp(B.face, 4, 11), 4.4, { press: t => 0.8 + 0.5 * Math.sin(t * PI * 2) ** 2, ta: 0.05 });
+  K(sp(B.face, 11, 13), 2.8, { a: 0.7, tb: 0.6 });
+  K([[2352, 1126], [2361, 1121], [2370, 1123]], 2.6, {}); // brow lifted
+  K([[2352, 1139], [2361, 1133], [2372, 1138]], 4, { ta: 0.05 }); K([[2354, 1147], [2362, 1149], [2370, 1145]], 1.8, { a: 0.65 }); // eye wide, fixed on the village
+  ell(lc, 2356, 1141, 2.8, 3.3, 0, 1, 0.1);
+  K([[2342, 1161], [2349, 1162]], 2.2, {}); K([[2341, 1175], [2350, 1176]], 2.4, {}); ell(lc, 2344, 1177, 2.4, 2, 0, 0.9, 0.2);
+  K([[2410, 1158], [2420, 1162], [2421, 1176], [2411, 1184]], 2.8, { a: 0.85 }); // ear
+  KL(lc, sp(B.hair, 0, 9), 3.8, { a: 0.85 });
+  for (let k = 0; k < 7; k++) { const t = k / 6, p = [lerp(2362, 2410, t), lerp(1118, 1138, t)]; K([p, [p[0] + R(-1, 3), p[1] + R(5, 10)]], 1, { a: 0.55, ta: 0.05, tb: 0.6 }); }
+  K([[2386, 1212], [2392, 1244]], 2.6, { a: 0.7 }); K([[2416, 1202], [2426, 1240]], 2.2, { a: 0.6 });
+  // --- his body
+  KL(lc, sp(B.kimono, 0, 9), 5.4, { press: t => 0.8 + 0.4 * Math.sin(t * PI) });
+  KL(lc, sp(B.kimono, 8, 12), 3.6, { a: 0.85 });
+  KL(lc, sp(B.kimono, 11, 18), 4.6, {});
+  KL(lc, [[2408, 1242], [2436, 1282], [2468, 1350], [2494, 1410]], 4.2, {}); // collar dragged toward the pulled arm
+  K([[2396, 1250], [2420, 1296], [2450, 1360], [2470, 1414]], 3, { a: 0.75 });
+  KL(lc, [B.obi[0], B.obi[1]], 4.2, {}); KL(lc, [B.obi[3], B.obi[2]], 4.2, {}); KL(lc, crSpline(B.obiTail, true, 4), 2.8, { a: 0.8 });
+  K([[2392, 1462], [2390, 1530], [2398, 1598]], 3, { a: 0.7 }); K([[2452, 1458], [2456, 1530], [2462, 1604]], 3, { a: 0.7 }); K([[2508, 1452], [2532, 1530], [2552, 1592]], 3.2, { a: 0.75 });
+  // the pulled sleeve, and the pull travelling up the cloth from her fist to his shoulder
+  KL(lc, sp(B.sleeveL, 0, 5), 4.6, { press: t => 0.75 + 0.5 * t });
+  KL(lc, sp(B.sleeveL, 5, 10), 4, {}); KL(lc, sp(B.sleeveL, 9, 13), 3.6, { a: 0.85 });
+  const folds = [[fa(64, 30), [2560, 1290], [2504, 1264], [2460, 1250]], [fa(72, 20), [2566, 1316], [2520, 1304], [2484, 1298]], [fa(76, 6), [2570, 1338], [2528, 1338], [2490, 1334]], [fa(70, -18), [2560, 1372], [2520, 1374], [2500, 1374]], [fa(56, -32), [2560, 1396], [2532, 1404], [2516, 1406]], [fa(38, -38), [2570, 1412], [2552, 1422]]];
+  folds.forEach((f, i) => K(f, 5 - i * 0.35, { ta: 0.02, tb: 0.85, press: t => 1.35 - t, a: 0.95 }));
+  K([[2652, 1332], [2664, 1350], [2656, 1374]], 2.6, { a: 0.85 }); // cuff
+  K([[2646, 1340], [2660, 1352], [2656, 1366], [2644, 1374]], 2.2, { a: 0.7 }); // his hand lost inside the dragged cuff
+  KL(lc, crSpline(B.sleeveR, true, 4), 4.2, { a: 0.9 });
+  K([[2310, 1290], [2304, 1350], [2316, 1400]], 2.6, { a: 0.7 }); K([[2280, 1290], [2276, 1340], [2292, 1388]], 2.4, { a: 0.6 });
+  for (const f of B.fingersR.concat([B.thumbR])) K(crSpline(f, true, 3), 2.3, { a: 0.85, ta: 0.05, tb: 0.05 }); KL(lc, [hr(-2, 14), hr(12, 15), hr(24, 12)], 2.6, {}); KL(lc, [hr(24, -12), hr(10, -14), hr(-2, -12)], 2.6, {}); // his other hand reaching back for the village
+  K(B.legF.slice(0, B.legF.length >> 1), 4.2, {}); K(B.legF.slice(B.legF.length >> 1), 4.2, {});
+  // the planted heel: one firm stroke along the sole where all his weight is
+  K(sp(B.footF, 0, 5), 6.6, { press: t => 0.5 + 1.0 * Math.sin(t * PI * 0.9), ta: 0.02, tb: 0.3 });
+  K(sp(B.footF, 5, 9), 3, { a: 0.85 });
+  K([[2676, 1739], [2682, 1733]], 1.6, { a: 0.6 }); K([[2670, 1745], [2677, 1739]], 1.4, { a: 0.5 });
+  K([[2664, 1756], [2648, 1760], [2632, 1764]], 2.4, { a: 0.8 }); // thong
+  KL(lc, sp(B.zoriF, 0, 3), 3, { a: 0.85 });
+  K(B.legB.slice(0, B.legB.length >> 1), 3.6, {}); K(B.legB.slice(B.legB.length >> 1), 3.6, {});
+  KL(lc, crSpline(B.footB, true, 4), 3, {}); KL(lc, sp(B.zoriB, 0, 3), 2.4, { a: 0.8 });
+}
+ink(CHAR, { grain: 0.3, soft: 0.18, mottle: 0.05, box: [2050, 920, 3420, 1980] });
+// her whitened knuckles: chalky white on the ridges
+clr(); for (const k of KNUCK) stroke(lc, [fa(k[0] - 2, k[1] + 4), fa(k[0] + 0.5, k[1]), fa(k[0] - 2, k[1] - 4)], { w: 2.6, wmin: 0.8, ta: 0.3, tb: 0.3, a: 0.9, wob: 0.3 });
+ink([250, 247, 238], { mode: 'over', grain: 0.4, box: [2580, 1270, 2700, 1370] });
+WARP = null;
+// ================================================================ finish
+// volcano silhouette restated in charcoal, broken where the ash crosses it
+clr(); KL(lc, VOLC.slice(0, 15), 5, { a: 0.8, min: 30, max: 70 }); KL(lc, VOLC.slice(17, 24), 4.2, { a: 0.6, min: 30, max: 70 });
+lc.globalCompositeOperation = 'destination-out'; drawFountain(lc, 2);
+ink(CHAR, { grain: 0.4, soft: 0.25, box: [0, 300, 2600, 900] });
+// charcoal hatching laid over the print at changing angles: corners of the sky, the near water, the shadowed deck
+clr();
+hatch(lc, [[40, 30], [820, 30], [700, 260], [420, 420], [40, 520]], -0.95, 11, 60, { w: 2.6, a: 0.5, density: 0.8 });
+hatch(lc, [[40, 30], [520, 30], [300, 260], [40, 330]], -0.45, 12, 70, { w: 2.4, a: 0.4, density: 0.7 });
+hatch(lc, [[3400, 40], [3800, 40], [3800, 520], [3600, 380]], -1.2, 12, 60, { w: 2.4, a: 0.4, density: 0.7 });
+hatch(lc, [[40, 1700], [900, 1820], [1400, 2120], [40, 2120]], -0.18, 13, 90, { w: 2.8, a: 0.45, density: 0.75 });
+hatch(lc, [[40, 1900], [600, 1960], [800, 2120], [40, 2120]], 0.35, 14, 70, { w: 2.4, a: 0.35, density: 0.6 });
+cutFigs(1);
+ink(CHAR, { grain: 0.6, soft: 0.25, mottle: 0.05, box: [0, 0, W, H] });
+clr();
+hatch(lc, [[2560, 1940], [3460, 1940], [3560, 2120], [2460, 2120]], -0.42, 9, 50, { w: 2.2, a: 0.5, density: 0.8 });
+hatch(lc, [[2200, 1700], [2560, 1700], [2470, 1990], [2200, 2080]], -1.0, 10, 44, { w: 2, a: 0.4, density: 0.6 });
+cutFigs(1);
+ink(INDIGO, { grain: 0.6, soft: 0.25, mottle: 0.05, box: [2100, 1650, 3700, H] });
+// ghosts: construction lines left under the drawing, a few rubbed-out tries
+clr();
+const ghost = (pts, w = 2.2, a = 0.5) => stroke(lc, pts, { w, wmin: 0.5, ta: 0.1, tb: 0.2, a, wob: 2.5 });
+ghost([[2700, 2160], [2210, 1640], [1850, 1260]], 2.4); ghost([[3330, 2160], [2900, 1830], [2400, 1450]], 2.2);
+ghost([[2632, 1806], [2508, 1460], [2388, 1080]], 2, 0.45); ghost([[2790, 1910], [2950, 1480], [3060, 1000]], 2, 0.4);
+ghost([[2560, 1600], [2690, 1430], [2860, 1220]], 1.6, 0.35);
+for (const [cx, cy, rx, ry] of [[3040, 1062, 74, 86], [2400, 1150, 62, 70]]) { const P = []; for (let k = 0; k <= 26; k++) { const t = k / 26 * TAU * 0.9 + 0.4; P.push([cx + Math.cos(t) * rx, cy + Math.sin(t) * ry]); } ghost(P, 1.4, 0.25); }
+ink(CHAR, { grain: 0.7, soft: 0.3, mottle: 0.05, box: [1800, 950, 3400, H] });
+clr();
+const rub = (pts, w) => stroke(lc, pts, { w, wmin: w * 0.4, ta: 0.2, tb: 0.3, a: 0.5, wob: 4, rough: 3 });
+rub([[1900, 1900], [1960, 1880], [2040, 1890]], 30); rub([[600, 1500], [700, 1490], [790, 1505]], 26);
+lc.globalCompositeOperation = 'destination-out'; figMask(lc, 1, 2);
+ink([0, 0, 0], { mode: 'erase', k: 0.22, grain: 0.5, blur: 5, box: [400, 1400, 2200, 2000] });
+
+// the hottest fleck: the mouth of the mountain
+clr(); shape(lc, [[CRATER[0] - 24, CRATER[1] + 8], [CRATER[0] - 12, CRATER[1] - 2], [CRATER[0] - 2, CRATER[1] - 9], [CRATER[0] + 9, CRATER[1] - 3], [CRATER[0] + 20, CRATER[1] - 6], [CRATER[0] + 26, CRATER[1] + 7], [CRATER[0] + 4, CRATER[1] + 11]], 1, 2.2, 0.25);
+for (let k = 0; k < 9; k++) ell(lc, CRATER[0] + R(-34, 34), CRATER[1] - R(8, 70), R(1.5, 3.5), R(1.5, 4), R(0, 3), 0.9, 0.35);
+ink([255, 232, 118], { mode: 'over', grain: 0.3, soft: 0.22, mottle: 0, box: [1360, 200, 1560, 380] });
+clr(); shape(lc, [[CRATER[0] - 10, CRATER[1] + 5], [CRATER[0] + 2, CRATER[1] - 4], [CRATER[0] + 14, CRATER[1] + 2], [CRATER[0] + 4, CRATER[1] + 7]], 1, 1.2, 0.3);
+ink([255, 250, 214], { mode: 'over', grain: 0.25, box: [1400, 320, 1500, 380] });
+clr();
+{ lc.fillStyle = '#000'; lc.fillRect(0, 0, W, H); lc.globalCompositeOperation = 'destination-out';
+  const ins = (t, o) => 34 + 12 * n2(t * 0.003, o) + 5 * n2(t * 0.025, o + 9) + (rnd() < 0.04 ? R(2, 9) : 0);
+  const P = []; for (let x = 44; x <= W - 44; x += 6) P.push([x, ins(x, 11)]); for (let y = 44; y <= H - 44; y += 6) P.push([W - ins(y, 23), y]); for (let x = W - 44; x >= 44; x -= 6) P.push([x, H - ins(x, 37)]); for (let y = H - 44; y >= 44; y -= 6) P.push([ins(y, 51), y]);
+  lc.fillStyle = '#000'; lc.beginPath(); tracePath(lc, P); lc.fill(); }
+ink([0, 0, 0], { mode: 'erase', k: 1.4, grain: 0.55, soft: 0.3, blur: 3 });
+// charcoal thumb smudges on the margin
+clr(); for (const [x, y, r] of [[160, 2134, 26], [3690, 18, 22], [3818, 1500, 16]]) { lc.fillStyle = 'rgba(0,0,0,0.18)'; lc.beginPath(); addEll(lc, x, y, r, r * 0.75, R(0, 3), 0.2); lc.fill(); }
+ink(CHAR, { k: 0.6, grain: 0.7, blur: 6, box: [0, 0, W, H] });
+ctx.putImageData(img, 0, 0);
+})();
+</script>
+</body></html>

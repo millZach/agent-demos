@@ -1,0 +1,16 @@
+{
+  "label": "GPT-6.2 Astra (xhigh)",
+  "model": "gpt-6.2-astra",
+  "harness": "codex",
+  "reasoning_effort": "xhigh",
+  "date": "2026-11-17",
+  "category": "3d-webgl",
+  "build_time_minutes": null,
+  "hardware": "",
+  "entry_html": "index.html",
+  "thumbnail": "",
+  "stills": [],
+  "media": [],
+  "source_links": [],
+  "notes": "Single-file playable Three.js game with procedural geometry and audio."
+}

@@ -1,0 +1,24 @@
+{
+  "label": "Claude Sonnet 5.6 (next)",
+  "model": "claude-sonnet-5-6",
+  "harness": "claude-code",
+  "reasoning_effort": "xhigh",
+  "date": "2026-12-02",
+  "category": "video-blender",
+  "build_time_minutes": null,
+  "hardware": "",
+  "entry_html": "",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "stills/target-impact.jpg",
+    "stills/contact-sheet.jpg"
+  ],
+  "media": [
+    {
+      "label": "Final MP4",
+      "path": "final.mp4"
+    }
+  ],
+  "source_links": [],
+  "notes": "Procedural 20-second Blender slow-motion impact film with contact sheet and final MP4."
+}

@@ -1,0 +1,16 @@
+{
+  "label": "Claude Opus 5.5 (xhigh)",
+  "model": "claude-opus-5-5",
+  "harness": "claude-code",
+  "reasoning_effort": "xhigh",
+  "date": "2026-11-17",
+  "category": "interactive-web",
+  "build_time_minutes": null,
+  "hardware": "",
+  "entry_html": "drawing.html",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [],
+  "media": [],
+  "source_links": [],
+  "notes": "Playable 4K procedural JavaScript canvas drawing comparing models on the same prompt."
+}

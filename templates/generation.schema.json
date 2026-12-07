@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://millzach.github.io/agent-demos/schemas/generation.schema.json",
+  "title": "Agent Demo Generation Metadata",
+  "type": "object",
+  "required": ["label", "model", "harness", "date"],
+  "additionalProperties": true,
+  "properties": {
+    "label": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Human-readable display name shown on cards and tables."
+    },
+    "model": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Exact model identifier evaluated."
+    },
+    "harness": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Coding agent harness or CLI (e.g. claude-code, codex, antigravity, cursor)."
+    },
+    "reasoning_effort": {
+      "type": "string",
+      "description": "Reasoning effort or thinking tier (e.g. low, medium, high, max, default)."
+    },
+    "date": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+      "description": "ISO date (YYYY-MM-DD) when the generation was produced."
+    },
+    "category": {
+      "type": "string",
+      "enum": ["interactive-web", "3d-webgl", "video-blender", "coding-reasoning"],
+      "description": "Primary deliverable category."
+    },
+    "build_time_minutes": {
+      "type": ["number", "null"],
+      "minimum": 0,
+      "description": "Optional wall-clock or active build duration in minutes."
+    },
+    "hardware": {
+      "type": "string",
+      "description": "Optional machine/GPU description for local renders or benchmarks."
+    },
+    "entry_html": {
+      "type": "string",
+      "description": "Relative path to the primary interactive HTML deliverable inside this generation directory."
+    },
+    "thumbnail": {
+      "type": "string",
+      "description": "Relative path to a preview image (PNG/JPG/WebP) inside this generation directory."
+    },
+    "stills": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Optional list of relative paths to preview stills inside this generation directory."
+    },
+    "media": {
+      "type": "array",
+      "description": "Large media or external artifacts (e.g. MP4 videos, Blender files, YouTube/Loom links).",
+      "items": {
+        "type": "object",
+        "required": ["label"],
+        "properties": {
+          "label": { "type": "string", "minLength": 1 },
+          "path": { "type": "string" },
+          "url": { "type": "string" }
+        }
+      }
+    },
+    "source_links": {
+      "type": "array",
+      "description": "Additional reference links (repo paths, commits, gist, writeups).",
+      "items": {
+        "type": "object",
+        "required": ["label", "url"],
+        "properties": {
+          "label": { "type": "string", "minLength": 1 },
+          "url": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "notes": {
+      "type": "string",
+      "description": "Short summary shown directly on the showcase card."
+    }
+  }
+}

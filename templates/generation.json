@@ -1,0 +1,16 @@
+{
+  "label": "Model Name (Harness)",
+  "model": "model-id",
+  "harness": "harness-name",
+  "reasoning_effort": "high",
+  "date": "2026-01-01",
+  "category": "interactive-web",
+  "build_time_minutes": null,
+  "hardware": "",
+  "entry_html": "index.html",
+  "thumbnail": "",
+  "stills": [],
+  "media": [],
+  "source_links": [],
+  "notes": "Concise 1-2 sentence summary of what this generation achieved and any notable tradeoffs."
+}

@@ -1,0 +1,5 @@
+interface:
+  display_name: "X Video"
+  short_description: "Make a 3D Blender video for X, or compare AI models"
+policy:
+  allow_implicit_invocation: false

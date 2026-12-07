@@ -1,0 +1,5 @@
+interface:
+  display_name: "X Drawing"
+  short_description: "Make a hand-drawn-looking JavaScript drawing for X, or compare AI models"
+policy:
+  allow_implicit_invocation: false

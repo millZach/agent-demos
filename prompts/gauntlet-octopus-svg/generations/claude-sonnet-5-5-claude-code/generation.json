@@ -1,5 +1,5 @@
 {
-  "label": "Claude Sonnet 5.5 (xhigh)",
+  "label": "Claude Sonnet 5.5",
   "model": "claude-sonnet-5-5",
   "harness": "claude-code",
   "reasoning_effort": "xhigh",

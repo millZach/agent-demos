@@ -1,4 +1,4 @@
-# Claude Sonnet 5.5 (xhigh) — Build Notes
+# Claude Sonnet 5.5 — Build Notes
 
 - **Prompt:** [`gauntlet-lighthouse-cat-drawing`](../../prompt.md)
 - **Model:** `claude-sonnet-5-5`
@@ -8,34 +8,29 @@
 
 ## Original Build / Review Notes
 
-# Decision log: "Somebody Is Keeping Watch"
+# NOTES (decisions, in order)
 
-Everything here was decided alone, as the brief asks.
+## Study of refs (what makes their marks look human)
+- Pressure lives inside ONE line: a stroke starts light, swells, thins out, flicks off. Width and darkness change together. Lines are never one weight.
+- Pigment sits on the paper's tooth only: light pressure = a dotted/broken stroke, speckled edges; heavy pressure fills the valleys. Edges of a stroke are ragged, never clean.
+- Hatching is built in layers: a first pass at one angle, then a second and third at slightly different angles, each in a different color (violet/red/blue in the shadows, warm yellow in lights). The layers never line up exactly; gaps show paper.
+- Soft pastel (hand-06, portrait-08): broad side-of-the-stick swaths with parallel streak lines along the stroke, hard-edged planes of color (cel-like) with lost edges next to found edges. Shadows are colored (violet/teal), not grey.
+- Dark paper (hand-06, portrait-05/08, hand-10): the paper IS the darkest middle tone; lights are built up on top, darks are left thin. The unworked paper shows through everywhere.
+- Smudges: soft rubbed halos beside forms (finger drag follows the form), pastel dust specks near heavy strokes.
+- Unfinished edges: loose construction lines left around the form (hand-06 wrist, hand-10 base), contours doubled and restated, strokes that simply stop in mid-air, fur strokes trailing off at the silhouette.
+- White chalk on top: highlights are few, placed last, thick at their core and broken at the edges (hand-10, hand-04).
+- Coloured pencil (portrait-04): a mesh of curling scribble lines in 3-4 hues over each other, never a flat fill; individual hairs overshoot.
 
-## Medium
-- Four dry tools: soft pastel, colored pencil, vine charcoal, white chalk. Plus a finger (smudge, one or two thumbprints) and a kneaded eraser. Paper: dark blue-grey, strong tooth.
-- No Canvas 2D drawing calls and no ctx.filter. I wrote a small software rasterizer: every stroke has its own pressure, taper, wobble and streaks, and lays pigment only where the paper tooth is high enough for that pressure. The canvas is only used to put the finished pixels down.
-- One seeded random generator, reseeded per layer, so changing one object does not reshuffle the others.
+## Decisions
+- Tools chosen (5): soft pastel (storm, glow, big masses), colored pencil (fur, rain, hatching, fine detail), vine charcoal (darks, contact shadows), white chalk (lightning, spray, lamp/glass highlights), finger smudge + kneaded eraser (blending and lifted lights). Paper: dark blue-grey pastel paper with strong tooth. All five are real mark-makers in code: every pixel comes from stroke()/smudge()/erase() acting on a toothed sheet.
+- Composition: window wall seen straight on; eye level = horizon at y=820 so the sea horizon, the vanishing point of the stone reveals and the beam all agree. Cat on the sill lower centre-left, lamp right (warm), mug left, lightning upper left (cold), lighthouse beam sweeping from the upper right to the far horizon.
+- 90s OAV treatment: saturated teal/violet/magenta storm with amber lamp, cel-like hard light/shadow tiers on the cat, coloured (not black) shadows, film-halation glow around the lamp, lightning drawn in slightly misregistered cyan/magenta/white plates, wind-driven rain streaks as speed lines.
+- Nothing from the two stories is drawn (no blanket squares, no phone cord, no TV, no truck, no porch light, no keys).
+- Engine: a pigment model, not Canvas strokes. Paper tooth is a height field; pressure decides how far into the tooth a stick reaches; layering packs pigment into the valleys (fill buffer). Streaks along the stroke come from the stick crumbling. Final pass lights the tooth with a raking light.
+- Random: mulberry32, one stream per stage seeded from the stage name, so editing one stage never reshuffles another.
 
-## Picture
-- The arched window fills the middle. The cat sits low in it, warm orange against black-green water, lit by the lamp at its right.
-- The 90s OAV feel comes from color and light, not from cel outlines: violet storm, teal-black sea with claw-shaped foam, amber lamp, a cold rim on the cat's back, four-point glints.
-- "Somebody is keeping watch" is told by things, never a person: a wet oilskin and sou'wester on the left wall, a ship's clock at about twenty to three, a spyglass, a still-steaming mug, an open log with the pencil laid down mid-entry, a small doodle of the sleeping cat in the log, and the beam going round above.
-- Nothing from the two memory stories is in the drawing: no phone, afghan or orange-and-brown squares, television, crackers or drink with a straw, truck, keys, radio, headlights, porch light or hands. The blanket is teal with cream and madder bands on purpose.
-- No fonts and no lettering. The log's "handwriting" is humps, loops and tails that never spell anything. The signature is a paw print.
-- Unfinished on purpose: bare paper at the ragged margins, a kettle begun and left, test dabs of the sticks, construction lines under the arch and cat.
-
-## Changes of mind worth knowing
-- The coat first sat directly under the hat and read as a figure standing in the corner, which spoiled the safe feeling. The hat now hangs on its own nail and the coat from one hook.
-- Heavy thumbing made the sky look airbrushed. I rubbed less and redrew the cloud edges.
-
-## Tour video
-- Made with ffmpeg from drawing.png. The camera is the perspective filter fed per-frame corner expressions (work/tour.py writes the graph), which samples between pixels, so slow moves do not step.
-- Three stops: the sleeping cat, the lightning and great wave, then lamp, mug and log. Whole picture at both ends. Every move uses a smootherstep ease.
-- The audio track is silent AAC.
-
-## Not done
-- drawing.html was never opened in a real browser: the brief bars headless browsers, so every picture came from render.mjs. In a browser it should take some tens of seconds to draw.
-
-## Outside the folder
-- Ran ffmpeg, ffprobe, node and python. render.mjs loads its own canvas library. The one other read outside this folder was the harness's output file for my own background ffmpeg job, to see that it had finished.
+## Rounds (render, whole view, 1:1 crops, refs side by side, fix)
+- Round 1 (engine + blocking, first full renders): tooth catch, smudge, erase worked; the picture read well as a thumbnail but at 1:1 the glow was a beige smog with horizontal finger streaks, the lightning vanished into a near-white sky, the beam was a heavy cream ribbon, and the paw over the nose was missing (wrong form id).
+- Round 2: halation rebuilt as warm tiered rings in normal mode with spoke strokes (no screen mode, no drags); lightning rebuilt as a real fork (alternating acute kinks, 4 branches, magenta/cyan misregistered plates under a white core); beam toned down; paw measured from the silhouette actually drawn (the forms are warped, so nominal ellipses missed it) and given a dark upper edge and toe grooves; hand traces added (perspective rays from the frame corners, eye-level dashes, loose ovals that escape the fur, erasure scuffs, crumbs of pastel, a thumb smudge); the blanket's end stripes widened; lit areas get a mild pepper-softening in the final pass and a few valley-filling finger rubs on the sill.
+- Round 3: paper tooth made finer (cells 1.5/3.2/7/22 px instead of 1.9/4.2/9.5/26): the blotchy noise became grain that reads as pastel on toothed paper next to the refs; the bolt moved into the dark left pane (it was lost against the beam), made thicker, FLASH_C moved with it.
+- Decision: swatch and catdebug dev stages deleted before the final build; final render about 55-60 s, identical on a second run.

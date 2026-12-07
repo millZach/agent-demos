@@ -1,6 +1,6 @@
 {
-  "label": "Claude Sonnet 5.6 (next)",
-  "model": "claude-sonnet-5-6",
+  "label": "Claude Sonnet 5.5",
+  "model": "claude-sonnet-5-5",
   "harness": "claude-code",
   "reasoning_effort": "xhigh",
   "date": "2026-12-02",

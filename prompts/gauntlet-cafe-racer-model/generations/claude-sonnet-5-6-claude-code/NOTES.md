@@ -8,83 +8,163 @@
 
 ## Original Build / Review Notes
 
-# Ardent Kestrel 650 - 1960s cafe racer, built entirely from Python
+# Ashcombe Sparrowhawk 650
 
-Model: claude-sonnet-5-5, reasoning effort 30. Event 4 of 5 (Model Gauntlet v3).
+An invented 1960s British cafe racer, built entirely from Python in Blender 5.2.1.
+The maker (Ashcombe), the hawk badge, the tyre brand (Ferndale) and the plate
+(SPK 650) are made up.
 
-## What is in this folder
+## Files
 
-| file | what |
+| File | What it is |
 |---|---|
-| `build.py` | `blender -b --factory-startup --python build.py` builds the whole bike from an empty scene in about 1.2 s, saves `bike.blend` and exports `bike.glb`. Parts live in `lib/` (geometry helpers, dimensions, materials, one module per area of the bike). |
-| `bike.blend`, `bike.glb` | the model (glb has the 160 bike objects, not the studio) |
-| `render.py` | the G4 render driver (turntable frames, stills, timing, preview rounds) |
-| `turntable.mp4` | 12 s, one full turn, 1080x1350, 30 fps, H.264 yuv420p, silent AAC track, faststart |
-| `hero.png`, `closeup-1.png`, `closeup-2.png`, `closeup-3.png` | 2160x2700 stills (engine, front wheel and brake, cockpit) |
-| `tools/` | my own preview, overlap-audit and encode scripts |
+| `build.py` | `blender -b --python build.py` builds everything from an empty scene and writes `bike.blend` and `bike.glb` |
+| `src/` | geometry kit, stroke alphabet, materials, one module per assembly, studio, glTF export |
+| `render.py` | `-- stills` and `-- turntable` final renders |
+| `encode.py` | frames to `turntable.mp4`, then checks it with ffprobe |
+| `check.py` | floating parts, crossing surfaces, floor contact |
+| `preview.py` | low resolution review views |
+| `bike.blend`, `bike.glb` | the model |
+| `hero.png`, `closeup-1.png` (engine), `closeup-2.png` (front wheel and brake), `closeup-3.png` (cockpit) | 2160x2700 stills |
+| `turntable.mp4` | 12 s, 1080x1350, 30 fps, silent AAC track |
+| `previews/` | what each review round looked at (`round1` to `round6`, then `finals_v1` to `finals_v3`, `finfix` and `tiles` for rounds 7 to 9) |
+| `work/` | small probe and patch scripts used along the way; not needed to build or render |
 
-Everything is code: meshes are bmesh lathes, lofts and parallel-transport sweeps; textures are procedural shader nodes plus a few images painted with numpy
-(heat-blue gradient, dial faces, tank badge, number plate, a stroke font I wrote for the lettering). No downloaded or generated asset of any kind.
+## Model numbers
 
-## The numbers
+- Mesh objects: 1066, each named, in 20 sub-collections under `Cafe_Racer`
+- Triangles: 1,820,653 (modifiers applied)
+- Wheelbase 1.397 m, seat height 0.777 m, ground clearance 0.154 m, bar width 0.70 m
+- Wheels: 19 in front (3.25-19), 18 in rear (3.50-18), 40 individually modelled spokes each, laced cross-3
+- Chain: 108 separate links at exact 5/8 in pitch on 17 and 46 tooth sprockets
+- Rake 26 degrees; the bike rests on its side stand at 9 degrees of lean
 
-- Objects in `bike.blend`: 175 (156 bike meshes, the cove backdrop, 6 reflection cards and flags, 7 lights, 1 camera, 4 empties). 12 collections: Frame, Engine, Exhaust, Front_End, Rear_End, Wheels, Bodywork, Controls, Drive, Lights_and_Instruments under `Ardent_Kestrel_650`, plus Studio.
-- Triangles: 383,528 (197k vertices). 39 materials.
-- Scale: real metres. Wheelbase exactly 1.400 m, rake 27 degrees, 3.25-19 front and 4.00-18 rear tyres, seat about 0.80-0.89 m, tank 0.58 m long. The bike leans 9 degrees on its side stand and is dropped so both tyres touch z = 0.
-- Render device: Colab G4, OptiX on an NVIDIA RTX PRO 6000 Blackwell Server Edition (confirmed in the job log), OpenImageDenoise on the GPU with albedo and normal passes, AgX view transform.
-- Seconds per frame, measured on the G4 (OptiX, denoised): turntable frame 1080x1350 at 256 samples 2.2-2.6 s (the timing frame); final frames at 512 samples average 4.2 s (4.05, 4.18 and 4.29 s in the three jobs). Stills 2160x2700: about 10 s at 256 samples, final at 1536 samples 50-55 s each (hero 49.9, engine 55.2, wheel 52.5, cockpit 54.4).
-- G4 time for the final images: 4.6 min (stills) + 9.3 + 9.5 + 9.8 min (360 turntable frames in three jobs) = 33.2 min including upload and download. All G4 jobs of the whole event, including 11 short test jobs and one discarded earlier full pass (rendered before I found the side-stand bug below), add up to about 81 min, so even that stays under the 90 minute budget.
+Proportions were set against the Triumph Bonneville T120 of the period as a
+reference point (about 1.40 m wheelbase and 0.77 m seat height, from
+en.wikipedia.org/wiki/Triumph_Bonneville_T120 and bikez.com). The design itself
+is original.
 
-## Proportion checks (the main risk)
+## Rendering
 
-Compared against how a Norton Dominator / Triumph Bonneville style cafe racer is put together, from side, three-quarter and front previews each round:
-- Wheels: 19 in front, 18 in rear, both about 0.66-0.67 m overall, as on a real Bonneville-class bike.
-- Rake 27 degrees with 50 mm fork offset (trail about 113 mm), 1.40 m wheelbase.
-- Engine: the first builds had the engine too small and a gap above the head to the tank. The cylinders, head and fins were enlarged and the head raised until the plug caps sit just under the tank, as on a real twin.
-- Tank: knee cut-outs pull the lower flanks in behind the filler; the tank straddles the top tube through a tunnel.
-- Seat: a long single hump, nose tucked under the tank tail, rear loop ends behind the hump.
-- Clip-ons below the top yoke, clocks on stalks above the yoke, headlamp slung between the fork legs.
+Device: **NVIDIA GeForce RTX 5070 Laptop GPU, Cycles OptiX**, GPU only (every
+render log prints and confirms it). OpenImageDenoise with albedo and normal
+passes, AgX Medium High Contrast.
 
-## Test rounds (each one: previews from several angles, look, fix)
+| Output | Size | Samples | Time |
+|---|---|---|---|
+| `hero.png` | 2160x2700 | 192 | 69 s |
+| `closeup-1.png` | 2160x2700 | 192 | 81 s |
+| `closeup-2.png` | 2160x2700 | 192 | 77 s |
+| `closeup-3.png` | 2160x2700 | 192 | 79 s |
+| `turntable.mp4` | 360 frames at 1080x1350 | 64 | 5.7 s per frame, 34.4 min |
 
-1. Local Cycles/EEVEE previews from the side and three-quarter: engine too small, gap to tank, tyre dust looked like mould (now fine noise), knee pad was a black rectangle, badge text clipped, headlamp shell cut into the head tube.
-2. First G4 timing renders: OptiX denoiser would not start (switched to OpenImageDenoise on GPU), relative output paths failed, lights were about 8x too bright, wall looked grey-brown.
-3. Backdrop and framing: wall brightened with a wash light, the camera was looking at the wrong side of the cove for the stills (now every still turns the bike instead of walking the camera round it, so the cream cove is always behind), turntable fit rewritten to use real vertices.
-4. Clearance round. A BVH overlap audit over all 156 parts found: number plate cutting into the rear tyre (moved back on longer arms), swingarm cross brace passing through the tyre (moved ahead of it), kick-start lever crossing the brake pedal and the pedal pad hitting the right header (pedal re-routed), plate text mirrored (UV fixed). A second audit measured the gap of every part to its nearest neighbour: nothing floats (largest gap 10 mm, a baffle nested inside its silencer).
-5. Look round. Black reflection flags and a lower ambient world so the chrome gets dark edges instead of melting into the cream; knee pad was z-fighting the tank because it snapped to ring vertices (now interpolated on the real faceted surface); cast alloy darkened; three closeups recomposed; turntable starts on the front three-quarter so the thumbnail is a hero angle.
-6. Final audit before the last renders. A first full pass at 640/2048 samples was nearly rendered (stills and two thirds of the turntable) when a lowest-point-per-part check showed the side-stand foot 8.6 cm below the floor (the lean maths had a sign error, so the stand passed through the studio floor and would have stuck out under the bike in the glb). Fixed in `lib/rear.py` and `build.py` (foot now sits exactly on z = 0 with a visible pad), the bike was rebuilt, and every still and all 360 turntable frames were re-rendered at 1536/512 samples so every deliverable shows the fixed model. The earlier frames were discarded.
+Samples are a ceiling: adaptive sampling (threshold 0.012, at least 32) stops
+earlier on clean pixels. The budget was set from timed test frames (about 6 s a
+turntable frame, under 2 minutes a still).
+
+**Total of all final rendering: 81 minutes**, counting three superseded sets of
+stills and one turntable pass that was stopped at frame 190. The delivered set on
+its own took 39.5 minutes. Some runs were two to four times slower than
+others on this laptop (one hero render took 222 s against a usual 69 s); the
+cause was outside these scripts and I did not look into it.
 
 ## Checks run on the finished files
 
-- `build.py` from an empty scene (`blender -b --factory-startup`): exit code 0, no tracebacks, about 1.2 s. `bike.glb` re-imports into a clean Blender with 156 meshes and 383,344 triangles.
-- Overlap audit (`tools/audit.py`, BVH triangle tests on every pair of parts) and floating audit (`tools/audit4.py`, gap from every part to its nearest neighbour): the remaining overlaps are the intended ones (nuts in plates, tubes in lugs, rollers in link plates, tread lugs in the carcass, tank pad skirt in the tank); no part floats; lowest point of every part is at z = 0 (tyre tread lugs sink 3.5 mm, the stand foot pad sits flat).
-- `turntable.mp4`: ffprobe says h264, yuv420p, 1080x1350, 30 fps, 360 frames, 12.000 s, plus an AAC stereo 48 kHz track (silent), moov atom before mdat (faststart). First frame mean luma 214 of 255, so it is not black.
-- Turntable frames (`tools/checkframes.py`, all 360): no frame has anything of the bike touching the border (so no clipping), the frame-to-frame difference curve is smooth (it moves between 1.5 and 11.8 with the camera dolly and never jumps more than 0.7 between neighbours), and the seam from frame 359 back to frame 0 has the same difference (5.4) as ordinary neighbours (5.2). Looked at a six-frame montage pulled from the encoded mp4 and at 100 percent crops of neighbouring frames (60/61 from the first pass, 200/201 from the final one): no visible noise, flicker or floating part.
-- Stills: all four are 2160x2700, opaque RGB PNG.
+- `blender -b --python build.py`: exit 0, no errors, writes `bike.blend` and
+  `bike.glb`; same vertex fingerprint as the file the renders were made from.
+- `bike.glb` re-imported: 1066 meshes, 1,820,653 triangles, same bounds.
+- `check.py`: 1066 parts all connected to the frame, no floating groups, both
+  tyres and the side stand on the floor.
+- `turntable.mp4`: H.264 yuv420p, 1080x1350, 30 fps, 360 frames, 12.0 s, silent
+  AAC track, index at the front. Decoded frame by frame: the bike stays at least
+  25 px from every edge, no frame changes more than 1.12 times as much as its
+  neighbours (no flicker spikes), the loop seam matches an ordinary frame step,
+  and the empty backdrop varies by 0.17 to 0.30 grey levels.
+- Stills: all four 2160x2700.
 
-## Decision log
+## Review rounds
 
-- Invented maker: "Ardent", model "Kestrel 650", a stylised bird badge on the tank (painted by code). Plate "ARD 650" on a UK-style yellow rear plate. The tyre is "ARDENT ROAD SPORT 3.25-19" / "KESTREL ROAD SPORT 4.00-18 REAR" (real stroke-font geometry, raised on the sidewall).
-- Colours: British racing green tank with gold pinstripe and a bare polished lower tank, black frame, brown leather seat, chrome and polished alloy.
-- Frame: tubes are swept along fillet paths and end in lugs, plates and gussets; head tube, top tube, down tube, cradle, seat rails and rear loop all meet at shared points.
-- Wheels: 36 spokes per wheel, 3-cross lacing, outer and inner flange holes alternate, each spoke has its own nipple; the rim, hub, drum, backing plate (with cooling scoop and brake arm) and tyre are separate objects. The rear tread is individual lugs, the front is ribbed.
-- Chain: a closed path of tangents and arcs round the 19T and 46T sprockets; 114 links on a 5/8 in pitch with plate pairs, rollers and pins. The sprocket centre distance is solved so the chain closes on an even link count.
-- Cables follow routes from lever to part (brake to the front drum arm, clutch to the case, throttle to a junction and two carbs).
-- Studio: cream cove cyclorama, one big key softbox, a fill, an overhead box, two rim strips, a backdrop wash, emissive strip cards (reflection only, hidden from the camera) and three black flags (reflection only). Soft contact shadows come from the area lights; no shadow-catcher trick.
-- Turntable: the Turntable empty rotates the bike, the camera stays on the -y side of the cove. Camera height 0.60 m (axle height is 0.33 m), 85 mm lens, dolly distance fitted per frame to the real vertices with a 7 percent margin and then smoothed with a 5-harmonic low-pass so the move glides without ever clipping the bike.
-- Stills use the same trick: the bike is turned and the camera placed on the cove side. Close-ups use depth of field (f/4 to f/6.3 on a 36 mm sensor, focus on a named empty).
-- Sampling: timed a 1080x1350 frame at 256 samples (2.2-2.6 s) and a 2160x2700 still at 256 samples (about 10 s), then set 512 samples for the 360 turntable frames (about 4.2 s each, 25 min) and 1536 samples for the stills (about 52 s each) so the whole final pass fits well inside the 90 minute budget. Fixed sample count with no adaptive sampling so every frame gets the same noise, denoised.
-- Encoded with ffmpeg libx264 (crf 15, slow), yuv420p, 30 fps, a silent stereo AAC track, `-movflags +faststart`; frame 0 is the front three-quarter.
+1. **Round 1** (13 views): proportions held up. Faults: knee recess read as a shiny
+   dish, sparkly brushed grain, zigzag paint at the tank tail, header colours too
+   loud, bright front engine plate, brown tyre dust, uneven backdrop, weak contact
+   shadows, washed-out dials, cables and pipes passing through fins and pedals,
+   fork yoke into headlamp.
+2. **Round 2**: those fixed, and an automatic floating and crossing check added.
+   It found real clashes: bottom yoke into the down tubes, tank into the top
+   tubes, chain into a nut, wires through the rails and mudguard, hoses through
+   the frame.
+3. **Round 3** (14 views): clashes cleared. Still wrong: knee recess nearly
+   invisible, messy gold shape at the tank tail, battery straps looking like
+   stickers, plain top yoke, weak brake scoop.
+4. **Round 4** (stills and turntable framing): stitched leather pads in the knee
+   recesses, rounded paint panel, painted side cover, engraved top yoke, bigger
+   scoop with a dark mouth. Found a horizon line in the backdrop and an empty
+   upper third in the cockpit shot.
+5. **Round 5** (half-size stills): backdrop made seamless, darker fin roots and
+   more barrel fins, front tyre lettering moved out from behind the mudguard
+   stays, cockpit reframed.
+6. **Round 6** (extra angles, glb re-import, timing tests) before the finals.
+7. **Round 7** (first full-size finals, read as crops): sliver-shaped shading
+   faults across several barrel fins, a dark spot at the front mudguard tip and
+   too much empty space above the cockpit. Fins are now built directly with flat
+   faces and their own rounded rim, the mudguard has one continuous rolled edge
+   and a broader tip, the cockpit is reframed, and all stills were rendered again.
+8. **Round 8** (full-size crops of the second finals): engine number overrunning
+   its plate into the timing cover, stair-stepped stitching on the knee pads,
+   herringbone shading on the knee recess wall, tank badge letters crowding the
+   rim. Fixed, checked as crops, and the stills rendered a third time.
+9. **Round 9** (turntable frames while rendering): dark nicks in the number
+   plate and badge lettering, caused by repeated points where glyph arcs join.
+   Fixed in the stroke alphabet, turntable stopped at frame 190 and restarted,
+   stills rendered again.
+
+## Decisions made without asking
+
+- British racing green with a double gold pinstripe, polished alloy below it,
+  cognac leather for seat, tank strap and knee pads.
+- Timing side (right) faces the camera in the hero shot; the turntable opens on a
+  front three-quarter view.
+- Side stand rather than an upright pose, so nothing is held up by magic.
+- All lettering uses a stroke alphabet written for this project, so no font files.
+- The turntable camera eases in and out (about 5.9 to 8.3 m) over the turn. A
+  motorcycle is far wider side-on than end-on, and a fixed camera in a 4:5 frame
+  left it small for most of the clip.
+- The far backdrop is seen by the camera as a smooth cream gradient; lighting and
+  reflections still come from the lit paper and soft boxes.
+- GPU and process priority: OptiX device only, printed and confirmed in every
+  log; Blender runs at Windows idle priority, one render at a time.
 
 ## What was hardest
 
-Getting the proportions to read as a real bike while every part also stays separate and clear of its neighbours. The chain closing on whole links, 72 spokes laced without crossing the hub, the tank tunnel over the top tube and the dial faces being readable were each a few rounds. The biggest time sink was the studio: a cream room full of chrome reflects cream everywhere, so metal looked white until I added black reflection flags and cut the ambient light.
+- Packing: a twin, its frame, tank, yokes, cables, hoses and wiring share very
+  little space. Getting tubes to meet at joints without anything else passing
+  through anything took several passes with the crossing check.
+- Making a concave knee recess read in polished aluminium, which mirrors a cream
+  studio and hides its own shape.
+- A seamless sweep: the lit floor and wall differ by almost two to one in linear
+  light, which showed as a horizon.
 
 ## Known issues
 
-- The tank rear end and the seat nose overlap by about 1 cm, and the top tube ends inside the tank tail (hidden). Not visible in any shot.
-- Fork gaiters are smooth folds, not fabric simulation; the brake cables are plain tubes with ferrules.
-- Spokes are 3.5 mm thick, so at 1080x1350 the finest ones are about one pixel wide. The 512-sample denoised frames hold them steadily from frame to frame (checked), but a very sharp eye may see them thin out at grazing angles.
-- The glTF export prints a "MeshOptimizer is not available" log line; the file is written and loads. Procedural noise bumps do not survive glTF, so in the glb the metals are flat PBR values, painted images and colours are kept.
-- Clock faces are readable in close-up 3 (rev counter 0-8, speedometer to 120) but the glass reflects a bright card, which washes part of the speedometer.
-- No engine internals; the cases are cast shells with covers, bolts and screws.
+- `check.py` still lists crossing surfaces. They are joints by construction:
+  welds, bolts, tubes into tubes, cables into ferrules and adjusters, spokes into
+  hubs and rims, tyre beads in rims, chain links overlapping at their pins, fork
+  legs through yokes. The smallest grazes left (a throttle cable on its guide
+  stalk, the loom on a coil clamp, the seat pan sunk 2 mm onto its rails) are not
+  visible in any delivered image.
+- `bike.glb` has no procedural shaders: materials are flat PBR with vertex colours
+  for header blueing, tyre dust and leather wear. The tank pinstripe is assigned
+  per face so it is slightly stepped, and the headlamp lens looks whiter.
+- The model is not rigged: steering, wheels and levers do not move.
+- The turntable does not fill the frame evenly. Side-on there is generous space
+  above and below, because a 4:5 frame is limited by the bike's length. Near the
+  dead-front and dead-rear views the bike is under half the frame width, because
+  the camera only dollies part of the way in.
+- In the dead-front view the chrome silencers reflect the cream studio and nearly
+  merge with the backdrop.
+- Tyre sidewall lettering is raised black on black and is faint at full-bike size.
+- In the cockpit close-up the hardware around the top yoke reflects in the nose
+  of the tank as small pale patches. They are true reflections, but at a glance
+  they can look like marks in the paint.
+- From the rider's seat the clocks hide most of the headlamp shell, as they do on
+  the real thing, so the cockpit shot shows only its rim and the ammeter.

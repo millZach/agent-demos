@@ -1,7 +1,7 @@
-# Claude Sonnet 5.5 (xhigh) — Build Notes
+# Claude Sonnet 5.6 (next) — Build Notes
 
 - **Prompt:** [`gauntlet-zombie-shooter`](../../prompt.md)
-- **Model:** `claude-sonnet-5-5`
+- **Model:** `claude-sonnet-5-6`
 - **Harness:** `claude-code`
 - **Reasoning Effort:** `xhigh`
 - **Date:** `2026-12-02`

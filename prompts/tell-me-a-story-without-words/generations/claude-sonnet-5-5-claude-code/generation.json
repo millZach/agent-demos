@@ -1,0 +1,16 @@
+{
+  "label": "claude-sonnet-5-5 (claude-code)",
+  "model": "claude-sonnet-5-5",
+  "harness": "claude-code",
+  "reasoning_effort": "15",
+  "date": "2026-12-09",
+  "category": "interactive-web",
+  "build_time_minutes": null,
+  "hardware": "",
+  "entry_html": "index.html",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [],
+  "media": [],
+  "source_links": [],
+  "notes": "A 3:32 wordless WebGL2 film with a synthesised alien score: one light is born, finds another, loses them, crosses three worlds and makes a new one from the loss."
+}

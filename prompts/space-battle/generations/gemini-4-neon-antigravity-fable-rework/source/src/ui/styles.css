@@ -1,0 +1,2130 @@
+/* ============================================================================
+   SPACE BATTLE — minimal flight HUD & Museum Hangar CSS
+   - Flight HUD: zero glass boxes, <= 6% screen coverage, restrained 3-color
+     Space Battle palette (pale amber / pale crimson, enemy red, objective amber).
+   - Hangar UI: museum plinth dark vignette, wide untruncated 176px roster
+     cards, compact 280px spec card, wide-open center for 3D brick ship.
+   ============================================================================ */
+
+@font-face {
+  font-family: 'Oxanium';
+  src: url('./fonts/Oxanium.woff2') format('woff2');
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --sb-bg-panel: rgba(8, 12, 20, 0.78);
+  --sb-border: rgba(185, 205, 232, 0.2);
+  --sb-border-bright: rgba(215, 230, 248, 0.38);
+  --sb-text: #f0f4fa;
+  --sb-text-dim: #9ab0cb;
+  --sb-text-muted: #697f9c;
+
+  /* Active faction UI tokens (Hangar & Modals) */
+  --faction-accent: #f5c542;
+  --faction-secondary: #68b5e8;
+  --faction-glow: rgba(245, 197, 66, 0.32);
+  --faction-border: rgba(245, 197, 66, 0.46);
+
+  /* Strict 3-color Combat HUD palette:
+     1) HUD primary ink: pale amber (Light) / pale crimson (Dark)
+     2) Enemy red: #ff4558
+     3) Objective amber: #f5b841 */
+  --hud-ink: #ebd08c;
+  --hud-ink-soft: rgba(235, 208, 140, 0.55);
+  --hud-enemy: #ff4558;
+  --hud-obj: #f5b841;
+
+  --font-display: 'Oxanium', 'Eurostile', 'Segoe UI', system-ui, sans-serif;
+  --font-ui: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrainsMono NF', 'JetBrains Mono', 'Liberation Mono', 'Fira Code', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #03060c;
+  color: var(--sb-text);
+  font-family: var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+body.sb-cursor-hidden,
+body.sb-cursor-hidden * {
+  cursor: none !important;
+}
+
+#app {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+}
+
+#game-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+#ui-root {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 10;
+  overflow: hidden;
+}
+
+#ui-root.faction-light {
+  --faction-accent: #f5c542;
+  --faction-secondary: #68b5e8;
+  --faction-glow: rgba(245, 197, 66, 0.32);
+  --faction-border: rgba(245, 197, 66, 0.46);
+  --hud-ink: #ebd08c;
+  --hud-ink-soft: rgba(235, 208, 140, 0.55);
+}
+
+#ui-root.faction-dark {
+  --faction-accent: #ef4444;
+  --faction-secondary: #cbd5e1;
+  --faction-glow: rgba(239, 68, 68, 0.38);
+  --faction-border: rgba(239, 68, 68, 0.52);
+  --hud-ink: #f29aa2;
+  --hud-ink-soft: rgba(242, 154, 162, 0.55);
+}
+
+.ui-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.ui-hidden {
+  display: none !important;
+}
+
+/* Shared Glass Tactical Panel (Hangar & Modals ONLY — NEVER used in flight HUD!) */
+.sb-panel {
+  background: var(--sb-bg-panel);
+  border: 1px solid var(--sb-border);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  border-radius: 10px;
+  pointer-events: auto;
+}
+
+.sb-panel-chamfer {
+  position: relative;
+  background: linear-gradient(160deg, rgba(11, 16, 28, 0.84), rgba(6, 9, 18, 0.78));
+  border: 1px solid var(--sb-border);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.56),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  border-radius: 10px;
+  pointer-events: auto;
+}
+
+.sb-panel-chamfer::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: 14px;
+  width: 40px;
+  height: 2px;
+  background: var(--faction-accent);
+  box-shadow: 0 0 10px var(--faction-glow);
+  border-radius: 2px;
+}
+
+/* Buttons */
+.sb-btn {
+  appearance: none;
+  border: 1px solid var(--sb-border);
+  background: rgba(14, 21, 36, 0.78);
+  color: var(--sb-text);
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  padding: 8px 14px;
+  border-radius: 7px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  transition:
+    background 0.16s ease,
+    border-color 0.16s ease,
+    transform 0.12s ease,
+    box-shadow 0.16s ease;
+  pointer-events: auto;
+}
+
+.sb-btn:hover {
+  background: rgba(28, 40, 66, 0.92);
+  border-color: var(--faction-border);
+  box-shadow: 0 0 14px var(--faction-glow);
+}
+
+.sb-btn:active {
+  transform: translateY(1px);
+}
+
+.sb-btn-primary {
+  background: linear-gradient(135deg, var(--faction-accent), color-mix(in srgb, var(--faction-accent) 72%, #ffffff 10%));
+  color: #090d16;
+  border-color: rgba(255, 255, 255, 0.36);
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  padding: 11px 18px;
+  box-shadow:
+    0 6px 20px var(--faction-glow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+#ui-root.faction-dark .sb-btn-primary {
+  color: #fff5f7;
+  background: linear-gradient(135deg, #e11d48, #b91c1c);
+  border-color: rgba(254, 202, 202, 0.42);
+}
+
+.sb-btn-primary:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+  box-shadow:
+    0 10px 26px var(--faction-glow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+.sb-btn-icon {
+  padding: 7px 10px;
+  font-size: 11px;
+  min-height: 32px;
+}
+
+.sb-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--sb-text);
+  letter-spacing: 0.02em;
+}
+
+/* ============================================================================
+   HANGAR UI — Museum Plinth Backdrop, Wide Untruncated Roster, 280px Spec Card
+   ============================================================================ */
+
+.hangar-layer {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 14px 20px 16px;
+}
+
+/* Museum dark hangar-bay backdrop + overhead spotlight cone (non-blocking) */
+.hangar-museum-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 46% 62% at 40% 0%, rgba(196, 220, 255, 0.08) 0%, rgba(120, 155, 210, 0.025) 45%, transparent 78%),
+    radial-gradient(ellipse 78% 72% at 42% 52%, transparent 48%, rgba(3, 6, 12, 0.68) 100%),
+    linear-gradient(180deg, rgba(4, 7, 14, 0.56) 0%, transparent 18%, transparent 78%, rgba(3, 6, 12, 0.72) 100%);
+}
+
+.hangar-topbar,
+.hangar-mid,
+.hangar-roster-wrap {
+  position: relative;
+  z-index: 1;
+}
+
+/* Top Header Bar */
+.hangar-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  pointer-events: none;
+}
+
+.hangar-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 13px;
+  pointer-events: auto;
+}
+
+/* The two fleets' colours, split across a diamond like the Citadel's outline. */
+.fleet-mark {
+  width: 17px;
+  height: 17px;
+  margin: 0 5px 0 4px;
+  transform: rotate(45deg);
+  border-radius: 3px;
+  background: linear-gradient(135deg, #5eead4 0 50%, #e11d48 50% 100%);
+  border: 1.5px solid rgba(255, 255, 255, 0.7);
+  box-shadow: 0 0 12px rgba(94, 234, 212, 0.35);
+}
+
+.hangar-title-group {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+}
+
+.hangar-title {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #f5c542;
+  text-transform: uppercase;
+}
+
+.hangar-subtitle {
+  font-size: 9.5px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--sb-text-dim);
+  margin-top: 2px;
+}
+
+/* Faction Toggle Pills */
+.faction-switcher {
+  display: inline-flex;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 11px;
+  background: rgba(6, 10, 18, 0.84);
+  border: 1px solid var(--sb-border);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.48);
+  pointer-events: auto;
+}
+
+.faction-pill {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--sb-text-dim);
+  padding: 6px 13px;
+  border-radius: 8px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+  transition: all 0.18s ease;
+}
+
+.faction-pill:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--sb-text);
+}
+
+.faction-pill svg {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+.faction-pill-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.faction-pill-name {
+  font-family: var(--font-display);
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.faction-pill-mission {
+  font-size: 10px;
+  color: var(--sb-text-muted);
+  letter-spacing: 0.04em;
+  margin-top: 1px;
+}
+
+.faction-pill.active-light {
+  background: linear-gradient(135deg, rgba(104, 181, 232, 0.18), rgba(245, 197, 66, 0.14));
+  border-color: rgba(245, 197, 66, 0.56);
+  color: #fef9c3;
+  box-shadow: 0 0 16px rgba(245, 197, 66, 0.22);
+}
+
+.faction-pill.active-light .faction-pill-mission {
+  color: #cbd5e1;
+}
+
+.faction-pill.active-dark {
+  background: linear-gradient(135deg, rgba(239, 68, 68, 0.24), rgba(148, 163, 184, 0.1));
+  border-color: rgba(239, 68, 68, 0.62);
+  color: #ffe4e6;
+  box-shadow: 0 0 16px rgba(239, 68, 68, 0.3);
+}
+
+.faction-pill.active-dark .faction-pill-mission {
+  color: #fda4af;
+}
+
+.hangar-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+/* Middle Section — Wide Open Center, Compact 280px Right Spec Card */
+.hangar-mid {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  position: relative;
+  min-height: 0;
+  padding: 10px 0;
+  pointer-events: none;
+}
+
+.hangar-orbit-hint {
+  position: absolute;
+  left: 0;
+  bottom: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(6, 10, 18, 0.55);
+  border: 1px solid rgba(180, 205, 235, 0.14);
+  font-size: 11px;
+  color: var(--sb-text-dim);
+  letter-spacing: 0.04em;
+  pointer-events: none;
+  opacity: 0.85;
+  transition: opacity 0.7s ease;
+}
+
+.hangar-orbit-hint.faded {
+  opacity: 0;
+}
+
+/* Compact 280px Tactical Spec Card */
+.hangar-spec-card {
+  width: 280px;
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 14px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.spec-header {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+
+.spec-role-badge {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--faction-accent);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--faction-border);
+  padding: 2px 7px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.spec-ship-name {
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #ffffff;
+  margin: 3px 0 0;
+  line-height: 1.15;
+}
+
+.spec-ship-subtitle {
+  font-size: 11px;
+  color: var(--sb-text-dim);
+  line-height: 1.3;
+}
+
+.spec-ship-tagline {
+  font-size: 11.5px;
+  color: #d6e2f0;
+  line-height: 1.3;
+  margin-top: 3px;
+}
+
+/* 5 Stat Bars */
+.spec-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 10px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.stat-row {
+  display: grid;
+  grid-template-columns: 70px 1fr 26px;
+  align-items: center;
+  gap: 7px;
+}
+
+.stat-label {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--sb-text-dim);
+}
+
+.stat-track {
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.stat-fill {
+  height: 100%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--faction-secondary), var(--faction-accent));
+  transition: width 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.stat-value {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--sb-text);
+  text-align: right;
+}
+
+/* Weapons Grid */
+.spec-weapons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+
+.weapon-chip {
+  padding: 7px 8px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.weapon-chip-tag {
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--sb-text-muted);
+  text-transform: uppercase;
+}
+
+.weapon-chip-name {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--sb-text);
+  line-height: 1.25;
+}
+
+.weapon-chip-detail {
+  font-size: 9.5px;
+  color: var(--faction-secondary);
+}
+
+.hangar-launch-btn {
+  width: 100%;
+  margin-top: 2px;
+}
+
+/* Bottom 5-Ship Roster Strip — 176px cards, NO role line -> zero truncation! */
+.hangar-roster-wrap {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.hangar-roster {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(176px, 194px));
+  gap: 8px;
+  padding: 6px;
+  border-radius: 11px;
+  background: rgba(6, 10, 18, 0.8);
+  border: 1px solid var(--sb-border);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.52);
+  pointer-events: auto;
+}
+
+.ship-card {
+  appearance: none;
+  border: 1px solid rgba(180, 205, 235, 0.14);
+  background: rgba(14, 21, 36, 0.56);
+  color: var(--sb-text);
+  border-radius: 8px;
+  padding: 9px 11px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+  transition: all 0.16s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.ship-card:hover {
+  background: rgba(24, 36, 62, 0.82);
+  border-color: rgba(210, 228, 248, 0.34);
+  transform: translateY(-2px);
+}
+
+.ship-card.selected {
+  background: linear-gradient(145deg, rgba(28, 42, 70, 0.92), rgba(12, 19, 34, 0.92));
+  border-color: var(--faction-accent);
+  box-shadow: 0 0 16px var(--faction-glow);
+}
+
+.ship-card.selected::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--faction-accent);
+}
+
+.ship-card-icon {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  color: var(--sb-text-dim);
+  transition: color 0.16s ease, transform 0.16s ease;
+}
+
+.ship-card.selected .ship-card-icon {
+  color: var(--faction-accent);
+  transform: scale(1.06);
+}
+
+.ship-card-name {
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+/* ============================================================================
+   COMBAT HUD — minimal diegetic reticle (<= 6% coverage!)
+   ZERO glass boxes, ZERO web-dashboard clutter, restrained 3-color palette.
+   ============================================================================ */
+
+.hud-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Subtle screen-edge flash on direct damage (soft, non-blinding) */
+.hud-damage-flash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle at center, transparent 58%, rgba(255, 69, 88, 0.36) 100%);
+  transition: opacity 0.12s ease-out;
+}
+
+.hud-damage-flash.shield-hit {
+  background: radial-gradient(circle at center, transparent 60%, rgba(235, 208, 140, 0.24) 100%);
+}
+
+/* Fullscreen SVG diegetic reticle layer with crisp dark contrast halo */
+.hud-reticle-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+  filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.9));
+}
+
+/* Hit / Kill X Marker around shot crosshair */
+.hud-hitmarker {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 26px;
+  height: 26px;
+  transform: translate(-50%, -50%) scale(0.82);
+  opacity: 0;
+  pointer-events: none;
+  filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.9));
+  transition: opacity 0.08s ease-out, transform 0.08s ease-out;
+}
+
+.hud-hitmarker.show {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1.06);
+}
+
+.hud-hitmarker.kill {
+  transform: translate(-50%, -50%) scale(1.25);
+}
+
+/* "ON YOUR TAIL" high-contrast pill (constant >=0.85 background opacity at ALL pulse phases; pulses border only!) */
+.hud-tail-alert {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 4px;
+  background: rgba(6, 10, 18, 0.9);
+  border: 1.5px solid #ff4558;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #f8fafc;
+  text-shadow: 0 1px 2px #000;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 8;
+  opacity: 1;
+  animation: tailBorderPulse 0.55s infinite alternate;
+}
+
+.hud-tail-alert::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ff4558;
+  box-shadow: 0 0 6px #ff4558;
+  flex-shrink: 0;
+}
+
+@keyframes tailBorderPulse {
+  from {
+    border-color: rgba(255, 69, 88, 0.55);
+    box-shadow: 0 0 4px rgba(255, 69, 88, 0.25);
+  }
+  to {
+    border-color: #ff4558;
+    box-shadow: 0 0 14px rgba(255, 69, 88, 0.85);
+  }
+}
+
+/* Dynamically Scaled 3D Target Bracket with Integrated Lock State (NO center diamond over ship!) */
+.hud-target-bracket {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 44px;
+  height: 44px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  display: none;
+  filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.9));
+}
+
+.hud-target-bracket.visible {
+  display: block;
+}
+
+.bracket-corner {
+  position: absolute;
+  width: clamp(7px, 20%, 16px);
+  height: clamp(7px, 20%, 16px);
+  border-color: var(--hud-ink);
+  border-style: solid;
+  transition: border-color 0.1s ease;
+}
+
+.hud-target-bracket.target-enemy .bracket-corner {
+  border-color: rgba(255, 69, 88, 0.82);
+}
+
+.hud-target-bracket.target-objective .bracket-corner {
+  border-color: var(--hud-obj);
+}
+
+.hud-target-bracket.target-ally .bracket-corner {
+  border-color: var(--hud-ink);
+}
+
+/* Integrated Lock-Acquiring & Locked States directly on the bracket corners */
+.hud-target-bracket.lock-acquiring .bracket-corner {
+  border-color: var(--hud-obj);
+}
+
+.hud-target-bracket.lock-locked .bracket-corner {
+  border-color: var(--hud-enemy);
+  border-width: 2.2px;
+}
+
+.bracket-corner.tl { top: 0; left: 0; border-width: 1.6px 0 0 1.6px; }
+.bracket-corner.tr { top: 0; right: 0; border-width: 1.6px 1.6px 0 0; }
+.bracket-corner.bl { bottom: 0; left: 0; border-width: 0 0 1.6px 1.6px; }
+.bracket-corner.br { bottom: 0; right: 0; border-width: 0 1.6px 1.6px 0; }
+
+.hud-target-bracket.lock-locked .bracket-corner.tl { border-width: 2.2px 0 0 2.2px; }
+.hud-target-bracket.lock-locked .bracket-corner.tr { border-width: 2.2px 2.2px 0 0; }
+.hud-target-bracket.lock-locked .bracket-corner.bl { border-width: 0 0 2.2px 2.2px; }
+.hud-target-bracket.lock-locked .bracket-corner.br { border-width: 0 2.2px 2.2px 0; }
+
+/* Closing outer lock corners that converge cleanly onto the bracket without covering the interior */
+.bracket-lock-frame {
+  position: absolute;
+  inset: -4px;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.hud-target-bracket.lock-acquiring .bracket-lock-frame,
+.hud-target-bracket.lock-locked .bracket-lock-frame {
+  opacity: 1;
+}
+
+.bracket-lock-tick {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-color: var(--hud-obj);
+  border-style: solid;
+}
+
+.hud-target-bracket.lock-locked .bracket-lock-tick {
+  border-color: var(--hud-enemy);
+}
+
+.bracket-lock-tick.tl { top: 0; left: 0; border-width: 1.6px 0 0 1.6px; }
+.bracket-lock-tick.tr { top: 0; right: 0; border-width: 1.6px 1.6px 0 0; }
+.bracket-lock-tick.bl { bottom: 0; left: 0; border-width: 0 0 1.6px 1.6px; }
+.bracket-lock-tick.br { bottom: 0; right: 0; border-width: 0 1.6px 1.6px 0; }
+
+.target-meta {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 12px);
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+}
+
+.target-name {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #f8fafc;
+  background: rgba(6, 10, 18, 0.76);
+  padding: 1px 5px;
+  border-radius: 3px;
+  text-shadow: 0 0 3px #000, 0 1px 3px rgba(0, 0, 0, 0.98);
+}
+
+.target-hp-bar {
+  width: 48px;
+  height: 2.5px;
+  background: rgba(4, 7, 14, 0.82);
+  overflow: hidden;
+  position: relative;
+}
+
+.target-hp-fill {
+  height: 100%;
+  background: var(--hud-enemy);
+  width: 100%;
+}
+
+.hud-target-bracket.target-objective .target-hp-fill {
+  background: var(--hud-obj);
+}
+
+.target-dist {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--hud-ink);
+  background: rgba(6, 10, 18, 0.72);
+  padding: 0 4px;
+  border-radius: 2px;
+  text-shadow: 0 0 3px #000, 0 1px 3px rgba(0, 0, 0, 0.98);
+}
+
+/* Minimal Lead Pip (12px ring, NO dashed connecting line!) */
+.hud-lead-pip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 12px;
+  height: 12px;
+  transform: translate(-50%, -50%);
+  border: 1.5px solid var(--hud-obj);
+  border-radius: 50%;
+  display: none;
+  pointer-events: none;
+  filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.9));
+}
+
+.hud-lead-pip::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 2.5px;
+  height: 2.5px;
+  border-radius: 50%;
+  background: var(--hud-obj);
+  transform: translate(-50%, -50%);
+}
+
+.hud-lead-pip.visible {
+  display: block;
+}
+
+/* Off-screen Edge Arrows orbiting on a 180px ring around reticle */
+.hud-edge-arrow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 18px;
+  height: 18px;
+  transform: translate(-50%, -50%);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.9));
+}
+
+.hud-edge-arrow.visible {
+  display: flex;
+}
+
+.hud-edge-arrow svg {
+  width: 14px;
+  height: 14px;
+}
+
+.hud-edge-arrow.arrow-target {
+  color: var(--hud-enemy);
+  opacity: 0.9;
+}
+
+.hud-edge-arrow.arrow-objective {
+  color: var(--hud-obj);
+  opacity: 0.85;
+}
+
+/* Primary Objective On-Screen Marker (compact diamond, contrast halo) */
+.hud-obj-marker {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -50%);
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  pointer-events: none;
+  filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.9));
+}
+
+.hud-obj-marker.visible {
+  display: flex;
+}
+
+.obj-diamond-icon {
+  width: 12px;
+  height: 12px;
+  border: 1.6px solid var(--hud-obj);
+  transform: rotate(45deg);
+}
+
+.obj-marker-label {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--hud-obj);
+  background: rgba(6, 10, 18, 0.76);
+  padding: 1px 5px;
+  border-radius: 3px;
+  white-space: nowrap;
+  text-shadow: 0 0 3px #000, 0 1px 3px rgba(0, 0, 0, 0.98);
+}
+
+/* Kill Score Floaters ("+125") */
+.hud-kill-floater {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -50%);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--hud-obj);
+  text-shadow: 0 0 3px #000, 0 1px 5px rgba(0, 0, 0, 0.96);
+  pointer-events: none;
+  display: none;
+  white-space: nowrap;
+}
+
+/* Top-Center UNBOXED Single-Line Mission Tracker + 1px Citadel Integrity Line */
+.hud-top-minimal {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  pointer-events: none;
+  filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.85));
+}
+
+.hud-obj-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--hud-ink);
+  text-shadow: 0 0 3px #000, 0 1px 4px rgba(0, 0, 0, 0.96);
+}
+
+.node-pips {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.node-pip {
+  width: 7px;
+  height: 7px;
+  border-radius: 1.5px;
+  border: 1px solid var(--hud-obj);
+  background: rgba(245, 184, 65, 0.85);
+}
+
+.node-pip.destroyed {
+  border-color: rgba(255, 255, 255, 0.2);
+  background: transparent;
+}
+
+.obj-core-alert {
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--hud-obj);
+  text-shadow: 0 0 3px #000, 0 0 10px rgba(245, 184, 65, 0.65);
+  white-space: nowrap;
+}
+
+.obj-siegeBeam-alert {
+  font-family: var(--font-display);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+  color: #4ade80;
+  background: rgba(6, 16, 12, 0.84);
+  border: 1px solid rgba(74, 222, 128, 0.55);
+  padding: 1px 6px;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+
+.obj-fleet-status {
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+  color: var(--hud-ink);
+  opacity: 0.94;
+  white-space: nowrap;
+}
+
+.hud-ds-hairline {
+  width: 210px;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+}
+
+.hud-ds-hairline-fill {
+  height: 100%;
+  background: var(--hud-ink);
+  transition: width 0.2s ease;
+}
+
+/* Active Exposed-Core Seam Run Instruction Banner (Aurora Fleet only while coreExposed === true) */
+.hud-core-instruction {
+  margin-top: 4px;
+  padding: 3px 11px;
+  border-radius: 4px;
+  background: rgba(6, 10, 18, 0.86);
+  border: 1px solid rgba(245, 184, 65, 0.55);
+  font-family: var(--font-display);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: #fef08a;
+  text-shadow: 0 1px 2px #000;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* Top-Left 1-Line Comms Feed with subtle dark translucent backing over pale hulls (fades after 4s) */
+.hud-comms-line {
+  position: absolute;
+  top: 12px;
+  left: 16px;
+  max-width: 456px;
+  padding: 3px 10px;
+  border-radius: 3px;
+  background: rgba(6, 10, 18, 0.74);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--hud-ink);
+  text-shadow: 0 0 3px #000, 0 1px 4px rgba(0, 0, 0, 0.96);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+.hud-comms-line.visible {
+  opacity: 0.94;
+}
+
+.hud-comms-line.tone-warning {
+  color: var(--hud-enemy);
+}
+
+.hud-comms-line.tone-objective {
+  color: var(--hud-obj);
+}
+
+/* Bottom-Left Compact 112px Radar (off the chase ship's wake, no caption/sweep) */
+.hud-radar-corner {
+  position: absolute;
+  left: 18px;
+  bottom: 18px;
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  opacity: 0.75;
+  pointer-events: none;
+}
+
+.radar-canvas {
+  display: block;
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+}
+
+/* 4-Second Launch Control Hint Chip (upper margin under top tracker — never covers cockpit dash!) */
+.hud-launch-hint {
+  position: absolute;
+  left: 50%;
+  top: 46px;
+  transform: translateX(-50%);
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(5, 8, 15, 0.66);
+  border: 1px solid rgba(235, 208, 140, 0.22);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--hud-ink);
+  text-shadow: 0 0 3px #000;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+/* Respawn Banner (unboxed clean center alert) */
+.hud-respawn-banner {
+  position: absolute;
+  top: 38%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  pointer-events: none;
+}
+
+.hud-respawn-title {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: var(--hud-enemy);
+  text-transform: uppercase;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95);
+}
+
+.hud-respawn-sub {
+  margin-top: 4px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--hud-ink);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95);
+}
+
+/* ============================================================================
+   OVERLAYS & MODALS — Pause, Controls Help, Victory & Defeat Screens
+   ============================================================================ */
+
+.modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(3, 6, 14, 0.74);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  pointer-events: auto;
+  z-index: 30;
+}
+
+.modal-card {
+  width: 100%;
+  max-width: 560px;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.modal-card.modal-wide {
+  max-width: 700px;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  padding-bottom: 10px;
+}
+
+.modal-title-group {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+}
+
+.modal-title {
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--faction-accent);
+}
+
+.pause-battle-summary {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--sb-text-dim);
+  letter-spacing: 0.06em;
+}
+
+.pause-battle-summary b {
+  color: var(--sb-text);
+}
+
+.audio-sliders {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.slider-row {
+  display: grid;
+  grid-template-columns: 112px 1fr 44px;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--sb-text-dim);
+}
+
+.slider-row input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    var(--faction-accent) 0%,
+    var(--faction-accent) var(--slider-pct, 50%),
+    rgba(255, 255, 255, 0.13) var(--slider-pct, 50%),
+    rgba(255, 255, 255, 0.13) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  outline: none;
+  cursor: pointer;
+}
+
+.slider-row input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--faction-accent);
+  border: 2px solid #f8fafc;
+  box-shadow: 0 0 8px var(--faction-glow);
+  cursor: pointer;
+}
+
+.slider-row input[type='range']::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--faction-accent);
+  border: 2px solid #f8fafc;
+  box-shadow: 0 0 8px var(--faction-glow);
+  cursor: pointer;
+}
+
+.slider-row input[type='range']::-moz-range-track {
+  height: 6px;
+  border-radius: 999px;
+  background: transparent;
+}
+
+.settings-toggle-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 16px;
+  padding-top: 8px;
+  margin-top: 2px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.setting-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--sb-text);
+}
+
+.setting-toggle-btn {
+  appearance: none;
+  border: 1px solid rgba(148, 163, 184, 0.34);
+  background: rgba(15, 23, 42, 0.88);
+  color: #cbd5e1;
+  border-radius: 6px;
+  padding: 4px 12px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.setting-toggle-btn.active {
+  background: rgba(56, 189, 248, 0.22);
+  border-color: #38bdf8;
+  color: #e0f2fe;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.28);
+}
+
+#ui-root.faction-light .setting-toggle-btn.active {
+  background: rgba(250, 204, 21, 0.22);
+  border-color: #facc15;
+  color: #fef9c3;
+  box-shadow: 0 0 10px rgba(250, 204, 21, 0.28);
+}
+
+#ui-root.faction-dark .setting-toggle-btn.active {
+  background: rgba(244, 63, 94, 0.26);
+  border-color: #fb7185;
+  color: #ffe4e6;
+  box-shadow: 0 0 10px rgba(244, 63, 94, 0.34);
+}
+
+/* Gamepad Focus Highlight for Pause Menu Navigation (#85 P1) */
+.gp-focused {
+  outline: 2px solid var(--faction-accent);
+  outline-offset: 2px;
+  box-shadow: 0 0 16px var(--faction-glow);
+  border-radius: 7px;
+}
+
+.slider-row.gp-focused,
+.setting-toggle-row.gp-focused {
+  background: rgba(255, 255, 255, 0.07);
+  padding-left: 6px;
+  padding-right: 6px;
+}
+
+.controls-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.controls-col {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.controls-col-title {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--faction-accent);
+  margin-bottom: 3px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.control-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: #dbe7f5;
+}
+
+.modal-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* Gamepad Status Badge */
+.gamepad-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 7px;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  color: #a7f3d0;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.gamepad-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #34d399;
+  box-shadow: 0 0 6px #34d399;
+}
+
+.hangar-gp-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 800;
+  color: var(--sb-text);
+  margin-left: 4px;
+}
+
+/* Victory / Defeat Cinematic Banner */
+.endgame-card {
+  width: 100%;
+  max-width: 600px;
+  padding: 28px 30px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.endgame-crest {
+  width: 54px;
+  height: 54px;
+}
+
+.endgame-outcome {
+  font-family: var(--font-display);
+  font-size: 42px;
+  font-weight: 900;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  margin: 0;
+  line-height: 1;
+}
+
+.endgame-card.victory .endgame-outcome {
+  color: #f5c542;
+  text-shadow: 0 0 28px rgba(245, 197, 66, 0.6);
+}
+
+.endgame-card.defeat .endgame-outcome {
+  color: #ff4558;
+  text-shadow: 0 0 28px rgba(255, 69, 88, 0.6);
+}
+
+.endgame-summary {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: #e2ecf8;
+  margin: 0;
+  text-wrap: balance;
+}
+
+.endgame-subtext {
+  margin: 0;
+  max-width: 470px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #9ab0cb;
+  text-wrap: balance;
+}
+
+.endgame-stats-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+
+.endgame-stat {
+  padding: 10px 6px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.endgame-stat-val {
+  font-family: var(--font-mono);
+  font-size: 18px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.endgame-stat-lbl {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  color: var(--sb-text-dim);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.endgame-actions {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  justify-content: center;
+  margin-top: 4px;
+}
+
+@media (max-width: 1060px) {
+  .hangar-roster {
+    grid-template-columns: repeat(5, minmax(140px, 1fr));
+  }
+  .hangar-spec-card {
+    width: 260px;
+  }
+  .endgame-stats-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .controls-columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==========================================================================
+   CAPTURE SHOWCASE, TRAILER HUD, BEAT CAPTIONS & END-CARD HOOKS
+   (strictly capture-only body classes; desktop 16:9 gameplay 100% untouched!)
+   ========================================================================== */
+
+/* Trailer HUD Mode: hides tiny phone-clutter HUD text/boxes while preserving
+   crisp central reticle, hitmarker, lead pip & subtle locked target bracket! */
+body.capture-trailer-hud .hud-top-minimal,
+body.capture-trailer-hud .hud-core-instruction,
+body.capture-trailer-hud .hud-comms-line,
+body.capture-trailer-hud .hud-launch-hint,
+body.capture-trailer-hud .hud-kill-floater,
+body.capture-trailer-hud .hud-radar-corner,
+body.capture-trailer-hud .hud-edge-arrow,
+body.capture-trailer-hud .hud-obj-marker,
+body.capture-trailer-hud .hud-tail-alert,
+body.capture-trailer-hud .target-meta,
+body.capture-trailer-hud .hud-target-leader,
+body.capture-trailer-hud .hud-target-leader-dot {
+  display: none !important;
+}
+
+/* Bold 52px+ X-Feed Top-Third Beat Captions (deterministic --caption-alpha 0..1) */
+.capture-beat-caption {
+  position: fixed;
+  top: 205px;
+  left: 50%;
+  z-index: 42;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(100vw - 72px);
+  max-width: 1008px;
+  pointer-events: none;
+  text-align: center;
+  opacity: var(--caption-alpha, 0);
+  transform: translateX(-50%) translateY(calc((1 - var(--caption-alpha, 0)) * -14px));
+  visibility: hidden;
+}
+
+.capture-beat-caption.active {
+  visibility: visible;
+}
+
+.capture-beat-caption-text {
+  display: inline-block;
+  padding: 6px 26px;
+  border-radius: 8px;
+  background: radial-gradient(
+    ellipse 85% 90% at 50% 50%,
+    rgba(4, 7, 14, 0.56) 0%,
+    rgba(4, 7, 14, 0.24) 65%,
+    rgba(4, 7, 14, 0) 100%
+  );
+  font-family: var(--font-display);
+  font-size: 54px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  line-height: 1.08;
+  text-transform: uppercase;
+  color: #ffffff;
+  text-shadow:
+    0 3px 16px rgba(0, 0, 0, 0.98),
+    0 0 8px rgba(0, 0, 0, 0.95),
+    0 0 28px rgba(245, 197, 66, 0.42);
+  white-space: nowrap;
+}
+
+body.capture-end-card .capture-beat-caption {
+  display: none !important;
+}
+
+.hangar-showcase-badge {
+  display: none;
+}
+
+body.capture-hangar-showcase .hangar-topbar,
+body.capture-hangar-showcase .hangar-mid,
+body.capture-hangar-showcase .hangar-roster-wrap {
+  display: none !important;
+}
+
+body.capture-hangar-showcase .hangar-showcase-badge {
+  position: absolute;
+  left: 50%;
+  bottom: 48px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 36px 16px;
+  min-width: 340px;
+  max-width: calc(100vw - 64px);
+  border-radius: 10px;
+  background: linear-gradient(
+    180deg,
+    rgba(6, 10, 20, 0.56) 0%,
+    rgba(5, 9, 18, 0.84) 100%
+  );
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 14px 38px rgba(0, 0, 0, 0.65);
+  pointer-events: none;
+  z-index: 6;
+  text-align: center;
+}
+
+.showcase-accent-bar {
+  width: 72px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--faction-accent);
+  box-shadow: 0 0 14px var(--faction-glow);
+  margin-bottom: 2px;
+}
+
+.showcase-faction-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--faction-accent);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+}
+
+.showcase-faction-crest {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  color: var(--faction-accent);
+}
+
+.showcase-faction-crest svg {
+  width: 15px;
+  height: 15px;
+}
+
+.showcase-dot {
+  opacity: 0.55;
+}
+
+.showcase-role {
+  color: #dbe7f5;
+}
+
+.showcase-ship-name {
+  font-family: var(--font-display);
+  font-size: 32px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #ffffff;
+  line-height: 1.08;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.96), 0 0 22px var(--faction-glow);
+  white-space: nowrap;
+}
+
+.showcase-ship-sub {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  color: #b7c8de;
+  text-transform: uppercase;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+}
+
+/* Final 1.4s minimal title card over the exploding Citadel (NO opaque black box!) */
+.capture-end-overlay {
+  display: none;
+}
+
+body.capture-end-card .hud-layer,
+body.capture-end-card .hangar-layer,
+body.capture-end-card [data-ui-section="screens"],
+body.capture-end-card .modal-backdrop {
+  display: none !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+body.capture-end-card .capture-end-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  opacity: var(--endcard-t, 1);
+}
+
+.capture-end-scrim {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse 78% 36% at 50% 50%,
+    rgba(4, 7, 14, 0.62) 0%,
+    rgba(4, 7, 14, 0.3) 50%,
+    rgba(4, 7, 14, 0) 100%
+  );
+  pointer-events: none;
+}
+
+.capture-end-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+  padding: 0 36px;
+  transform: scale(calc(0.94 + var(--endcard-t, 1) * 0.06));
+}
+
+.capture-end-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 72px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  line-height: 1;
+  text-transform: uppercase;
+  color: #ffffff;
+  text-shadow:
+    0 4px 22px rgba(0, 0, 0, 0.98),
+    0 0 12px rgba(0, 0, 0, 0.92),
+    0 0 42px rgba(245, 197, 66, 0.48);
+  white-space: nowrap;
+}
+
+.capture-end-divider {
+  width: 280px;
+  height: 2.5px;
+  margin: 2px 0;
+  background: linear-gradient(
+    90deg,
+    rgba(245, 197, 66, 0) 0%,
+    rgba(245, 197, 66, 0.98) 50%,
+    rgba(245, 197, 66, 0) 100%
+  );
+  box-shadow: 0 0 14px rgba(245, 197, 66, 0.62);
+}
+
+.capture-end-sub {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #f8ecc7;
+  text-shadow:
+    0 2px 10px rgba(0, 0, 0, 0.98),
+    0 0 14px rgba(0, 0, 0, 0.85);
+  white-space: nowrap;
+}
+
+/* ==========================================================================
+   4:5 PORTRAIT RESPONSIVE POLISH (STRICTLY aspect <= 1/1; 16:9 UNTOUCHED!)
+   Keeps top ~10% (135px) & bottom ~14% (189px) clean for X mobile UI chrome
+   ========================================================================== */
+
+@media (max-aspect-ratio: 1/1) {
+  /* Battle HUD — crisp, centered, safe from X mobile top 10% & bottom 14% chrome */
+  .hud-top-minimal {
+    top: 138px;
+    gap: 7px;
+    max-width: calc(100vw - 48px);
+  }
+
+  .hud-obj-line {
+    padding: 5px 16px;
+    border-radius: 999px;
+    background: rgba(6, 10, 18, 0.64);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    font-size: 14.5px;
+    gap: 12px;
+  }
+
+  .obj-fleet-status,
+  .obj-core-alert {
+    font-size: 14.5px;
+  }
+
+  .obj-siegeBeam-alert {
+    font-size: 13px;
+    padding: 2px 8px;
+  }
+
+  .node-pip {
+    width: 9px;
+    height: 9px;
+  }
+
+  .hud-ds-hairline {
+    width: 280px;
+    height: 3px;
+    border-radius: 999px;
+  }
+
+  .hud-core-instruction {
+    margin-top: 4px;
+    padding: 5px 14px;
+    font-size: 13px;
+    letter-spacing: 0.11em;
+    max-width: calc(100vw - 56px);
+    text-align: center;
+    white-space: normal;
+  }
+
+  .hud-launch-hint {
+    top: 198px;
+    font-size: 12px;
+    padding: 5px 14px;
+    max-width: calc(100vw - 56px);
+  }
+
+  .hud-comms-line {
+    top: 240px;
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: calc(100vw - 72px);
+    padding: 5px 14px;
+    font-size: 13.5px;
+    border-radius: 5px;
+    background: rgba(6, 10, 18, 0.76);
+  }
+
+  .hud-radar-corner {
+    left: 28px;
+    bottom: 196px;
+    width: 124px;
+    height: 124px;
+    opacity: 0.84;
+  }
+
+  .radar-canvas {
+    width: 124px;
+    height: 124px;
+  }
+
+  .target-name {
+    font-size: 13.5px;
+    padding: 2px 7px;
+  }
+
+  .target-hp-bar {
+    width: 58px;
+    height: 3px;
+  }
+
+  .target-dist {
+    font-size: 11.5px;
+    padding: 1px 5px;
+  }
+
+  .hud-tail-alert {
+    font-size: 13.5px;
+    padding: 4px 12px;
+  }
+
+  .obj-marker-label {
+    font-size: 11.5px;
+    padding: 2px 6px;
+  }
+
+  .hud-kill-floater {
+    font-size: 15px;
+  }
+
+  /* Hangar Showcase Badge — bottom: 175px for generous clearance below lifted turntable rim */
+  body.capture-hangar-showcase .hangar-showcase-badge {
+    bottom: 175px;
+    min-width: 440px;
+    padding: 12px 38px 14px;
+    gap: 5px;
+  }
+
+  .capture-beat-caption {
+    top: 205px;
+  }
+
+  .capture-beat-caption-text {
+    font-size: 56px;
+    letter-spacing: 0.11em;
+  }
+
+  body.capture-hangar-showcase .showcase-accent-bar {
+    width: 96px;
+    height: 3.5px;
+  }
+
+  body.capture-hangar-showcase .showcase-faction-line {
+    font-size: 13.5px;
+    gap: 10px;
+  }
+
+  body.capture-hangar-showcase .showcase-faction-crest,
+  body.capture-hangar-showcase .showcase-faction-crest svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  body.capture-hangar-showcase .showcase-ship-name {
+    font-size: 40px;
+  }
+
+  body.capture-hangar-showcase .showcase-ship-sub {
+    font-size: 13.5px;
+  }
+
+  /* End Card typography calibrated for 1080x1350 4:5 mobile-first impact (solo hero SPACE BATTLE) */
+  body.capture-end-card .capture-end-title {
+    font-size: 86px;
+    letter-spacing: 0.13em;
+  }
+
+  body.capture-end-card .capture-end-divider {
+    width: 340px;
+  }
+
+  body.capture-end-card .capture-end-sub {
+    font-size: 20px;
+    letter-spacing: 0.2em;
+  }
+
+  /* Normal interactive Hangar portrait fallback (non-capture) */
+  .hangar-topbar {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    padding: 16px 18px 0;
+  }
+
+  .hangar-mid {
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    padding: 0 20px 10px;
+    gap: 10px;
+  }
+
+  .hangar-orbit-hint {
+    position: static;
+    transform: none;
+  }
+
+  .hangar-spec-card {
+    width: min(620px, calc(100vw - 40px));
+    padding: 14px 18px;
+  }
+
+  .hangar-roster {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+  }
+}

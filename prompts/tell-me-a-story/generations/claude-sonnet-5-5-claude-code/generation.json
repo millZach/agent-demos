@@ -1,0 +1,16 @@
+{
+  "label": "claude-sonnet-5-5 (claude-code)",
+  "model": "claude-sonnet-5-5",
+  "harness": "claude-code",
+  "reasoning_effort": "15",
+  "date": "2026-12-09",
+  "category": "interactive-web",
+  "build_time_minutes": null,
+  "hardware": "",
+  "entry_html": "index.html",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [],
+  "media": [],
+  "source_links": [],
+  "notes": "'&': a 3:39 typographic film with a synthesized score. The ampersand, once the 27th letter, spends a life holding two people together."
+}

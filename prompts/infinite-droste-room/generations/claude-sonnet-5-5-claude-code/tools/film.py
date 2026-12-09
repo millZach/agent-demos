@@ -1,7 +1,9 @@
 """Drive the film in headless Chrome (GPU) with a throwaway local server.
 
   python tools/film.py shots 0 1.5 4.5 [--w 1280] [--out out/shots]
-  python tools/film.py video [--fps 60] [--w 1920] [--out out/infinite-droste-room.mp4]
+  python tools/film.py video [--fps 60] [--w 1920] [--crf 18] [--out out/infinite-droste-room.mp4]
+
+Windows uses the installed Chrome. Elsewhere set CHROME_PATH, or have chromium on PATH.
 """
 from __future__ import annotations
 
@@ -10,6 +12,8 @@ import base64
 import contextlib
 import functools
 import http.server
+import os
+import shutil
 import subprocess
 import sys
 import threading
@@ -43,16 +47,28 @@ def serve(root: Path):
         server.shutdown()
 
 
+def launch_options() -> dict:
+    """The browser and the flags that put WebGL on the real GPU for this system."""
+    common = ["--enable-gpu", "--ignore-gpu-blocklist"]
+    if sys.platform == "win32":
+        return {"channel": "chrome", "args": common + ["--use-angle=d3d11", "--force_high_performance_gpu"]}
+    exe = os.environ.get("CHROME_PATH") or shutil.which("chromium") or shutil.which("google-chrome-stable")
+    return {"executable_path": exe, "args": common + ["--use-angle=vulkan", "--enable-features=Vulkan"]}
+
+
+def gpu_name(page) -> str:
+    return page.evaluate(
+        "() => { const g = window.__film.pipeline.renderer.getContext(); const e = g.getExtension('WEBGL_debug_renderer_info');"
+        " return g.getParameter(e.UNMASKED_RENDERER_WEBGL); }"
+    )
+
+
 @contextlib.contextmanager
 def film(width=1920, height=1080, query="render=1", viewport=None, root: Path = FILM):
     """Yields (page, errors) once every reality is built."""
     errors: list[str] = []
     with serve(root) as url, sync_playwright() as p:
-        browser = p.chromium.launch(
-            headless=True,
-            channel="chrome",
-            args=["--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist", "--force_high_performance_gpu"],
-        )
+        browser = p.chromium.launch(headless=True, **launch_options())
         page = browser.new_page(viewport=viewport or {"width": width, "height": height})
         page.on("console", lambda m: errors.append(f"{m.type}: {m.text}") if m.type in ("error", "warning") else None)
         page.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
@@ -82,12 +98,17 @@ def main() -> int:
     ap.add_argument("times", nargs="*", type=float)
     ap.add_argument("--w", type=int)
     ap.add_argument("--fps", type=int, default=60)
+    ap.add_argument("--crf", type=int, default=18)
     ap.add_argument("--out")
     a = ap.parse_args()
     width = a.w or (1280 if a.mode == "shots" else 1920)
     height = width * 9 // 16
 
     with film(width, height) as (page, errors):
+        gpu = gpu_name(page)
+        print("GPU:", gpu)
+        if "SwiftShader" in gpu and a.mode == "video":
+            raise SystemExit("software rendering; refusing to render the film")
         print("switch times:", [round(s, 3) for s in page.evaluate("window.__film.switches")])
         if a.mode == "shots":
             out = Path(a.out or "out/shots")
@@ -99,7 +120,10 @@ def main() -> int:
             out.parent.mkdir(parents=True, exist_ok=True)
             ff = subprocess.Popen(
                 ["ffmpeg", "-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", str(a.fps), "-i", "-",
-                 "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out)],
+                 # the captured JPEGs are full-range BT.601; HD players expect limited BT.709
+                 "-vf", "scale=in_range=pc:in_color_matrix=bt601:out_range=tv:out_color_matrix=bt709,format=yuv420p",
+                 "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
+                 "-c:v", "libx264", "-preset", "slow", "-crf", str(a.crf), "-movflags", "+faststart", str(out)],
                 stdin=subprocess.PIPE,
             )
             total = DURATION * a.fps
@@ -108,7 +132,8 @@ def main() -> int:
                 if i % 300 == 0:
                     print(f"frame {i}/{total}", flush=True)
             ff.stdin.close()
-            ff.wait()
+            if ff.wait() != 0:
+                raise SystemExit("ffmpeg failed")
         for line in errors[:30]:
             print(line)
         print("console errors/warnings:", len(errors))

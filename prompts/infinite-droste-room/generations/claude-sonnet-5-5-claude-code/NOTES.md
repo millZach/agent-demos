@@ -4,6 +4,7 @@
 - **Model:** `claude-sonnet-5-5`
 - **Harness:** `claude-code`
 - **Date:** 2026-12-09
+- **Finished film (1080p60, silent):** https://github.com/millZach/agent-demos/releases/tag/infinite-droste-room-sonnet-5-5-v1
 - **How it ran:** one thread, no sub-agents, no external models, textures or images.
 
 ## What is in the folder
@@ -14,7 +15,7 @@
 | `film/src/` | Timeline, render pipeline, portal, shared layout and one module per reality. |
 | `stills/` | One frame of each of the five realities. |
 | `thumbnail.jpg` | Frame 0. |
-| `tools/film.py` | Headless frame grabber and 1080p MP4 renderer (Playwright and ffmpeg). |
+| `tools/film.py` | Headless frame grabber and 1080p MP4 renderer (Playwright and ffmpeg), for Windows Chrome or Linux Chromium. |
 | `tools/verify.py`, `tools/ui_check.py` | The measured checks below. |
 
 Controls: Space play/pause, scrubber, five jump buttons (keys 1 to 5), Reverse zoom (R), arrow keys step, H hides the controls.
@@ -48,7 +49,7 @@ A short ripple after each pass traces the new room's edges in the previous room'
 - **Nesting is 1:5, not 10x.** At 10x the nested room is too small to read inside the glass at frame 0.
 - **Passes happen at 1.7, 10.3, 19.4, 29.0 and 38.3 s.** The hook asks for the first pass inside 2 s, so each reality is entered about 1.8 s after its row in the shot table starts. The jump buttons go to 0, 8.5, 17.5, 27 and 36.5 s, the desk view of each reality.
 - **Transitions are a true pass through the glass** plus the ripple above. The lines do not physically extrude into marble, and the stone does not physically crack open.
-- **No MP4 is included.** The renderer is, but the full film has not been rendered.
+- **The MP4 is on a release, not in the repository.** It was too large to commit.
 
 ## Checks
 
@@ -64,5 +65,18 @@ Measured at 1280x720 in headless Chrome on an RTX 5070 Laptop GPU.
 | Return to the same `t` after seeking elsewhere | identical (an earlier run differed by 1 of 255 in one pixel) |
 | Player controls, desktop and two phone viewports | 36 of 36 pass |
 | Console errors and warnings | none |
+
+### The MP4
+
+Rendered frame by frame on a second machine (RTX 4060, Linux, headless Chromium) with `python tools/film.py video --crf 16`, which took under 4 minutes. The published file is a 19 Mbps copy of that render (SSIM 0.976 against it).
+
+| Check on the render | Result |
+|---|---|
+| Frames and length | 2700 frames, 45.000 s, 60 fps, BT.709 |
+| Hard cuts (ffmpeg scene score above 0.12) | none |
+| Black or frozen stretches | none |
+| Change from the last frame to the first, vs ordinary steps | 10.88 vs 10.75 to 10.78 |
+
+Linux has none of the Windows fonts, so key legends and blueprint labels use fallback faces in the MP4.
 
 Live playback held about 60 fps on that GPU. Slower machines lower the render resolution automatically. Not tried: a real phone, or Safari.

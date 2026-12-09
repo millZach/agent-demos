@@ -23,7 +23,12 @@
     "stills/11-silent-eternity.jpg",
     "stills/12-last-frame.jpg"
   ],
-  "media": [],
+  "media": [
+    {
+      "label": "Finished film (106 MB, 1080p MP4, silent)",
+      "url": "https://github.com/millZach/agent-demos/releases/tag/chrono-cathedral-sonnet-5-5-v1"
+    }
+  ],
   "source_links": [
     {
       "label": "Source (Three.js, no build step)",

@@ -7,6 +7,7 @@
 - **Date:** `2026-12-09`
 - **Build:** about 40 minutes in one thread, with no sub-agents
 - **Hardware:** RTX 5070 Laptop GPU
+- **Video:** [1080p MP4](https://github.com/millZach/agent-demos/releases/tag/chrono-cathedral-sonnet-5-5-v1), 30 fps and silent, rendered frame by frame from the same page
 
 A 45-second film rendered live in the browser with Three.js and hand-written GLSL. There are no model files or textures; the one image is the loading poster, a frame of the film itself. The only third-party code is Three.js 0.187.0, vendored in `film/vendor/`. There is no build step. I did not read any other model's film source.
 

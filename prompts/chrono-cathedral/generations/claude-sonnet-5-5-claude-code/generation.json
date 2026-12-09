@@ -1,0 +1,34 @@
+{
+  "label": "Claude Sonnet 5.5",
+  "model": "claude-sonnet-5-5",
+  "harness": "claude-code",
+  "reasoning_effort": "xhigh",
+  "date": "2026-12-09",
+  "category": "3d-webgl",
+  "build_time_minutes": 40.0,
+  "hardware": "RTX 5070 Laptop GPU",
+  "entry_html": "film/index.html",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "stills/01-frame-zero.jpg",
+    "stills/02-pulse-passes.jpg",
+    "stills/03-nave-of-solid-light.jpg",
+    "stills/04-dogfight-gallery.jpg",
+    "stills/05-gallery-refrozen.jpg",
+    "stills/06-spire.jpg",
+    "stills/07-rose-window.jpg",
+    "stills/08-great-pulse.jpg",
+    "stills/09-live-shell.jpg",
+    "stills/10-re-crystallization.jpg",
+    "stills/11-silent-eternity.jpg",
+    "stills/12-last-frame.jpg"
+  ],
+  "media": [],
+  "source_links": [
+    {
+      "label": "Source (Three.js, no build step)",
+      "url": "https://github.com/millZach/agent-demos/tree/main/prompts/chrono-cathedral/generations/claude-sonnet-5-5-claude-code/film"
+    }
+  ],
+  "notes": "Frame-zero chrono-pulse, split-channel crystal glass and closed-form pulse physics: 50 frozen starfighters, a Rose Window supernova and a final pullback, live in the browser."
+}

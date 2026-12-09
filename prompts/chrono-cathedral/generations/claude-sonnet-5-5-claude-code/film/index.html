@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chrono-Cathedral: A Space City Built Out of Frozen Light</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { color-scheme: dark; }
+  html, body { margin: 0; height: 100%; background: #02030a; color: #dbe4ff; font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  body { display: grid; place-items: center; overflow: hidden; }
+  #stage { position: relative; width: min(100vw, calc(100vh * 16 / 9)); aspect-ratio: 16 / 9; background: #02030a; }
+  #stage:fullscreen { width: 100vw; height: 100vh; aspect-ratio: auto; display: grid; place-items: center; }
+  #screen { width: 100%; aspect-ratio: 16 / 9; max-height: 100%; }
+  #view { display: block; width: 100%; height: 100%; touch-action: none; cursor: pointer; }
+  #view.orbiting { cursor: grab; }
+  #loading { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6%; box-sizing: border-box;
+    background: #02030a url("./poster.jpg") center / cover no-repeat; letter-spacing: .18em; text-transform: uppercase; font-size: 12px; text-shadow: 0 0 12px #000; }
+  #loading[hidden] { display: none; }
+  #caption { position: absolute; left: 3%; top: 4%; letter-spacing: .24em; text-transform: uppercase; font-size: clamp(9px, 1.1vw, 15px);
+    color: #ffe6b0; text-shadow: 0 0 14px #000, 0 0 3px #000; pointer-events: none; opacity: 0; }
+  #controls { position: absolute; left: 0; right: 0; bottom: 0; padding: 28px 12px 10px; display: grid; gap: 8px;
+    background: linear-gradient(transparent, rgba(1, 2, 10, .82)); transition: opacity .35s, transform .35s; }
+  #stage.idle #controls { opacity: 0; transform: translateY(8px); pointer-events: none; }
+  #stage.idle #view { cursor: none; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  button { background: rgba(18, 24, 48, .72); color: inherit; border: 1px solid rgba(150, 175, 255, .28); border-radius: 6px; padding: 6px 11px; font: inherit; cursor: pointer; white-space: nowrap; }
+  button:hover { border-color: rgba(255, 214, 130, .7); }
+  button:focus-visible, input:focus-visible { outline: 2px solid #ffd27a; outline-offset: 2px; }
+  button[aria-pressed="true"], #shots button.on { background: rgba(255, 190, 80, .2); border-color: #ffc866; color: #fff0cf; }
+  #play { min-width: 72px; }
+  #pulse { border-color: rgba(255, 196, 90, .75); color: #ffdc9a; }
+  .track { position: relative; flex: 1; display: flex; align-items: center; min-width: 60px; }
+  #seek { -webkit-appearance: none; appearance: none; width: 100%; height: 16px; margin: 0; background: transparent; cursor: pointer; }
+  #seek::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, #ffc866 var(--at, 0%), rgba(150, 175, 255, .28) var(--at, 0%)); }
+  #seek::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -4px; border-radius: 50%; background: #fff0cf; box-shadow: 0 0 10px #ffb940; }
+  #seek::-moz-range-track { height: 4px; border-radius: 2px; background: rgba(150, 175, 255, .28); }
+  #seek::-moz-range-progress { height: 4px; border-radius: 2px; background: #ffc866; }
+  #ticks { position: absolute; inset: 0; pointer-events: none; }
+  #ticks i { position: absolute; top: 4px; width: 1px; height: 8px; background: rgba(255, 255, 255, .55); }
+  #clock { font-variant-numeric: tabular-nums; min-width: 86px; text-align: right; opacity: .85; }
+  #shots { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+  #shots button { overflow: hidden; text-overflow: ellipsis; padding: 5px 6px; }
+  kbd { font: 10px ui-monospace, Consolas, monospace; opacity: .5; margin-right: 6px; }
+  @media (max-width: 720px) {
+    body { display: block; }
+    #stage { width: 100vw; aspect-ratio: auto; }
+    #screen { width: 100vw; }
+    #controls { position: static; padding: 8px; }
+    #stage.idle #controls { opacity: 1; transform: none; pointer-events: auto; }
+    .row { flex-wrap: wrap; }
+    .track { order: 5; flex-basis: 100%; }
+    #shots { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    #loading { bottom: auto; height: 56.25vw; }
+  }
+  body.render { display: block; }
+  body.render #stage { width: auto; aspect-ratio: auto; }
+  body.render #screen { width: auto; }
+  body.render #view { width: auto; height: auto; }
+  body.render #controls, body.render #caption, body.render #loading { display: none; }
+</style>
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+</head>
+<body>
+<main id="stage">
+  <div id="screen"><canvas id="view" aria-label="Chrono-Cathedral film"></canvas></div>
+  <div id="caption" aria-live="polite"></div>
+  <div id="controls">
+    <div class="row">
+      <button id="play" type="button" title="Play or pause (Space)">Play</button>
+      <div class="track"><input id="seek" type="range" min="0" max="45" step="0.01" value="0" aria-label="Film time in seconds"><div id="ticks"></div></div>
+      <span id="clock"></span>
+      <button id="pulse" type="button" title="Wake the cathedral where you are looking (P)">Trigger Chrono-Pulse</button>
+      <button id="orbit" type="button" aria-pressed="false" title="Drag to look around, wheel to zoom (O)">Free Orbit</button>
+      <button id="full" type="button" title="Fullscreen (F)">Full</button>
+    </div>
+    <div id="shots"></div>
+  </div>
+  <div id="loading">Freezing a billion years of light…</div>
+</main>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

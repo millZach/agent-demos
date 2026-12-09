@@ -1,0 +1,25 @@
+{
+  "label": "Gemini 4 Neon + Claude Fable 5.2 (xhigh, Opus 5.5 sub-agents)",
+  "model": "gemini-4-neon + claude-fable-5-2 + claude-opus-5-5",
+  "harness": "antigravity + claude-code",
+  "reasoning_effort": "xhigh",
+  "date": "2026-12-08",
+  "category": "3d-webgl",
+  "build_time_minutes": null,
+  "hardware": "Checked in Chromium on an RTX 4060",
+  "entry_html": "index.html",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "stills/hangar.jpg",
+    "stills/battle.jpg",
+    "stills/citadel.jpg"
+  ],
+  "media": [],
+  "source_links": [
+    {
+      "label": "Source (TypeScript, Three.js, Vite)",
+      "url": "https://github.com/millZach/agent-demos/tree/main/prompts/space-battle/generations/gemini-4-neon-claude-fable-5-2/source"
+    }
+  ],
+  "notes": "Playable fleet battle built by a Gemini 4 Neon swarm, then moved to an original universe by Claude Fable 5.2 with Opus 5.5 sub-agents: ten brick-built fighters, capital ships, and a Citadel to destroy or defend. Desktop, keyboard and mouse or gamepad."
+}

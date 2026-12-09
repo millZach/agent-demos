@@ -1,0 +1,10 @@
+node_modules
+dist/
+.qa-shots/
+exports/
+.DS_Store
+*.log
+.env
+.env.*
+
+.zstack/

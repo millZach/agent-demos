@@ -1,5 +1,5 @@
 /**
- * Official brick / BrickLink ABS Plastic, Metallic, and Translucent Polycarbonate Color Palette
+ * ABS Plastic, Metallic, and Translucent Polycarbonate Color Palette
  * plus canonical physical brick System ratios (normalized to 1 stud = 1.0 unit).
  *
  * Physical brick System ratios (from spec/brick_spec.md):

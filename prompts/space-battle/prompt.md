@@ -1,8 +1,9 @@
 # Space Battle
 
 > **Adapted, not verbatim.** The brief this game was first built from asked for a game set in an
-> existing toy and film franchise, and named that franchise's ships and station. Those names are
-> replaced below with the game's own (the Aurora Fleet, the Obsidian Armada, the Citadel), and
+> existing toy and film franchise, and named that franchise's sides, fighters, capital ships and
+> station. Those names are replaced below with the game's own (the Aurora Fleet and the Obsidian
+> Armada, their ten fighters, the Carriers, Frigates and Dreadnoughts, and the Citadel), and
 > machine paths, host names and thread ids are removed. The structure and the requirements are
 > otherwise the original's. The first build followed the original brief; the ships and the station
 > were later rebuilt as original designs (see the generation's notes).

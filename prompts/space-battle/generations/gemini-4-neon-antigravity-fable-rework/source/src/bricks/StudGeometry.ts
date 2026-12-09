@@ -345,7 +345,7 @@ export function appendSlope(
 }
 
 /**
- * UCS Primitive #1: Authentic brick Curved Bow/Slope Brick (e.g. 1x2, 2x4, 4x6 curved wedge).
+ * Primitive #1: Curved Bow/Slope Brick (e.g. 1x2, 2x4, 4x6 curved wedge).
  * Smooth convex circular/quadratic arch from full height at +Z down to a crisp 1-plate lip at -Z.
  * Set `inverted = true` for curved hull underbellies, Stinger skirt underside, and Carrier hulls!
  */
@@ -371,7 +371,7 @@ export function appendCurvedSlope(
   for (let i = 0; i <= segments; i++) {
     const t = i / segments;
     const z = hz - t * (hz * 2);
-    // Authentic brick bow curve: horizontal tangent at back (+hz), smoothly curving down to front lip
+    // Bow curve: horizontal tangent at back (+hz), smoothly curving down to front lip
     const arch = Math.sqrt(Math.max(0, 1 - t * t));
     const y = lipH + (hUnits - lipH) * arch;
     zs.push(z);
@@ -444,7 +444,7 @@ export function appendCurvedSlope(
 }
 
 /**
- * UCS Primitive #2: Multi-Axis Tapered brick Wedge Prism.
+ * Primitive #2: Multi-Axis Tapered brick Wedge Prism.
  * Tapers cleanly in BOTH width (`wBack -> wFront`) AND height (`hBack -> hFront`) along Z,
  * with optional vertical nose droop/rise (`yFrontOffset`). Ideal for Kestrel, Dart, Anvil,
  * Halberd airfoil blades, and Stinger's sloping tapered fuselage!
@@ -487,7 +487,7 @@ export function appendTaperedWedge(
 }
 
 /**
- * UCS Primitive #3: Recessed Ribbed brick Engine Nozzle Bell + Deeply Inset Emissive Core.
+ * Primitive #3: Recessed Ribbed brick Engine Nozzle Bell + Deeply Inset Emissive Core.
  * Builds outer ribbed cowling, dark recessed inner throat, and an emissive core tucked cleanly
  * INSIDE the nozzle bell (extending along +Z rear exhaust from z=0 back to z=+lengthUnits).
  * Eliminates floating detached engine balls mathematically!
@@ -572,7 +572,7 @@ export function appendEngineNozzle(
 }
 
 /**
- * UCS Primitive #3b: Deeply Recessed Cylindrical brick Turbine Air Intake (facing -Z forward!).
+ * Primitive #3b: Deeply Recessed Cylindrical brick Turbine Air Intake (facing -Z forward!).
  * Builds a tapered outer intake lip collar, a real hollow deeply recessed shadowed turbine bore,
  * an internal compressor hub cone, and radial 3D compressor fan vane reliefs (ZERO flat front discs!).
  */
@@ -664,7 +664,7 @@ export function appendTurbineIntake(
 }
 
 /**
- * UCS Primitive #4: Authentic 3D Framed Multi-Pane brick Fighter Cockpit Canopy.
+ * Primitive #4: Authentic 3D Framed Multi-Pane brick Fighter Cockpit Canopy.
  * Generates faceted tinted glass planes wrapped by crisp 3D opaque brick structural mullions
  * (front A-pillars, rear B-pillars, upper roof rail, bottom sill, and optional cross-bar)
  * facing forward toward -Z!

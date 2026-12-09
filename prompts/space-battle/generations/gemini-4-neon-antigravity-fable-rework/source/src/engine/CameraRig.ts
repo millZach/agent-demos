@@ -769,7 +769,7 @@ export class CameraRig {
       this.hangarAutoSpinPause = 1.5;
     }
     if (Math.abs(zoomDelta) > 0.001) {
-      // Allow zooming in up to ~50% closer for inspecting fine UCS stud details
+      // Allow zooming in up to ~50% closer for inspecting fine stud details
       this.hangarZoomOffset = THREE.MathUtils.clamp(
         this.hangarZoomOffset + zoomDelta,
         -this.hangarFitDistance * 0.5,

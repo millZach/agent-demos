@@ -150,8 +150,8 @@ export function checkBoxesConnectivity(
 }
 
 /**
- * Procedural UCS brick assembler with automatic stud occlusion culling,
- * per-material geometry batching, full UCS primitive suite, and part-connectivity tracking.
+ * Procedural brick assembler with automatic stud occlusion culling,
+ * per-material geometry batching, full primitive suite, and part-connectivity tracking.
  *
  * Coordinate System (Three.js Y-up, -Z forward, +X starboard):
  *   - `gx`: stud X center (1 unit = 1 stud)
@@ -422,7 +422,7 @@ export class BrickAssembler {
   }
 
   /**
-   * Subdivide a wider region into authentic real-size UCS brick tiles & studded plates
+   * Subdivide a wider region into real-size brick tiles & studded plates
    * (max 4x4 per tile so no visible face ever looks like a giant unseamed slab!).
    * Defaults to ~65% smooth tiles + ~35% crisp stud patches.
    */
@@ -604,7 +604,7 @@ export class BrickAssembler {
   }
 
   /**
-   * UCS Primitive #1: Place a smooth curved brick bow/slope brick curving cleanly toward -Z
+   * Primitive #1: Place a smooth curved brick bow/slope brick curving cleanly toward -Z
    * (or `inverted: true` for smooth curved underbellies!).
    */
   addCurvedSlope(
@@ -636,7 +636,7 @@ export class BrickAssembler {
   }
 
   /**
-   * UCS Primitive #2: Place a multi-axis tapered brick nose/wing/hull prism tapering simultaneously
+   * Primitive #2: Place a multi-axis tapered brick nose/wing/hull prism tapering simultaneously
    * in BOTH width (`wBack -> wFront`) AND height (`hBackPlates -> hFrontPlates`) toward -Z.
    */
   addTaperedWedge(
@@ -670,7 +670,7 @@ export class BrickAssembler {
   }
 
   /**
-   * UCS Primitive #3: Place an integrated ribbed brick engine nozzle bell with dark recessed inner
+   * Primitive #3: Place an integrated ribbed brick engine nozzle bell with dark recessed inner
    * throat AND deeply inset glowing core (facing +Z rear exhaust by default).
    */
   addEngineNozzle(
@@ -744,7 +744,7 @@ export class BrickAssembler {
   }
 
   /**
-   * UCS Primitive #3b: Deeply recessed hollow cylindrical brick turbine air intake facing -Z forward
+   * Primitive #3b: Deeply recessed hollow cylindrical brick turbine air intake facing -Z forward
    * (tapered lip collar, dark recessed turbine bore, internal spinner cone & radial compressor vanes).
    */
   addTurbineIntake(
@@ -803,7 +803,7 @@ export class BrickAssembler {
   }
 
   /**
-   * UCS Primitive #4: Place a 3D multi-pane framed brick fighter canopy facing -Z with raised
+   * Primitive #4: Place a 3D multi-pane framed brick fighter canopy facing -Z with raised
    * opaque structural mullions + optional visible dark interior, pilot helmet, and console stud!
    */
   addFramedCanopy(

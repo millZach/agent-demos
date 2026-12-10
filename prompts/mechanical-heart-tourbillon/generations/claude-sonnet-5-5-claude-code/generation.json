@@ -1,0 +1,23 @@
+{
+  "label": "claude-sonnet-5-5 (claude-code)",
+  "model": "claude-sonnet-5-5",
+  "harness": "claude-code",
+  "reasoning_effort": "xhigh",
+  "date": "2026-12-09",
+  "category": "video-blender",
+  "build_time_minutes": null,
+  "hardware": "Google Colab G4 (NVIDIA RTX PRO 6000 Blackwell)",
+  "entry_html": "",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "stills/contact-sheet.jpg"
+  ],
+  "media": [
+    {
+      "label": "Final MP4",
+      "path": "final.mp4"
+    }
+  ],
+  "source_links": [],
+  "notes": "25 s, 1080x1350, 60 fps Cycles film built entirely in Python, with a synthesized escapement and heartbeat soundtrack."
+}

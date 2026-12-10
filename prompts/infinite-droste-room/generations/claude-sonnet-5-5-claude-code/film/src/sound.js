@@ -14,7 +14,7 @@ let ctx, out, buffers = null, loading = null, failed = false;
 let enabled = false, voice = null, dir = 1, from = 0, at = 0, last = null;
 
 async function load() {
-  const res = await fetch('audio/waltz.m4a');
+  const res = await fetch(pill.dataset.src); // named in index.html, where the site build looks for it
   if (!res.ok) throw new Error(`music: ${res.status}`);
   const forward = await ctx.decodeAudioData(await res.arrayBuffer());
   const length = Math.min(forward.length, Math.round((DUR + 2 * PAD) * forward.sampleRate));

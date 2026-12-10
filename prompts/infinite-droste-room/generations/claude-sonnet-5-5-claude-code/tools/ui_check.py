@@ -3,9 +3,8 @@ import sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, str(Path(__file__).parent))
-from film import serve, FILM
+from film import serve, FILM, launch_options
 
-ARGS = ["--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist", "--force_high_performance_gpu"]
 results, errors = [], []
 Path("out").mkdir(exist_ok=True)
 
@@ -15,7 +14,7 @@ def check(name, ok, detail=""):
 
 root = Path(sys.argv[1]) if len(sys.argv) > 1 else FILM
 with serve(root) as url, sync_playwright() as p:
-    b = p.chromium.launch(headless=True, channel="chrome", args=ARGS)
+    b = p.chromium.launch(headless=True, **launch_options())
     for label, vp, dpr, touch in (("desktop", (1600, 900), 1, False), ("phone portrait", (390, 844), 3, True), ("phone landscape", (844, 390), 3, True)):
         ctx = b.new_context(viewport={"width": vp[0], "height": vp[1]}, device_scale_factor=dpr, has_touch=touch, is_mobile=touch)
         pg = ctx.new_page()
@@ -30,6 +29,19 @@ with serve(root) as url, sync_playwright() as p:
         print(f"     {label}: about {fps:.0f} frames per second, canvas {pg.eval_on_selector('#view', 'e => [e.width, e.height]')}")
         box = pg.eval_on_selector("#view", "e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }")
         check(f"{label}: film fits the window", box[0] >= -1 and box[2] <= vp[0] + 1 and box[1] >= -1 and box[3] <= vp[1] + 1, str([round(v) for v in box]))
+        snd = lambda: pg.evaluate("window.__film.sound()")
+        drift = lambda: min(abs(t() - snd()["at"]), 45 - abs(t() - snd()["at"]))
+        check(f"{label}: starts silent with the sound pill showing", not snd()["enabled"] and "Tap for sound" in pg.inner_text("#sound"))
+        pg.click("#sound button"); pg.wait_for_function("window.__film.sound().playing", timeout=30000); pg.wait_for_timeout(1200)
+        check(f"{label}: sound plays in step with the picture", snd()["playing"] and drift() < 0.08, f"{drift():.3f} s apart")
+        pg.click("[data-jump='2']"); pg.wait_for_timeout(500)
+        check(f"{label}: sound follows a jump", 17.5 < snd()["at"] < 19 and drift() < 0.08)
+        pg.click("#reverse"); a = snd()["at"]; pg.wait_for_timeout(700)
+        check(f"{label}: sound runs backwards in reverse", snd()["at"] < a - 0.3 and drift() < 0.08, f"{a:.2f} -> {snd()['at']:.2f}")
+        pg.click("#reverse"); pg.click("#play"); pg.wait_for_timeout(200)
+        check(f"{label}: pause stops the sound", not snd()["playing"])
+        pg.click("#play"); pg.click("#sound button"); pg.wait_for_timeout(300)
+        check(f"{label}: pill turns sound off", not snd()["enabled"] and not snd()["playing"])
         pg.click("#play"); a = t(); pg.wait_for_timeout(600)
         check(f"{label}: pause holds", abs(t() - a) < 0.01 and pg.inner_text("#play") == "Play")
         for i, want in enumerate((0, 8.5, 17.5, 27, 36.5)):

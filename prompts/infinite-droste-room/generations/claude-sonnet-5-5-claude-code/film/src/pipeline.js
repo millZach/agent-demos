@@ -61,6 +61,60 @@ export class Pipeline {
         gl_FragColor = vec4(color/tot*uExposure, 1.0);
       }`);
 
+    // ambient occlusion: contact darkening worked out from the depth buffer, at two scales
+    const uv4 = () => ({ value: new THREE.Vector4(0, 0, 1, 1) });
+    this.ao = pass({
+      tColor: { value: null }, tDepth: { value: null }, uTexel: { value: new THREE.Vector2() }, uRect: uv4(),
+      uProj: { value: new THREE.Matrix4() }, uInv: { value: new THREE.Matrix4() }, uFar: { value: 100 }, uScale: { value: 1 },
+    }, `
+      uniform sampler2D tColor, tDepth; uniform vec2 uTexel; uniform vec4 uRect; uniform mat4 uProj, uInv; uniform float uFar, uScale;
+      vec3 at(vec2 uv){ vec4 p = uInv * vec4(uv*2.0-1.0, textureLod(tDepth, uv, 0.0).x*2.0-1.0, 1.0); return p.xyz/p.w; }
+      void main(){
+        vec3 p = at(vUv);
+        if (texture2D(tColor, vUv).a < 0.5 || -p.z > uFar*0.9) { gl_FragColor = vec4(1.0, -p.z, 0.0, 1.0); return; }
+        vec3 x1 = at(vUv + vec2(uTexel.x, 0.0)) - p, x2 = p - at(vUv - vec2(uTexel.x, 0.0));
+        vec3 y1 = at(vUv + vec2(0.0, uTexel.y)) - p, y2 = p - at(vUv - vec2(0.0, uTexel.y));
+        vec3 n = normalize(cross(abs(x1.z) < abs(x2.z) ? x1 : x2, abs(y1.z) < abs(y2.z) ? y1 : y2));
+        float phi = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2831853;
+        float perUnit = uProj[1][1] * 0.5 / uTexel.y / -p.z;
+        float ao = 1.0;
+        for (int band = 0; band < 2; band++) {
+          float radius = band == 0 ? 0.16 : 0.85;
+          float px = clamp(radius * perUnit, 2.0, 70.0 * uScale);
+          float occ = 0.0;
+          for (int i = 0; i < 14; i++) {
+            float r = (float(i) + 0.5) / 14.0, a = float(i) * 2.399963 + phi + float(band) * 1.7;
+            vec2 uv = clamp(vUv + vec2(cos(a), sin(a)) * uTexel * px * (0.12 + 0.88*r), uRect.xy, uRect.zw);
+            vec3 v = at(uv) - p;
+            float len = length(v) + 1e-5;
+            occ += max(0.0, dot(n, v)/len - 0.12) * (1.0 - smoothstep(radius, radius*2.0, len));
+          }
+          ao *= 1.0 - clamp(occ / 14.0 * (band == 0 ? 2.1 : 1.7), 0.0, 0.85);
+        }
+        gl_FragColor = vec4(ao, -p.z, 0.0, 1.0);
+      }`);
+
+    // smooths the occlusion without crossing depth edges, then lays it over the colour
+    this.shade = pass({ tColor: { value: null }, tAO: { value: null }, uTexel: { value: new THREE.Vector2() }, uStrength: { value: 1 }, uRect: uv4() }, `
+      uniform sampler2D tColor, tAO; uniform vec2 uTexel; uniform float uStrength; uniform vec4 uRect;
+      void main(){
+        vec4 c = texture2D(tColor, vUv);
+        if (c.a < 0.5) { gl_FragColor = c; return; }
+        float z = texture2D(tAO, vUv).g, sum = 0.0, weight = 0.0;
+        for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) {
+          vec2 s = textureLod(tAO, clamp(vUv + vec2(x, y)*uTexel, uRect.xy, uRect.zw), 0.0).rg;
+          float w = exp(-abs(s.g - z) / (0.02*z + 0.01)) * exp(-float(x*x + y*y)*0.2);
+          sum += s.r*w; weight += w;
+        }
+        float ao = sum / max(weight, 1e-4);
+        // lamps and glowing things are their own light: they are not darkened
+        float lum = dot(c.rgb, vec3(0.3, 0.6, 0.1));
+        ao = mix(mix(1.0, ao, uStrength), 1.0, smoothstep(0.55, 2.2, lum));
+        gl_FragColor = vec4(c.rgb * ao, c.a);
+      }`);
+
+    this.copy = pass({ tMap: { value: null } }, 'uniform sampler2D tMap; void main(){ gl_FragColor = texture2D(tMap, vUv); }');
+
     this.down = pass({ tMap: { value: null }, uTexel: { value: new THREE.Vector2() }, uThreshold: { value: 0 } }, `
       uniform sampler2D tMap; uniform vec2 uTexel; uniform float uThreshold;
       vec3 s(float x, float y){ return texture2D(tMap, vUv + uTexel*vec2(x,y)).rgb; }
@@ -136,8 +190,12 @@ export class Pipeline {
     // one multisampled buffer for drawing; two that take turns holding the finished rooms
     this.rtScene = rt(w, h, { depthBuffer: true, samples: 4, depthTexture: new THREE.DepthTexture(w, h) });
     this.rtOut = [rt(w, h), rt(w, h)];
+    this.rtAO = rt(w, h);
+    this.rtLit = rt(w, h);
+    const k = Math.max(1, h / 1080);
+    this.rtRef = k > 1.01 ? rt(Math.round(w / k), Math.round(h / k)) : null;
     this.mips = [];
-    let mw = w, mh = h;
+    let mw = this.rtRef ? this.rtRef.width : w, mh = this.rtRef ? this.rtRef.height : h;
     for (let i = 0; i < 6; i++) {
       mw = Math.max(2, mw >> 1); mh = Math.max(2, mh >> 1);
       this.mips.push(rt(mw, mh));
@@ -200,7 +258,7 @@ export class Pipeline {
       lv.update?.(T);
       const rect = this.rects[m];
       const out = this.rtOut[m % 2];
-      for (const target of [this.rtScene, out]) {
+      for (const target of [this.rtScene, this.rtAO, this.rtLit, out]) {
         target.scissor.copy(rect);
         target.scissorTest = true;
       }
@@ -208,8 +266,27 @@ export class Pipeline {
       r.setClearColor(0x000000, 1);
       r.clear();
       r.render(lv.scene, this.cameras[m]);
+      const cam = this.cameras[m];
+      const inside = (u) => u.set((rect.x + 0.5) / this.w, (rect.y + 0.5) / this.h, (rect.x + rect.z - 0.5) / this.w, (rect.y + rect.w - 0.5) / this.h);
+      const a = this.ao.uniforms;
+      a.tColor.value = this.rtScene.texture;
+      a.tDepth.value = this.rtScene.depthTexture;
+      a.uTexel.value.set(1 / this.w, 1 / this.h);
+      inside(a.uRect.value);
+      a.uProj.value.copy(cam.projectionMatrix);
+      a.uInv.value.copy(cam.projectionMatrixInverse);
+      a.uFar.value = cam.far;
+      a.uScale.value = k;
+      this.draw(this.ao, this.rtAO);
+      const sh = this.shade.uniforms;
+      sh.tColor.value = this.rtScene.texture;
+      sh.tAO.value = this.rtAO.texture;
+      sh.uTexel.value.set(1 / this.w, 1 / this.h);
+      sh.uStrength.value = lv.ao ?? 0.75;
+      inside(sh.uRect.value);
+      this.draw(this.shade, this.rtLit);
       const d = this.dof.uniforms;
-      d.tColor.value = this.rtScene.texture;
+      d.tColor.value = this.rtLit.texture;
       d.tDepth.value = this.rtScene.depthTexture;
       d.uTexel.value.set(1 / this.w, 1 / this.h);
       d.uNear.value = this.cameras[m].near;
@@ -225,6 +302,11 @@ export class Pipeline {
 
     // bloom
     let src = this.rtOut[0];
+    if (this.rtRef) {
+      this.copy.uniforms.tMap.value = src.texture;
+      this.draw(this.copy, this.rtRef);
+      src = this.rtRef;
+    }
     for (let i = 0; i < this.mips.length; i++) {
       this.down.uniforms.tMap.value = src.texture;
       this.down.uniforms.uTexel.value.set(1 / src.width, 1 / src.height);

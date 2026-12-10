@@ -72,7 +72,7 @@ export class LineBatch {
           float ext = px*0.5 + 1.0;
           vec4 c = mix(ca, cb, position.x);
           c.xy += (n * position.y * ext + dir * (position.x*2.0 - 1.0) * px*0.4) / (uRes*0.5) * c.w;
-          vD = position.y * ext; vHalf = px*0.5;
+          vD = position.y * ext; vHalf = px*0.5 + 0.1*max(k - 1.0, 0.0);
           vec3 w = (modelMatrix * vec4(mix(iA, iB, position.x), 1.0)).xyz;
           float ph = fract(length(w - vec3(0.0,3.4,0.0))*0.09 - uTime*uCycles/${DUR.toFixed(1)});
           vWave = uWave * pow(max(0.0, 1.0 - abs(ph - 0.5)*5.0), 2.0);

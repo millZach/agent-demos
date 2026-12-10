@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { DUR } from './common.js';
 import { BOUNDS, SWITCH_TIMES } from './timeline.js';
 import { Pipeline } from './pipeline.js';
+import { sound } from './sound.js';
+import { softShadows } from './kit.js';
+import { mergeStatic } from './merge.js';
 import { build as walnut } from './levels/walnut.js';
 import { build as blueprint } from './levels/blueprint.js';
 import { build as marble } from './levels/marble.js';
@@ -18,7 +21,8 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPrefer
 renderer.setPixelRatio(1);
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // the final pass writes sRGB itself
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.type = THREE.BasicShadowMap; // softened in the shader, see kit.js
+softShadows();
 
 let time = Number(params.get('t') || 0);
 let playing = !offline && !params.has('t');
@@ -57,13 +61,20 @@ function setPlaying(p) {
 async function start() {
   const levels = [];
   for (const build of [walnut, blueprint, marble, greenhouse, prism]) {
-    levels.push(build(renderer));
+    levels.push(await build(renderer));
+    mergeStatic(levels.at(-1));
     await new Promise((r) => setTimeout(r)); // let the poster stay painted
   }
   pipeline = new Pipeline(renderer, levels);
   pipeline.sampleStep = offline ? 0.75 : 1.7;
   pipeline.setSize(...size());
-  // compile every shader and draw each shadow map before the first visible frame
+  // compile every shader (in parallel, where the browser can) and draw each shadow map
+  // before the first visible frame
+  renderer.setRenderTarget(pipeline.rtScene);
+  const compiling = levels.map((level) => renderer.compileAsync(level.scene, pipeline.cameras[0]));
+  renderer.setRenderTarget(null);
+  await Promise.all(compiling);
+  for (const level of levels) level.prepare?.();
   for (const t of [...BOUNDS.slice(0, 5), ...SWITCH_TIMES]) pipeline.render(t);
   draw();
   $('poster').classList.add('gone');
@@ -72,10 +83,11 @@ async function start() {
   let last = null, slow = [];
   const loop = (now) => {
     requestAnimationFrame(loop);
+    const heard = sound.sync(time, playing, direction); // with sound on, the audio is the clock
     if (!playing) { last = null; return; }
     if (last !== null) {
       const dt = Math.min(0.1, (now - last) / 1000);
-      time = (time + dt * direction + DUR) % DUR;
+      time = heard ?? (time + dt * direction + DUR) % DUR;
       slow.push(dt);
       // drop resolution on slower machines, raise it again when there is headroom
       if (slow.length === 60) {
@@ -97,6 +109,7 @@ async function start() {
     setTime(t) { setPlaying(false); time = ((t % DUR) + DUR) % DUR; draw(); },
     // verification hook: draw this instant with the outer reality forced
     force(level) { pipeline.override = level; },
+    sound: sound.state,
     pipeline,
     ready: true,
   };

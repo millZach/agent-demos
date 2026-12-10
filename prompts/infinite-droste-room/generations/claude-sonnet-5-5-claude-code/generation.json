@@ -3,10 +3,10 @@
   "model": "claude-sonnet-5-5",
   "harness": "claude-code",
   "reasoning_effort": "xhigh",
-  "date": "2026-12-09",
+  "date": "2026-12-10",
   "category": "3d-webgl",
   "build_time_minutes": null,
-  "hardware": "RTX 5070 Laptop GPU",
+  "hardware": "RTX 5070 Laptop GPU (build), RTX PRO 6000 on Colab (4K render)",
   "entry_html": "film/index.html",
   "thumbnail": "thumbnail.jpg",
   "stills": [
@@ -18,8 +18,8 @@
   ],
   "media": [
     {
-      "label": "Finished film (107 MB, 1080p60 MP4, silent)",
-      "url": "https://github.com/millZach/agent-demos/releases/tag/infinite-droste-room-sonnet-5-5-v1"
+      "label": "Finished film (633 MB, 4K60 MP4, with music)",
+      "url": "https://github.com/millZach/agent-demos/releases/tag/infinite-droste-room-sonnet-5-5-v2"
     }
   ],
   "source_links": [
@@ -28,5 +28,5 @@
       "url": "https://github.com/millZach/agent-demos/tree/main/prompts/infinite-droste-room/generations/claude-sonnet-5-5-claude-code/film"
     }
   ],
-  "notes": "Seamless 45-second Droste zoom through five realities of one desk: walnut studio, blueprint, marble and gold, bioluminescent greenhouse and prism void. Live in the browser."
+  "notes": "Seamless 45-second Droste zoom through five realities of one desk, with an original waltz. This is the final version after two follow-ups asking for music and far more detail. Live in the browser."
 }

@@ -32,7 +32,21 @@
   body.idle header, body.idle footer:not(:hover):not(:focus-within) { opacity: 0; }
   body.clean header, body.clean footer { display: none; }
   #error { position: fixed; inset: auto 20px 50%; text-align: center; }
-  @media (max-width: 640px) { .hint { display: none; } header p { font-size: 16px; } }
+  #sound { position: fixed; top: 14px; right: 16px; display: flex; align-items: center; gap: 8px; }
+  #sound button { display: inline-flex; align-items: center; gap: 8px; border-radius: 999px; padding: 8px 15px; background: rgba(12, 10, 14, .8); border-color: var(--warm); color: var(--warm); }
+  #sound.on button { padding: 9px; border-color: rgba(255, 220, 180, .25); color: var(--ink); }
+  #sound i { width: 3px; height: 12px; background: var(--warm); border-radius: 2px; animation: bar 1s ease-in-out infinite; margin-right: -5px; }
+  #sound i:nth-child(2) { animation-delay: -.35s; }
+  #sound i:nth-child(3) { animation-delay: -.7s; margin-right: 0; }
+  @keyframes bar { 50% { transform: scaleY(.35); } }
+  @media (prefers-reduced-motion: reduce) { #sound i { animation: none; } }
+  #sound input { display: none; width: 90px; min-width: 0; order: -1; }
+  #sound.on:hover input, #sound.on:focus-within input { display: block; }
+  body.clean #sound { display: none; }
+  @media (max-width: 640px) {
+    .hint { display: none; } header p { font-size: 16px; }
+    #sound { top: calc(50% + 28.2vw + 16px); right: 50%; transform: translateX(50%); }
+  }
 </style>
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
 </head>
@@ -58,9 +72,13 @@
     <button type="button" data-jump="3">4 Greenhouse</button>
     <button type="button" data-jump="4">5 Prism</button>
     <button id="reverse" type="button" aria-pressed="false">Reverse zoom</button>
-    <span class="hint">Space play/pause · ←→ step · 1–5 jump · R reverse · H hide</span>
+    <span class="hint">Space play/pause · ←→ step · 1–5 jump · R reverse · M sound · H hide</span>
   </div>
 </footer>
+<div id="sound">
+  <button type="button"></button>
+  <input type="range" min="0" max="1" step="0.01" value="1" aria-label="Volume">
+</div>
 <p id="error" hidden></p>
 <script type="module" src="src/main.js"></script>
 </body>

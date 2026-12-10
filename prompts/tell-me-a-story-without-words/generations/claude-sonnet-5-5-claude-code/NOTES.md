@@ -26,6 +26,10 @@ A gold light is born alone, meets a cyan one, and they become one thing for a wh
 - Score: -16.1 LUFS integrated, -1.7 dBTP, no clipped samples.
 - Load time was the hard part. The first full build took **108 s** to compile its shaders, because the Windows D3D11 backend unrolls constant loops and inlines heavy functions at every call site. Starting loops at a uniform and calling the ray march from one place brought it to a few seconds, with the same picture (SSIM 0.999 on 16 frames).
 
+## Video
+
+The [finished MP4](https://github.com/millZach/agent-demos/releases/tag/tell-me-a-story-without-words-sonnet-5-5-v1) is 3:32 at 1920x1080, 30 fps, with the score as AAC stereo. All 6,360 frames were drawn from this page in headless Chromium on an RTX 4060 under Linux and piped to ffmpeg (libx264), which took about 10 minutes.
+
 ## Not checked
 
 - Nobody had listened to the score by ear when this was archived.

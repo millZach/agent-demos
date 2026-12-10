@@ -10,7 +10,12 @@
   "entry_html": "index.html",
   "thumbnail": "thumbnail.jpg",
   "stills": [],
-  "media": [],
+  "media": [
+    {
+      "label": "Finished film (204 MB, 1080p30 MP4, with score)",
+      "url": "https://github.com/millZach/agent-demos/releases/tag/tell-me-a-story-without-words-sonnet-5-5-v1"
+    }
+  ],
   "source_links": [],
   "notes": "A 3:32 wordless WebGL2 film with a synthesised alien score: one light is born, finds another, loses them, crosses three worlds and makes a new one from the loss."
 }

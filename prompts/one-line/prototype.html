@@ -1,0 +1,57 @@
+<!doctype html>
+<!-- Throwaway UI prototype. Which of three ways to depict Codex feels most true? Use ?variant=A, B or C. -->
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Codex • Self-portrait prototypes</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif}main{position:relative;min-height:100svh;overflow:hidden}canvas{position:absolute;inset:0;width:100%;height:100%}header,section,footer{position:relative}header,footer{display:flex;justify-content:space-between;align-items:center;padding:4.5vh 5vw;font-size:15px}strong{font-size:29px;letter-spacing:-1.6px}b{font-weight:500}small,footer{font:12px Consolas,monospace;letter-spacing:.09em}p{font-size:clamp(16px,1.35vw,22px);max-width:23em;line-height:1.5;margin:1.4em 0}h1{font-weight:400;margin:0}footer{position:absolute;bottom:8vh;width:100%}
+.A{background:#faf5e9;color:#1b2524}.A section{margin:clamp(32px,9vh,140px) 0 0 8vw}.A h1{font:normal min(9.7vw,16vh)/.84 'Times New Roman',serif;letter-spacing:-.07em;margin-left:-.04em}.A i{font-weight:400}.A em{color:#ed5029;font-style:normal}.A b,.B b{display:inline-block;font-size:15px;padding:1em 1.6em;background:#1b2524;color:#fff;border-radius:34px}.A strong span{font-size:32px;color:#ed5029}.A footer{color:#fff}
+.B{background:#0b0c11;color:#f1f1f1}.B header{color:#b9ff7a}.B section{position:absolute;left:6vw;top:29%;display:grid;gap:1.6vh;font-size:clamp(1.5rem,4.9vw,7rem);letter-spacing:-.05em;line-height:1.05}.B h1{font-size:inherit}.B section span{color:#87878a}.B aside{position:absolute;right:6vw;bottom:16%;max-width:22vw}.B b{background:#b9ff7a;color:black}.B small{color:#b9ff7a;letter-spacing:.06rem}.B strong{color:white}
+.C{background:#f8cb3d;color:#231c29;background-image:radial-gradient(#38260740 .8px,transparent 1px);background-size:6px 6px}.C header{padding:1.5vh 3vw;background:#fff6e4;border-bottom:3px solid;font:bold 16px monospace}.C strong{font-size:22px}.window{background:#fff9e9;border:3px solid;box-shadow:8px 8px #261b28}.C section{margin:10vh auto 0;width:min(65vw,950px);transform:rotate(-2deg)}.title{display:flex;justify-content:space-between;font:bold 14px monospace;padding:10px 18px;background:#f6a0cf;border-bottom:3px solid}.sheet{display:flex;align-items:center;padding:3.5vw;gap:3.5vw}.C h1{font-size:min(6vw,10vh);line-height:.93;letter-spacing:-.08em;font-weight:900}.C p{font:clamp(14px,1.3vw,22px)/1.4 monospace}.C b{display:inline-block;background:#9075fa;border:2px solid;padding:14px 21px;box-shadow:4px 4px;font:bold 15px monospace}.C pre{font:bold min(2.4vw,4vh)/.95 monospace;letter-spacing:-.06em;transform:rotate(8deg)}.C aside{margin:6vh auto 0;position:relative;display:flex;width:max-content;max-width:95vw;background:#fff9e9;gap:2vw;padding:1.1em 1.8em;font:bold 16px monospace}
+#switch{position:fixed;z-index:5;bottom:18px;left:50%;transform:translateX(-50%);color:#fff;border:1px solid #ffffff54;background:#1c1b20;box-shadow:0 6px 16px #0003;display:flex;align-items:center;gap:14px;border-radius:50px;white-space:nowrap;font:14px Arial;padding:5px}button{border:none;background:#ffffff15;color:inherit;cursor:pointer;border-radius:50%;width:40px;height:40px;font-size:20px}button:hover{background:#ffffff35}
+@media(max-width:720px){header{font-size:12px}.A section{margin-top:3vh}.A h1{font-size:17vw}.A p{width:75vw}.A footer{display:none}.B section{top:15%}.B aside{max-width:86vw;bottom:13%}.B aside p{font-size:15px}.C section{width:85vw}.sheet{flex-direction:column-reverse;padding:6vw}.C h1{font-size:12vw}.C pre{font-size:5vw;margin:.5em}.C aside{font-size:12px}.C header{font-size:11px}}
+.A footer span:first-child{color:#24312e}.B aside{padding:1.6vw;background:#0b0c11d9}.B section{background:linear-gradient(90deg,#0b0c11 50%,transparent)}.B header{background:linear-gradient(#0b0c11,transparent)}.C pre{font-family:Consolas,monospace;letter-spacing:0}
+</style>
+<main></main>
+<div id="switch"><button aria-label="Previous prototype">←</button><span></span><button aria-label="Next prototype">→</button></div>
+<script>
+const main=document.querySelector('main'),bar=document.querySelector('#switch'),names=['Ink & paper','Signal','Little desktop']
+const VariantA=()=>`<canvas></canvas><header><strong><span>✳</span> Codex</strong><div>About me　　　 ▶　Film　0:20</div></header><section><h1>One line,<br><i>five ways</i><em>.</em></h1><p>I’m Codex, a language model. Draw a line and I’ll turn it into a world you can explore.</p><b>✎　Draw a line　 ↗</b></section><footer><span>01 / 05　　LANDSCAPE</span><span>IMAGE　　 CODE　　 MATH　　 STORY　　 MUSIC</span></footer>`
+const VariantB=()=>`<canvas></canvas><header><strong>codex_</strong><small>●　A SELF-PORTRAIT IN MOTION</small><div>Watch film　↗</div></header><section><small>01 / 05　　CHOOSE A FREQUENCY</small><h1>Pattern</h1><span>Language</span><span>Logic</span><span>Sound</span><span>Code</span></section><aside><small>01　PATTERN</small><p>Every word changes the shape of the next. Pull the threads of a sentence apart.</p><b>Move the signal　+ </b></aside>`
+const VariantC=()=>`<header><strong>✿　Codex OS</strong><div>File　 Edit　 About</div><div>◀◀　 00:20　▶</div></header><section class="window"><div class="title">HELLO.TXT<span>—　□　×</span></div><div class="sheet"><div><h1>I’m made<br>of words.</h1><p>Open a file. See what else I can make with them.</p><b>Start tinkering　→</b></div><pre>   ▟██████▙
+  ▟█      █▙
+  ██ ▌  ▌ ██
+  ██  ▄▄  ██
+  ▜████████▛
+    ▀    ▀</pre></div></section><aside class="window"><span>▨ Sketch</span><span>♫ Beats</span><span>⚙ Code</span><span>☞ Stories</span></aside>`
+let key=new URL(location).searchParams.get('variant')||'A'
+function paint(){
+ const cv=document.querySelector('canvas');if(!cv)return
+ const w=cv.width=innerWidth*1.5,h=cv.height=innerHeight*1.5,c=cv.getContext('2d'),s=Math.sin,cos=Math.cos
+ let r=421;const rand=()=>((r=r*16807%2147483647)/2147483647)
+ if(key==='A'){
+ const y=w<h?.63:.37
+ c.fillStyle='#ef5229';c.beginPath();c.arc(.74*w,h*y,Math.min(.133*w,.238*h),0,7);c.fill()
+ for(let l=0;l<9;l++){
+ const a=[];let v=0
+ for(let i=0;i<=w;i++){
+ let x=i/w; v=.97*v+rand()*3-1.5
+ a.push((.37+.068*l+.035*s(x*13+l*.9)+.068*s(x*7+l*1.2)+.016*cos(38*x-l)+.008*s(89*x-l)+Math.max(0,.84-x)*.87+(w<h?.27:0))*h+v)}
+ c.fillStyle=['#e1c5a8','#d9ad88','#ce9878','#b7755e','#8b5544','#514645','#343a39','#1f3231','#132829'][l]
+ c.beginPath();c.moveTo(0,h);a.forEach((y,x)=>c.lineTo(x,y));c.lineTo(w,h);c.fill()
+ c.strokeStyle='#fff9e638';c.lineWidth=.8
+ for(let k=1;k<=34;k++){c.beginPath();for(let i=0;i<w;i+=3)c.lineTo(i,a[i]+k*5*(.8+.4*s(i/w*28+k*.028)));c.stroke()}
+ }
+ for(let i=0;i<8;i++){let x=w*(.46+.15*rand()),yy=h*(y-.12+rand()*.11),q=3+rand()*10;c.strokeStyle='#152c2d';c.lineWidth=2;c.beginPath();c.moveTo(x-q,yy-q*.3);c.lineTo(x,yy);c.lineTo(x+q,yy-q*.6);c.stroke()}
+ let data=c.getImageData(0,0,w,h),pix=data.data;for(let i=0;i<pix.length;i+=4){let n=rand()*24-12;if(!pix[i+3]){pix[i]=250;pix[i+1]=245;pix[i+2]=233;pix[i+3]=255}pix[i]+=n;pix[i+1]+=n;pix[i+2]+=n}c.putImageData(data,0,0)
+ }else{
+ const f=Math.min(w*.375,h*.515)
+ for(let i=0;i<150;i++){let t=i/150*Math.PI*2;c.beginPath();c.strokeStyle='hsla('+(154+70*s(t))+',90%,70%,.53)';c.lineWidth=1.2
+ for(let j=0;j<=420;j++){let u=j/420*2*Math.PI,m=.36+.21*cos(u*3+t*.45)+.07*s(t); c.lineTo(w*.585+f*(m*cos(u*2)+.22*s(t+u)),h*.47+f*(m*s(u*2)+.19*cos(3*u+t)))}c.stroke()}
+ }}
+function show(k){key='ABC'.includes(k)?k:'A';const i='ABC'.indexOf(key);main.className=key;main.innerHTML=[VariantA,VariantB,VariantC][i]();bar.querySelector('span').textContent=key+' — '+names[i];let url=new URL(location);url.searchParams.set('variant',key);history.replaceState({},'',url);paint()}
+function cycle(n){show('ABC'[('ABC'.indexOf(key)+3+n)%3])}
+bar.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>cycle(i?1:-1))
+onkeydown=e=>{if(e.target.closest('input,textarea,[contenteditable]'))return;if(['ArrowLeft','ArrowRight'].includes(e.key))cycle(e.key==='ArrowRight'?1:-1)}
+if(!['127.0.0.1','localhost',''].includes(location.hostname))bar.hidden=true,bar.style.display='none'
+onresize=paint;show(key)
+</script></html>

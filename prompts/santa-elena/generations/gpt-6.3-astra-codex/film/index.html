@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#020507">
+<title>Santa Elena</title>
+<link rel="icon" href="data:,">
+<style>
+:root{color-scheme:dark} *{box-sizing:border-box}html,body{margin:0;overflow:hidden;width:100%;height:100%;background:#020507;color:#faf9f6;font:14px/1.3 system-ui,sans-serif}
+body{display:grid;place-items:center}#film{width:min(100vw,177.77778vh);aspect-ratio:16/9;position:relative;isolation:isolate;background:center/cover url("./poster.jpg");user-select:none;overflow:hidden}
+canvas{width:100%;height:100%;display:block;touch-action:manipulation;opacity:0}
+.ready canvas{opacity:1}#notice{position:absolute;inset:0;display:grid;place-content:center;text-align:center;background:#01091154;color:#ece3d1;pointer-events:none}
+#notice div{font:normal clamp(21px,4vw,72px)/1.3 Georgia,serif;text-transform:uppercase;letter-spacing:.2em;text-shadow:0 1px 16px #000}
+#message{max-width:95vw;margin-top:16px;letter-spacing:.06em;font-size:13px}
+nav{position:absolute;bottom:0;left:0;width:100%;display:flex;align-items:center;gap:clamp(4px,1.2vw,18px);padding:clamp(6px,1.7vw,26px) 3.25%;transition:opacity .36s ease,transform .36s ease;background:linear-gradient(transparent,rgba(0,6,12,.83));background-position:bottom;opacity:0;pointer-events:none}
+.ready #notice{display:none}.ready nav{opacity:1;pointer-events:auto}.idle nav{opacity:0;pointer-events:none;transform:translateY(5px)}.idle{cursor:none}
+button[hidden]{display:none}button{cursor:pointer;font:inherit;color:inherit;background:none;border:0;display:inline-flex;justify-content:center;align-items:center;gap:8px;min-width:40px;min-height:42px;touch-action:manipulation;border-radius:50%;padding:4px;white-space:nowrap}button:hover{color:#ffd99c}button:focus-visible,input:focus-visible{outline:2px solid #ffe3a4;outline-offset:2px}
+svg{display:block;width:21px;height:21px;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round}
+#sound{font-size:13px;padding-inline:5px;border-radius:6px}
+time{font-size:13px;font-variant-numeric:tabular-nums;min-width:3.2ch;text-shadow:0 1px 4px #000}
+input{appearance:none;flex:1;cursor:pointer;min-width:35px;height:33px;margin:0;background:linear-gradient(to right,#fff 0 var(--at,0%),#ffffff58 var(--at,0%) 100%) no-repeat center/100% 3px}
+input::-webkit-slider-thumb{appearance:none;width:10px;height:10px;border-radius:50%;background:white;box-shadow:0 0 4px #0007}
+input::-moz-range-thumb{width:10px;height:10px;border:0;background:white;border-radius:50%}
+@media(max-width:650px){nav{padding:2px 2.4%;gap:5px}#sound span,#restart{display:none}button{min-width:32px;min-height:38px}time{font-size:11px}svg{width:18px;height:18px}}
+@media(prefers-reduced-motion:reduce){nav{transition:none}}
+</style>
+</head>
+<body>
+<main id="film" aria-label="Santa Elena, a 45-second Three.js short">
+<canvas aria-label="A Spanish sailing ship in a storm, its sinking and the wreck on the ocean floor"></canvas>
+<div id="notice" role="status"><div>Santa Elena</div><span id="message">Loading the film…</span></div>
+<nav aria-label="Playback controls">
+<button id="play" aria-label="Play"></button>
+<button id="restart" aria-label="Restart" title="Restart (R)"><svg viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2 7M4 4v7h7"/></svg></button>
+<time id="elapsed">0:00</time>
+<input id="seek" aria-label="Film position" type="range" min="0" max="45" step=".01" value="0">
+<time>0:45</time>
+<button id="sound" aria-label="Turn on sound"></button>
+<button id="wide" aria-label="Fullscreen" title="Fullscreen (F)"><svg viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg></button>
+</nav>
+<audio preload="auto"></audio>
+</main>
+<script type="module" src="./player.js"></script>
+</body></html>

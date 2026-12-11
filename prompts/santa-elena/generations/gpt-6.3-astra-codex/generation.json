@@ -1,0 +1,42 @@
+{
+  "label": "GPT-6.3 Astra (max)",
+  "model": "gpt-6.3-astra",
+  "harness": "codex",
+  "reasoning_effort": "max",
+  "date": "2026-12-11",
+  "category": "3d-webgl",
+  "build_time_minutes": null,
+  "hardware": "NVIDIA GeForce RTX 5070 Laptop GPU",
+  "entry_html": "film/index.html",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "stills/01-squall.jpg",
+    "stills/02-haul.jpg",
+    "stills/03-helm.jpg",
+    "stills/04-breaker.jpg",
+    "stills/05-impact.jpg",
+    "stills/06-keel.jpg",
+    "stills/07-bow.jpg",
+    "stills/08-stern.jpg",
+    "stills/09-passage.jpg",
+    "stills/10-rest.jpg"
+  ],
+  "media": [],
+  "source_links": [
+    {
+      "label": "Three.js scene and player",
+      "url": "https://github.com/millZach/agent-demos/tree/main/prompts/santa-elena/generations/gpt-6.3-astra-codex/film"
+    },
+    {
+      "label": "Score and sound design",
+      "url": "https://github.com/millZach/agent-demos/blob/main/prompts/santa-elena/generations/gpt-6.3-astra-codex/score.py"
+    }
+  ],
+  "notes": "Nine flexing sails, a crew hauling in the rain, and a hull that splits and settles in two pieces. An original stereo score follows the camera underwater.",
+  "reference": {
+    "filename": "1700s Spanish Ship Storm and Shipwreck (Three.js, Sonnet 5.5 xhigh).mp4",
+    "sha256": "89aab5d898959b679d5b6707c3b1a7c8809726d18cd84904413e40163e78f62d",
+    "duration_seconds": 45,
+    "redistributed": false
+  }
+}

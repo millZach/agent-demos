@@ -22,6 +22,14 @@
   ],
   "media": [
     {
+      "label": "4K60 with lo-fi score (678 MB)",
+      "url": "https://github.com/millZach/agent-demos/releases/download/vespera-floating-city-gpt-6-3-astra/vespera-lofi-4k60.mp4"
+    },
+    {
+      "label": "1080p60 with lo-fi score (121 MB)",
+      "url": "https://github.com/millZach/agent-demos/releases/download/vespera-floating-city-gpt-6-3-astra/vespera-lofi-1080p60.mp4"
+    },
+    {
       "label": "4K60 MP4 (676 MB, silent)",
       "url": "https://github.com/millZach/agent-demos/releases/download/vespera-floating-city-gpt-6-3-astra/vespera-4k60.mp4"
     },
@@ -38,7 +46,11 @@
     {
       "label": "Frame capture and encoding",
       "url": "https://github.com/millZach/agent-demos/tree/main/prompts/vespera-floating-city/generations/gpt-6.3-astra-codex/tools"
+    },
+    {
+      "label": "Afterglow score and synthesizer",
+      "url": "https://github.com/millZach/agent-demos/blob/main/prompts/vespera-floating-city/generations/gpt-6.3-astra-codex/tools/score.py"
     }
   ],
-  "notes": "An unbroken 54-second flight past water taxis, elevated trains, terraced gardens and a glass conservatory. Available in 4K60 and live in WebGL."
+  "notes": "A 54-second flight from the harbor to the observatory. Both MP4 sizes include an edition with the original lo-fi track Afterglow. The live Three.js scene stays silent."
 }

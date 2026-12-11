@@ -1,0 +1,64 @@
+{
+  "label": "GPT-6.3 Astra (max, Blender revision)",
+  "model": "gpt-6.3-astra",
+  "harness": "codex",
+  "reasoning_effort": "max",
+  "date": "2026-12-11",
+  "category": "3d-webgl",
+  "build_time_minutes": null,
+  "hardware": "NVIDIA GeForce RTX 5070 Laptop GPU",
+  "entry_html": "film/index.html",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "stills/01-squall.jpg",
+    "stills/02-haul.jpg",
+    "stills/03-helm.jpg",
+    "stills/04-breaker.jpg",
+    "stills/05-impact.jpg",
+    "stills/06-keel.jpg",
+    "stills/07-bow.jpg",
+    "stills/08-stern.jpg",
+    "stills/09-passage.jpg",
+    "stills/10-rest.jpg"
+  ],
+  "media": [],
+  "source_links": [
+    {
+      "label": "Three.js scene and player",
+      "url": "https://github.com/millZach/agent-demos/tree/main/prompts/santa-elena/generations/gpt-6.3-astra-codex-2/film"
+    },
+    {
+      "label": "Blender model generator",
+      "url": "https://github.com/millZach/agent-demos/blob/main/prompts/santa-elena/generations/gpt-6.3-astra-codex-2/build_ship.py"
+    },
+    {
+      "label": "Human Base Meshes 1.4.1",
+      "url": "https://download.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip"
+    },
+    {
+      "label": "Overcast Soil (Pure Sky)",
+      "url": "https://polyhaven.com/a/overcast_soil_puresky"
+    }
+  ],
+  "notes": "A Blender-built Spanish sailing ship faces a breaking wave. Seven sails deform in the wind as the crew hauls a line and the helmsman fights the wheel. The entire 45-second film plays in Three.js.",
+  "reference": {
+    "filename": "1700s Spanish Ship Storm and Shipwreck (Three.js, Sonnet 5.5 xhigh).mp4",
+    "sha256": "89aab5d898959b679d5b6707c3b1a7c8809726d18cd84904413e40163e78f62d",
+    "duration_seconds": 45,
+    "redistributed": false
+  },
+  "follow_up_prompts": [
+    "Okay Yeah the water, sky and ship need a shit load of work. And so do the people. Use Blender for the ship and any assets. Iterate with an astra judge for three rounds to improve then show me again",
+    "Your judge should be Astra 6.3 btw"
+  ],
+  "visual_review": {
+    "model": "gpt-6.3-astra",
+    "rounds": 3,
+    "scores_before_final_polish": [
+      5.5,
+      6.3,
+      7.1
+    ],
+    "input": "Matching WebGL and reference stills"
+  }
+}

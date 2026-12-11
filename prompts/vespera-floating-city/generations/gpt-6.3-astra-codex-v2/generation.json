@@ -1,0 +1,59 @@
+{
+  "label": "GPT-6.3 Astra (max), second cut",
+  "model": "gpt-6.3-astra",
+  "harness": "codex",
+  "reasoning_effort": "max",
+  "date": "2026-12-11",
+  "category": "3d-webgl",
+  "build_time_minutes": null,
+  "hardware": "NVIDIA GeForce RTX 4060, Chromium with Vulkan",
+  "entry_html": "film/index.html",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "stills/01-island.jpg",
+    "stills/02-spillways.jpg",
+    "stills/03-beacon.jpg",
+    "stills/04-solis.jpg",
+    "stills/05-bridge.jpg",
+    "stills/06-landing.jpg",
+    "stills/07-terraces.jpg",
+    "stills/08-riverline.jpg",
+    "stills/09-glasshouse.jpg",
+    "stills/10-harbor.jpg",
+    "stills/11-meridian.jpg",
+    "stills/12-home.jpg"
+  ],
+  "media": [
+    {
+      "label": "4K60 with lo-fi score (811 MB)",
+      "url": "https://github.com/millZach/agent-demos/releases/download/vespera-floating-city-gpt-6-3-astra-v2/vespera-ii-lofi-4k60.mp4"
+    },
+    {
+      "label": "1080p60 with lo-fi score (191 MB)",
+      "url": "https://github.com/millZach/agent-demos/releases/download/vespera-floating-city-gpt-6-3-astra-v2/vespera-ii-lofi-1080p60.mp4"
+    }
+  ],
+  "source_links": [
+    {
+      "label": "Three.js scene",
+      "url": "https://github.com/millZach/agent-demos/tree/main/prompts/vespera-floating-city/generations/gpt-6.3-astra-codex-v2/film"
+    },
+    {
+      "label": "Frame capture and score",
+      "url": "https://github.com/millZach/agent-demos/tree/main/prompts/vespera-floating-city/generations/gpt-6.3-astra-codex-v2/tools"
+    },
+    {
+      "label": "Three Astra visual reviews and changes",
+      "url": "https://github.com/millZach/agent-demos/blob/main/prompts/vespera-floating-city/generations/gpt-6.3-astra-codex-v2/NOTES.md"
+    },
+    {
+      "label": "Poly Haven sky",
+      "url": "https://polyhaven.com/a/wasteland_clouds_puresky"
+    },
+    {
+      "label": "Poly Haven cliff textures",
+      "url": "https://polyhaven.com/a/rock_face_03"
+    }
+  ],
+  "notes": "A rebuilt harbor, new flight and three successive Astra reviews. The 54-second 4K60 and 1080p60 editions include the original lo-fi score. The live Three.js film stays silent."
+}

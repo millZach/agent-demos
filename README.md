@@ -43,6 +43,7 @@ Built and deployed automatically via GitHub Actions on every push to `main`. Int
 | [Crossplane V8 Showcase](prompts/v8-crossplane/) | Procedural Blender film of an original crossplane V8 engine assembling and running in studio lighting. | 1 | [View Demo](https://millzach.github.io/agent-demos/prompts/v8-crossplane/) |
 | [Pushrod V8 Engine Teardown (Sol)](prompts/v8-engine-teardown/) | Procedural Blender teardown of a cast-iron and machined-aluminum pushrod V8 on a warm cream studio set. | 1 | [View Demo](https://millzach.github.io/agent-demos/prompts/v8-engine-teardown/) |
 | [Classic Pushrod V8 Teardown](prompts/v8-teardown/) | Procedural Blender teardown of a detailed classic American pushrod V8 engine with hundreds of animated parts. | 1 | [View Demo](https://millzach.github.io/agent-demos/prompts/v8-teardown/) |
+| [Vespera, the Floating City](prompts/vespera-floating-city/) | A single Three.js camera flight over waterfalls, along canals and around the rooftop observatory of a floating city at blue hour. | 1 | [View Demo](https://millzach.github.io/agent-demos/prompts/vespera-floating-city/) |
 | [The Moment His Feet Stop (Volcano Village Drawing)](prompts/volcano-village-drawing/) | 4K procedural JavaScript dry-media canvas illustration of a lone courier halting above a volcano-lit village. | 2 | [View Demo](https://millzach.github.io/agent-demos/prompts/volcano-village-drawing/) |
 <!-- CATALOG:END -->
 

@@ -1,0 +1,35 @@
+{
+  "label": "GPT-6.3 Astra",
+  "model": "gpt-6.3-astra",
+  "harness": "codex",
+  "reasoning_effort": "max",
+  "date": "2026-12-11",
+  "category": "interactive-web",
+  "build_time_minutes": null,
+  "hardware": "Windows laptop, Chrome with GPU disabled for the recording",
+  "entry_html": "site/index.html",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [],
+  "media": [
+    {
+      "label": "Watch the 20-second film (1080p, stereo)",
+      "path": "site/final.mp4",
+      "url": "https://millzach.github.io/agent-demos/one-line/final.mp4"
+    }
+  ],
+  "source_links": [
+    {
+      "label": "Interactive self-portrait",
+      "url": "https://millzach.github.io/agent-demos/one-line/"
+    },
+    {
+      "label": "Site and recording source",
+      "url": "https://github.com/millZach/agent-demos/tree/main/prompts/one-line/generations/gpt-6.3-astra-codex"
+    },
+    {
+      "label": "Three original prototypes",
+      "url": "https://github.com/millZach/agent-demos/blob/prototype/one-line/prompts/one-line/prototype.html"
+    }
+  ],
+  "notes": "Draw a line with a finger, a mouse or the keyboard. Its 129 heights drive five interactive views and a 20-second film with an original score."
+}

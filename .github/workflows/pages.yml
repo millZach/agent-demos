@@ -32,6 +32,7 @@ jobs:
             !*.avi
             !*.blend
             !*.blend1
+            /prompts/one-line/generations/gpt-6.3-astra-codex/site/final.mp4
 
       - name: Set up Python
         uses: actions/setup-python@v7
@@ -46,6 +47,12 @@ jobs:
 
       - name: Build static showcase site
         run: python .github/pages/build_site.py --out _site
+
+      - name: Publish the One Line short link and its 20-second film
+        run: |
+          demo=prompts/one-line/generations/gpt-6.3-astra-codex/site
+          cp "$demo/final.mp4" "_site/$demo/"
+          cp -R "$demo" _site/one-line
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v6

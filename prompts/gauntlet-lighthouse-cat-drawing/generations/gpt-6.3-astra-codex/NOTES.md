@@ -8,7 +8,7 @@ A sleeping cat on a lighthouse sill during a storm. The seeded JavaScript canvas
 
 [Original source](https://github.com/millZach/agent-demos/blob/main/prompts/gauntlet-lighthouse-cat-drawing/generations/gpt-6.3-astra-codex/drawing.html) · [Drawing review and 1:1 crops](https://github.com/millZach/agent-demos/blob/main/prompts/gauntlet-lighthouse-cat-drawing/generations/gpt-6.3-astra-codex/REVIEW.md)
 
-[15-second drawing tour](drawing-tour.mp4) · [Original 4K PNG](drawing.png)
+[15-second drawing tour](https://github.com/millZach/agent-demos/blob/753c6dabc9f811efb5b3fc5f53dc07ef319826fd/prompts/gauntlet-lighthouse-cat-drawing/generations/gpt-6.3-astra-codex/drawing-tour.mp4) · [Original 4K PNG](https://github.com/millZach/agent-demos/blob/753c6dabc9f811efb5b3fc5f53dc07ef319826fd/prompts/gauntlet-lighthouse-cat-drawing/generations/gpt-6.3-astra-codex/drawing.png)
 
 ---
 

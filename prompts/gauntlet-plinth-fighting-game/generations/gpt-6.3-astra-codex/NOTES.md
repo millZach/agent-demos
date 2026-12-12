@@ -8,7 +8,7 @@ Four museum sculptures fight in two arenas. Chrome measured 59.95 fps at 1080p o
 
 [Original source](https://github.com/millZach/agent-demos/blob/main/prompts/gauntlet-plinth-fighting-game/generations/gpt-6.3-astra-codex/index.html) · [WebGPU benchmark](https://github.com/millZach/agent-demos/blob/main/prompts/gauntlet-plinth-fighting-game/generations/gpt-6.3-astra-codex/verification/bench-full.json) · [WebGL2 benchmark](https://github.com/millZach/agent-demos/blob/main/prompts/gauntlet-plinth-fighting-game/generations/gpt-6.3-astra-codex/verification/bench-gl.json)
 
-[Foundry exhibition match](plinth-demo.mp4)
+[Foundry exhibition match](https://github.com/millZach/agent-demos/blob/753c6dabc9f811efb5b3fc5f53dc07ef319826fd/prompts/gauntlet-plinth-fighting-game/generations/gpt-6.3-astra-codex/plinth-demo.mp4)
 
 ---
 

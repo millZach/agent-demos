@@ -8,7 +8,7 @@ An octopus pedals along the harbor while playing an accordion. All eight arms an
 
 [Original source](https://github.com/millZach/agent-demos/blob/main/prompts/gauntlet-octopus-svg/generations/gpt-6.3-astra-codex/octopus.svg)
 
-[Two eight-second loops](octopus.mp4)
+[Two eight-second loops](https://github.com/millZach/agent-demos/blob/753c6dabc9f811efb5b3fc5f53dc07ef319826fd/prompts/gauntlet-octopus-svg/generations/gpt-6.3-astra-codex/octopus.mp4)
 
 ---
 

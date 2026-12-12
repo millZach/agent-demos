@@ -1,6 +1,6 @@
 # Night Watch
 
-[Full drawing](drawing.png) · [Source drawing](drawing.html) · [Posting JPEG](drawing-x.jpg) · [15-second tour](drawing-tour.mp4)
+[Full drawing](https://github.com/millZach/agent-demos/blob/753c6dabc9f811efb5b3fc5f53dc07ef319826fd/prompts/gauntlet-lighthouse-cat-drawing/generations/gpt-6.3-astra-codex/drawing.png) · [Source drawing](drawing.html) · [Posting JPEG](drawing-x.jpg) · [15-second tour](https://github.com/millZach/agent-demos/blob/753c6dabc9f811efb5b3fc5f53dc07ef319826fd/prompts/gauntlet-lighthouse-cat-drawing/generations/gpt-6.3-astra-codex/drawing-tour.mp4)
 
 ## Final close views
 

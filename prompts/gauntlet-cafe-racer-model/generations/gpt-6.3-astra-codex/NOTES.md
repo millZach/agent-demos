@@ -10,7 +10,7 @@ The archived scene uses a relative file browser directory for privacy. The four 
 
 [Blender build script](https://github.com/millZach/agent-demos/blob/main/prompts/gauntlet-cafe-racer-model/generations/gpt-6.3-astra-codex/build.py) · [Studio and camera](https://github.com/millZach/agent-demos/blob/main/prompts/gauntlet-cafe-racer-model/generations/gpt-6.3-astra-codex/studio.py) · [Render script](https://github.com/millZach/agent-demos/blob/main/prompts/gauntlet-cafe-racer-model/generations/gpt-6.3-astra-codex/render.py)
 
-[12-second turntable](turntable.mp4) · [Blender scene](bike.blend) · [glTF model](bike.glb)
+[12-second turntable](https://github.com/millZach/agent-demos/blob/753c6dabc9f811efb5b3fc5f53dc07ef319826fd/prompts/gauntlet-cafe-racer-model/generations/gpt-6.3-astra-codex/turntable.mp4) · [Blender scene](https://github.com/millZach/agent-demos/blob/753c6dabc9f811efb5b3fc5f53dc07ef319826fd/prompts/gauntlet-cafe-racer-model/generations/gpt-6.3-astra-codex/bike.blend) · [glTF model](https://github.com/millZach/agent-demos/blob/753c6dabc9f811efb5b3fc5f53dc07ef319826fd/prompts/gauntlet-cafe-racer-model/generations/gpt-6.3-astra-codex/bike.glb)
 
 ---
 

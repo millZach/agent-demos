@@ -1,0 +1,27 @@
+{
+  "label": "Claude Sonnet 5.5 (xhigh, Claude Code)",
+  "model": "claude-sonnet-5-5",
+  "harness": "claude-code",
+  "reasoning_effort": "xhigh",
+  "date": "2026-12-11",
+  "category": "video-blender",
+  "build_time_minutes": 474,
+  "hardware": "Google Colab G4 (NVIDIA RTX PRO 6000 Blackwell)",
+  "entry_html": "",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "stills/contact-sheet.jpg"
+  ],
+  "media": [
+    {
+      "label": "Final MP4 (1080x1350, 30 s, with sound, 38.5 MB edition)",
+      "path": "final.mp4"
+    },
+    {
+      "label": "Full-quality master (94.6 MB)",
+      "url": "https://github.com/millZach/agent-demos/releases/tag/starbloom-galaxy-sonnet-5-5-v1"
+    }
+  ],
+  "source_links": [],
+  "notes": "30 s, 1080x1350, 30 fps Cycles film built in code: a flower-shaped instrument of meteorite iron, silver and mother-of-pearl plays an original song, scored only from real instrument recordings, above a 3D spiral galaxy."
+}

@@ -1,0 +1,238 @@
+{
+  "label": "GPT-6.3 Astra (max, third cut)",
+  "model": "gpt-6.3-astra",
+  "harness": "codex",
+  "reasoning_effort": "max",
+  "date": "2026-12-11",
+  "category": "3d-webgl",
+  "build_time_minutes": null,
+  "hardware": "NVIDIA GeForce RTX 5070 Laptop GPU",
+  "entry_html": "film/index.html",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "stills/01-squall.jpg",
+    "stills/02-lightning.jpg",
+    "stills/03-broadside.jpg",
+    "stills/04-bracing.jpg",
+    "stills/05-haul.jpg",
+    "stills/06-holding.jpg",
+    "stills/07-helm.jpg",
+    "stills/08-breaker.jpg",
+    "stills/09-crest.jpg",
+    "stills/10-impact.jpg",
+    "stills/11-spars.jpg",
+    "stills/12-keel.jpg",
+    "stills/13-bow.jpg",
+    "stills/14-stern.jpg",
+    "stills/15-passage.jpg",
+    "stills/16-rest.jpg"
+  ],
+  "media": [],
+  "source_links": [
+    {
+      "label": "Three.js scene and player",
+      "url": "https://github.com/millZach/agent-demos/tree/main/prompts/santa-elena/generations/gpt-6.3-astra-codex-3/film"
+    },
+    {
+      "label": "Blender source",
+      "url": "https://github.com/millZach/agent-demos/blob/main/prompts/santa-elena/generations/gpt-6.3-astra-codex-3/build_ship.py"
+    },
+    {
+      "label": "Human Base Meshes 1.4.1",
+      "url": "https://download.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip"
+    },
+    {
+      "label": "Weathered Brown Planks",
+      "url": "https://polyhaven.com/a/weathered_brown_planks"
+    },
+    {
+      "label": "Old Planks 02",
+      "url": "https://polyhaven.com/a/old_planks_02"
+    },
+    {
+      "label": "Rough Linen",
+      "url": "https://polyhaven.com/a/rough_linen"
+    },
+    {
+      "label": "Quarry Cloudy",
+      "url": "https://polyhaven.com/a/quarry_cloudy"
+    },
+    {
+      "label": "Natural male skin maps by OnlyTheGhosts and jartur69",
+      "url": "https://static.makehumancommunity.org/assets/assetpacks/skins02.html"
+    },
+    {
+      "label": "Infinite, 3D Head Scan by Lee Perry-Smith (CC BY 3.0)",
+      "url": "https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf/LeePerrySmith"
+    }
+  ],
+  "notes": "Five sailors haul a wet line as a breaker overtakes the ship. Lightning reveals the strained sails before the camera follows the broken hull to the seabed. A 45-second Three.js film with Blender models and an original score.",
+  "reference": {
+    "filename": "1700s Spanish Ship Storm and Shipwreck (Three.js, Sonnet 5.5 xhigh).mp4",
+    "sha256": "89aab5d898959b679d5b6707c3b1a7c8809726d18cd84904413e40163e78f62d",
+    "duration_seconds": 45,
+    "redistributed": false
+  },
+  "follow_up_prompts": [
+    "Okay Yeah the water, sky and ship need a shit load of work. And so do the people. Use Blender for the ship and any assets. Iterate with an astra judge for three rounds to improve then show me again",
+    "Your judge should be Astra 6.3 btw",
+    "Keep going. I want at least a 9 in every category from Astra 6.3."
+  ],
+  "visual_review": {
+    "model": "gpt-6.3-astra",
+    "rounds": 23,
+    "columns": [
+      "water",
+      "sky",
+      "ship",
+      "people"
+    ],
+    "baseline_and_revisions": [
+      [
+        7.6,
+        6.8,
+        8,
+        6.2
+      ],
+      [
+        7.5,
+        8.3,
+        8.2,
+        6.9
+      ],
+      [
+        8.1,
+        8.4,
+        8.3,
+        7.2
+      ],
+      [
+        8,
+        8.6,
+        8.3,
+        7.5
+      ],
+      [
+        8.3,
+        8.5,
+        8.5,
+        7.9
+      ],
+      [
+        8.1,
+        8.2,
+        8.6,
+        8.1
+      ],
+      [
+        8.4,
+        8.8,
+        8.8,
+        8.2
+      ],
+      [
+        8.5,
+        9,
+        8.8,
+        8.3
+      ],
+      [
+        8.4,
+        9.1,
+        8.8,
+        8.2
+      ],
+      [
+        8.6,
+        9.1,
+        8.9,
+        8.3
+      ],
+      [
+        8.6,
+        9.1,
+        9,
+        8.3
+      ],
+      [
+        8.5,
+        9.1,
+        9,
+        8.4
+      ],
+      [
+        8.6,
+        9.1,
+        9,
+        8.5
+      ],
+      [
+        8.8,
+        9.1,
+        9,
+        8.5
+      ],
+      [
+        8.9,
+        9.1,
+        9,
+        8.6
+      ],
+      [
+        9,
+        9.1,
+        9,
+        8.7
+      ],
+      [
+        8.8,
+        9.1,
+        9,
+        8.5
+      ],
+      [
+        8.9,
+        9.1,
+        9,
+        8.6
+      ],
+      [
+        9,
+        9.1,
+        9,
+        8.7
+      ],
+      [
+        9,
+        9.1,
+        9,
+        8.7
+      ],
+      [
+        9,
+        9.1,
+        9.2,
+        8.8
+      ],
+      [
+        9,
+        9.1,
+        9.2,
+        8.9
+      ],
+      [
+        9,
+        9.1,
+        9.2,
+        9
+      ],
+      [
+        9,
+        9.1,
+        9.2,
+        9
+      ]
+    ],
+    "input": "Reference stills and matched WebGL frames"
+  }
+}

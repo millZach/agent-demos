@@ -1,0 +1,55 @@
+{
+  "label": "GPT-6.3 Astra (Codex)",
+  "model": "gpt-6.3-astra",
+  "harness": "codex",
+  "reasoning_effort": "max",
+  "date": "2026-12-12",
+  "category": "video-blender",
+  "build_time_minutes": 695.1,
+  "hardware": "Blender 5.2.1 Cycles with OptiX on an RTX 4060 for previews and an RTX PRO 6000 Blackwell Server Edition for final frames. CPU encoding with FFmpeg and libx264.",
+  "entry_html": "",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "approach.jpg",
+    "paint.jpg",
+    "hangar.jpg",
+    "crew-passage.jpg",
+    "engineering.jpg",
+    "bridge.jpg",
+    "departure.jpg",
+    "contact-sheet.jpg"
+  ],
+  "media": [
+    {
+      "label": "Kestrel 09 · Coming Home (30 seconds, 1080 × 1350)",
+      "url": "https://github.com/millZach/agent-demos/releases/download/kestrel-09-gpt-6-3-astra-v1/kestrel-09-coming-home.mp4"
+    }
+  ],
+  "source_links": [
+    {
+      "label": "Blender scene generator and renderer",
+      "url": "https://github.com/millZach/agent-demos/tree/main/prompts/kestrel-09/generations/gpt-6.3-astra-codex/source"
+    },
+    {
+      "label": "Machine room air fan by thaighaudio",
+      "url": "https://freesound.org/people/thaighaudio/sounds/349685/"
+    },
+    {
+      "label": "Industrial blower by sonic wolf",
+      "url": "https://freesound.org/people/sonic%20wolf/sounds/335560/"
+    },
+    {
+      "label": "Sliding door by wlabarron",
+      "url": "https://freesound.org/people/wlabarron/sounds/509114/"
+    },
+    {
+      "label": "Metal gate latch by NapierFreesound",
+      "url": "https://freesound.org/people/NapierFreesound/sounds/710871/"
+    },
+    {
+      "label": "Air compressor valve by soneproject",
+      "url": "https://freesound.org/people/soneproject/sounds/185515/"
+    }
+  ],
+  "notes": "A 30-second orbital flyby and interior tour, modeled in Blender from one exterior and four interior studies."
+}

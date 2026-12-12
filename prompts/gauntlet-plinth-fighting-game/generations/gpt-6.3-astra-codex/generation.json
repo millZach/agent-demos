@@ -1,0 +1,39 @@
+{
+  "label": "GPT-6.3 Astra (max)",
+  "model": "gpt-6.3-astra",
+  "harness": "codex",
+  "reasoning_effort": "max",
+  "date": "2026-12-12",
+  "category": "3d-webgl",
+  "build_time_minutes": 41.7,
+  "hardware": "Windows 11, Intel Core Ultra 9 275HX, NVIDIA GeForce RTX 5070 Laptop GPU",
+  "entry_html": "index.html",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [],
+  "media": [
+    {
+      "label": "Foundry exhibition match",
+      "path": "plinth-demo.mp4"
+    }
+  ],
+  "source_links": [
+    {
+      "label": "Exact event prompt and rules",
+      "url": "https://github.com/millZach/agent-demos/blob/main/prompts/gauntlet-plinth-fighting-game/prompt.md"
+    },
+    {
+      "label": "Original source",
+      "url": "https://github.com/millZach/agent-demos/blob/main/prompts/gauntlet-plinth-fighting-game/generations/gpt-6.3-astra-codex/index.html"
+    },
+    {
+      "label": "WebGPU benchmark",
+      "url": "https://github.com/millZach/agent-demos/blob/main/prompts/gauntlet-plinth-fighting-game/generations/gpt-6.3-astra-codex/verification/bench-full.json"
+    },
+    {
+      "label": "WebGL2 benchmark",
+      "url": "https://github.com/millZach/agent-demos/blob/main/prompts/gauntlet-plinth-fighting-game/generations/gpt-6.3-astra-codex/verification/bench-gl.json"
+    }
+  ],
+  "notes": "Four museum sculptures fight in two arenas. Chrome measured 59.95 fps at 1080p on WebGPU and WebGL2. Gamepad tests used virtual controllers.",
+  "gauntlet_version": 2
+}

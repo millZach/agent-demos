@@ -1,0 +1,871 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1920 1080" width="1920" height="1080" role="img" aria-labelledby="title desc">
+<title id="title">Eight Arms, One Wheel</title>
+<desc id="desc">A jubilant coral octopus in a sailor's cap plays a turquoise accordion while pedaling a unicycle along a sunlit wooden pier. Two arms play, two pedal and four curl and dance to the music.</desc>
+<style>
+  * {stroke-linejoin:round;stroke-linecap:round}
+  .ink {stroke:#16263b;stroke-width:9}
+  .pen {stroke:#16263b;stroke-width:6}
+  .fine {stroke:#16263b;stroke-width:3.5}
+  .air {fill:none}
+  .glint {fill:none;stroke:#fff2bd;stroke-width:6}
+  .sunlit {fill:none;stroke:#ffb461;stroke-width:7}
+  .sucker {fill:#ffedb1;stroke:#9f3142;stroke-width:3}
+  .linocut {stroke:#1d5969;stroke-width:4}
+</style>
+<defs>
+  <linearGradient id="sky" x2="0" y2="1">
+    <stop stop-color="#eb6d69"/>
+    <stop offset=".43" stop-color="#ffa16e"/>
+    <stop offset="1" stop-color="#ffdf88"/>
+  </linearGradient>
+  <linearGradient id="sun" x2="0" y2="1">
+    <stop stop-color="#fff9d1"/><stop offset="1" stop-color="#ffe69a"/>
+  </linearGradient>
+  <linearGradient id="sea" x2="0" y2="1">
+    <stop stop-color="#8bdcc2"/><stop offset=".42" stop-color="#43bdba"/><stop offset="1" stop-color="#168596"/>
+  </linearGradient>
+  <linearGradient id="pier" x2="0" y2="1">
+    <stop stop-color="#ffc371"/><stop offset=".45" stop-color="#ffb363"/><stop offset="1" stop-color="#dd6956"/>
+  </linearGradient>
+  <linearGradient id="head" x1=".37" y1="0" x2=".54" y2="1">
+    <stop stop-color="#ff9c50"/><stop offset=".42" stop-color="#ff6646"/>
+    <stop offset=".74" stop-color="#f0433c"/><stop offset="1" stop-color="#b32449"/>
+  </linearGradient>
+  <linearGradient id="arm" x1="0" y1=".22" x2=".25" y2="1">
+    <stop stop-color="#ff8750"/><stop offset=".52" stop-color="#ff583a"/><stop offset="1" stop-color="#d02c42"/>
+  </linearGradient>
+  <linearGradient id="rose" x2="0" y2="1">
+    <stop stop-color="#ffb468"/><stop offset="1" stop-color="#fd7961"/>
+  </linearGradient>
+  <linearGradient id="shell" x1="0" y1="0" x2=".5" y2="1">
+    <stop stop-color="#53e3c7"/><stop offset=".45" stop-color="#139c9c"/><stop offset="1" stop-color="#0c536a"/>
+  </linearGradient>
+  <linearGradient id="gold" x2=".16" y2="1">
+    <stop stop-color="#fff4af"/><stop offset=".36" stop-color="#ffc952"/><stop offset="1" stop-color="#e57834"/>
+  </linearGradient>
+  <linearGradient id="milk" x2="0" y2="1">
+    <stop stop-color="#fffbe1"/><stop offset=".8" stop-color="#ffebbb"/><stop offset="1" stop-color="#ffbb79"/>
+  </linearGradient>
+  <linearGradient id="steel" x1="0" x2="1" y1="0" y2="0">
+    <stop stop-color="#37748a"/><stop offset=".4" stop-color="#bde5cc"/><stop offset=".58" stop-color="#fff6d3"/><stop offset="1" stop-color="#3a7182"/>
+  </linearGradient>
+  <pattern id="dots" patternUnits="userSpaceOnUse" width="12" height="12" patternTransform="rotate(-20)">
+    <circle cx="2" cy="2" r="1.5" fill="#8d2144"/><circle cx="8" cy="8" r="1.5" fill="#8d2144"/>
+  </pattern>
+  <pattern id="seaDots" patternUnits="userSpaceOnUse" width="10" height="10" patternTransform="rotate(-11)">
+    <circle cx="2" cy="2" r="1.4" fill="#e6ffcb"/><circle cx="7" cy="7" r="1.4" fill="#e6ffcb"/>
+  </pattern>
+  <pattern id="coralDots" patternUnits="userSpaceOnUse" width="9" height="9" patternTransform="rotate(-19)">
+    <circle cx="2" cy="2" r="1.05" fill="#8a2950"/><circle cx="6.5" cy="6.5" r="1.05" fill="#8a2950"/>
+  </pattern>
+  <path id="spark" d="M0 -20 Q2 -3 13 0 Q2 3 0 20 Q-2 3 -13 0 Q-2 -3 0 -20" fill="#fff5c5"/>
+  <path id="star" d="M0 -22 L6 -7 L21 -7 L9 3 L13 19 L0 10 L-13 19 L-9 3 L-21 -7 L-6 -7Z"/>
+  <g id="cup">
+    <ellipse rx="11.5" ry="8" class="sucker"/>
+    <ellipse rx="5.3" ry="3.3" fill="#da4a47"/>
+    <path d="M-7 -3Q-4 -6 1 -5" stroke="#fffbd6" stroke-width="2.4" fill="none"/>
+  </g>
+  <g id="seabird" class="air" stroke="#9c5260" stroke-width="6">
+    <path d="M-37 -10 Q-14 -15 0 4 Q10 -11 36 -14"/>
+    <path d="M-19 -8 Q-5 -3 0 4 L8 -3" stroke-width="5"/>
+  </g>
+  <g id="foam" fill="none" stroke="#d3f3cc" stroke-width="5">
+    <path d="M0 0 Q22 2 42 0 M56 0 H67 M99 13 Q120 14 136 13 M153 13 H170 M-16 22 H10"/>
+  </g>
+  <g id="pine">
+    <path fill="#356374" d="M-2 0 Q-25 -10 -9 -69 Q-2 -96 2 -93 Q12 -83 15 -35 Q18 -5 2 0Z"/>
+    <path fill="#518484" d="M-13 -24 Q-10 -74 2 -93 Q-13 -68 -13 -24"/>
+    <path d="M0 -31 L0 15" fill="none" stroke="#356374" stroke-width="5"/>
+  </g>
+  <g id="villa">
+    <path d="M0 0 V-84 L38 -112 L81 -83 V0Z" fill="#ffe3a2"/>
+    <path d="M81 -83 H122 V0 H81Z" fill="#d67563"/>
+    <path d="M-8 -84 L37 -120 H86 L132 -82 H81 L37 -108 L1 -80Z" fill="#ae535a"/>
+    <path d="M37 -120 H86 L132 -82 H81Z" fill="#e56950"/>
+    <path d="M15 -70 h13 v21 H15Z M48 -70 h13 v21 H48Z M15 -33 h13 v21 H15Z M48 -33 h13 v21 H48Z" fill="#437484"/>
+    <path d="M97 -63 h11 v19 H97Z M97 -29 h11 v19 H97Z" fill="#954858"/>
+    <path d="M-1 -43 H77 M-1 -7 H77" stroke="#fca967" stroke-width="4"/>
+    <circle cx="37" cy="-90" r="6" fill="#b35c56"/>
+  </g>
+  <g id="boat">
+    <path d="M0 -101 V-7" fill="none" stroke="#25596a" stroke-width="4"/>
+    <path d="M-5 -92 Q-51 -46 -46 -19 H-5Z" fill="#fff6d0"/>
+    <path d="M-5 -92 Q-51 -46 -46 -19 L-34 -19 Q-36 -57 -5 -92" fill="#ffce82"/>
+    <path d="M4 -77 L41 -19 H4Z" fill="#ff7752"/>
+    <path d="M4 -57 L25 -32 H4Z" fill="#ffd084"/>
+    <path fill="#297286" d="M-60 -12 Q0 -5 54 -12 L38 1 H-43Z"/>
+    <path d="M-50 -7 H40" stroke="#ffb44e" stroke-width="4"/>
+    <path d="M0 -101 L28 -96 L0 -91Z" fill="#cc3f41"/>
+    <path d="M-72 2 H69 M-40 11 H26 M32 19 H60" fill="none" stroke="#d3f3c7" stroke-width="4"/>
+  </g>
+  <g id="lamp">
+    <path fill="#ffd386" d="M-151 2 L-151 -87 L-71 -87 L-68 2Z"/>
+    <path fill="#b55b5b" d="M-164 -86 L-125 -120 H-59 L-27 -87Z"/>
+    <path d="M-140 -66 h16 v24 H-140Z M-108 -66 h16 v24 H-108Z" fill="#427186"/>
+    <path d="M-80 0 L-42 -223 H42 L80 0Z" fill="#ffefbc"/>
+    <path d="M-57 -135 L-48 -185 H48 L57 -135Z M-73 -43 L-63 -95 H63 L73 -43Z" fill="#e4584d"/>
+    <path d="M8 -223 L19 -116 L33 0 H80 L42 -223Z" fill="#a53d57" opacity=".38"/>
+    <path d="M-16 0 V-21 A14 14 0 0 1 12 -21 V0Z M-15 -99 V-113 A7 7 0 0 1 -1 -113 V-99Z M-8 -187 V-201 A6 6 0 0 1 4 -201 V-187Z" fill="#345f72"/>
+    <path fill="#275b6b" d="M-48 -218 H48 L62 -235 H-62Z"/>
+    <path fill="#ffe79b" stroke="#315b6b" stroke-width="7" d="M-32 -235 V-282 H32 V-235Z"/>
+    <path d="M-12 -278 V-237 M15 -278 V-237 M-57 -232 V-254 H57 V-232 M-48 -246 H48 M0 -304 V-330" fill="none" stroke="#315b6b" stroke-width="4"/>
+    <path d="M-46 -280 Q-14 -300 -9 -309 H9 Q14 -300 46 -280Z" fill="#315b6b"/>
+    <circle cy="-315" r="7" fill="#d95148"/>
+    <path d="M-12 -262 Q0 -277 11 -262 Q1 -248 -12 -262Z" fill="#fffecc"/>
+    <path d="M0 -327 Q13 -338 55 -323 Q36 -322 0 -312Z" fill="#df554a"/>
+  </g>
+</defs>
+
+<!-- The harbor. The shoreline is far away. Only the waves and the boats bob. -->
+<path fill="url(#sky)" d="M0 0H1920V689H0Z"/>
+<circle cx="966" cy="556" r="507" fill="#ffca70" opacity=".3"/>
+<circle cx="966" cy="556" r="468" fill="#ffe794" opacity=".53"/>
+<circle cx="966" cy="556" r="443" fill="url(#sun)"/>
+<g fill="#fff0af" opacity=".77">
+  <path d="M-12 291 V204 Q20 173 74 211 Q142 131 213 215 Q280 207 301 260 L390 268 L333 276 L452 288Z"/>
+  <path d="M-12 318 L209 313 L235 320 L92 325Z M271 312L353 309L397 317H294Z"/>
+  <path d="M1940 161 V250 L1488 250 L1551 239 Q1599 184 1666 218 Q1714 149 1804 186 Q1865 132 1940 161Z"/>
+  <path d="M1611 270L1783 264L1909 274L1557 280Z"/>
+  <path d="M381 401 L516 376 L673 392 L797 400Z M1203 353L1440 336L1538 353Z"/>
+</g>
+<g fill="#ffbd70">
+  <path d="M0 382 L200 375 L248 382 L0 389Z M246 393H394L293 401Z M1678 386H1930V407Z"/>
+  <path d="M209 506L536 494L683 506Z M1368 470L1688 456L1778 470Z"/>
+</g>
+<g opacity=".84">
+  <use xlink:href="#seabird" transform="translate(327 187) rotate(-13) scale(.78)"/>
+  <use xlink:href="#seabird" transform="translate(404 152) rotate(11) scale(.56)"/>
+  <use xlink:href="#seabird" transform="translate(1546 144) rotate(7) scale(.8)"/>
+  <use xlink:href="#seabird" transform="translate(1632 174) rotate(-6) scale(.56)"/>
+  <use xlink:href="#seabird" transform="translate(1478 100) rotate(-12) scale(.45)"/>
+</g>
+<path fill="#d78471" d="M-5 502 L33 495 L114 540 L168 534 L254 555 L392 543 L505 584 L595 576 L818 662 L1297 656 L1433 604 L1497 617 L1641 531 L1745 545 L1830 508 L1874 519 L1940 491 V711 H-5Z"/>
+<path fill="#9e7677" d="M0 514 Q59 512 77 533 L151 563 L247 553 L322 579 L451 573 L584 628 L678 632 L798 678 H1335 L1499 633 L1536 646 L1615 592 L1744 570 L1791 579 L1873 549 L1920 545 V710 H0Z"/>
+<path fill="#677888" d="M0 477 Q149 457 249 553 L379 576 L421 610 L522 640 L650 686 H1366 L1508 664 L1633 627 L1704 573 L1805 566 L1920 518 V709 H0Z"/>
+<path d="M0 677H1920V923H0Z" fill="url(#sea)"/>
+<path d="M0 684H1920 M187 699H632 M1398 697H1884" stroke="#fff8c6" stroke-width="5" fill="none"/>
+<g fill="#fff0ab">
+  <path d="M548 677 H1412 L1225 695 L1295 702 L690 706 L745 695Z M648 725 L1160 716 L1322 724 L951 741Z" opacity=".78"/>
+  <path d="M642 763 L821 748 L1348 754 L1190 763 H1222 L1280 781 L715 779 L894 772Z M805 795H1183L1073 808L1177 815H769L853 805Z M657 837L1260 824L1205 842Z M800 862H1140L1017 878H781Z" opacity=".48"/>
+</g>
+<!-- Terracotta roofs on the headland -->
+<g>
+  <use xlink:href="#pine" transform="translate(179 491) scale(1.4)"/>
+  <use xlink:href="#pine" transform="translate(206 501) scale(.95)"/>
+  <use xlink:href="#villa" transform="translate(228 531) scale(.7)"/>
+  <use xlink:href="#villa" transform="translate(153 535) scale(.66)"/>
+  <use xlink:href="#villa" transform="translate(-38 483) scale(1.15)"/>
+  <use xlink:href="#villa" transform="translate(47 522) scale(.92)"/>
+  <use xlink:href="#pine" transform="translate(313 555) scale(.99)"/>
+  <path fill="#397b7b" d="M0 459 Q74 450 112 477 L168 475 L239 523 L327 517 Q355 533 382 563 L397 620 H0Z"/>
+  <use xlink:href="#villa" transform="translate(87 573) scale(.9)"/>
+  <use xlink:href="#villa" transform="translate(-27 570) scale(1)"/>
+  <use xlink:href="#villa" transform="translate(271 591) scale(.55)"/>
+  <use xlink:href="#villa" transform="translate(161 599) scale(.91)"/>
+  <use xlink:href="#pine" transform="translate(28 582) scale(1.2)"/>
+  <use xlink:href="#pine" transform="translate(52 578) scale(.75)"/>
+  <path fill="#2b7077" d="M-10 556 L77 547 L104 572 L210 569 L235 583 L344 571 L411 624 L456 645 L462 676 L535 687 L535 704 H-10Z"/>
+  <path fill="#3d596d" d="M0 605 L52 564 L87 577 L132 614 L232 591 L268 617 L306 599 L356 605 L392 647 L422 656 L452 691 L528 691 L547 707 H0Z"/>
+  <path fill="#c87561" d="M0 604L54 561L95 568L80 593L88 623L47 647L56 694H0Z M132 621L211 591L172 628L155 681L146 633Z M252 646L307 602L337 606L297 646L276 689Z M358 622L408 652L375 649Z"/>
+  <path fill="#20566a" d="M0 658L141 677 L172 665 L192 680 L255 699 L302 675 L345 693 L396 682 L479 710 H0Z"/>
+  <path fill="#fff2bd" d="M0 710L511 703L581 712L420 714L361 723L306 717L0 718Z"/>
+</g>
+<g>
+  <use xlink:href="#lamp" transform="translate(1733 563) scale(.88)"/>
+  <use xlink:href="#pine" transform="translate(1854 543) scale(1.32)"/>
+  <use xlink:href="#pine" transform="translate(1825 547) scale(.9)"/>
+  <use xlink:href="#villa" transform="translate(1877 558) scale(.9)"/>
+  <path d="M1538 650 L1589 623 L1605 590 L1634 578 L1645 549 L1715 554 L1774 546 L1822 528 L1923 504 V706 H1496Z" fill="#2a7479"/>
+  <path d="M1500 684L1576 651L1593 623L1653 595 L1684 569 L1795 566 L1831 544 L1920 524 V723 H1490Z" fill="#37536b"/>
+  <path d="M1545 693L1592 633L1658 597L1667 577L1689 569L1668 633L1607 653L1581 696Z M1699 659L1767 600L1780 562L1866 544L1819 591L1761 608L1747 650Z M1864 644L1891 564L1920 539V577Z" fill="#c17060"/>
+  <path d="M1508 717 L1558 700 L1665 676 L1691 697 L1752 683 L1820 641 L1845 670 L1920 647 V733Z" fill="#20556a"/>
+  <path fill="#fff2bd" d="M1480 705L1545 704L1663 715L1701 713L1783 722L1920 718V737L1721 729L1685 723L1525 717Z"/>
+</g>
+<g>
+  <animateTransform attributeName="transform" type="translate" values="0 0;-12 -4;0 0;12 4;0 0" dur="8s" repeatCount="indefinite"/>
+  <use xlink:href="#foam" x="54" y="745"/><use xlink:href="#foam" x="407" y="733"/>
+  <use xlink:href="#foam" transform="translate(682 801) scale(.77)"/>
+  <use xlink:href="#foam" x="19" y="847"/><use xlink:href="#foam" x="565" y="866"/>
+  <use xlink:href="#foam" x="1425" y="748"/><use xlink:href="#foam" x="1764" y="779"/>
+  <use xlink:href="#foam" transform="translate(1205 804) scale(.9)"/>
+  <use xlink:href="#foam" x="1555" y="851"/>
+</g>
+<g>
+  <animateTransform attributeName="transform" type="translate" values="0 0;0 -5;0 0;0 4;0 0" dur="4s" repeatCount="indefinite"/>
+  <use xlink:href="#boat" transform="translate(247 789) rotate(-6) scale(1.4)"/>
+  <use xlink:href="#boat" transform="translate(1636 779) scale(-.95 .95)"/>
+</g>
+<g>
+  <animate attributeName="opacity" values="1;.3;1" dur="2s" repeatCount="indefinite"/>
+  <use xlink:href="#spark" x="98" y="812"/>
+  <use xlink:href="#spark" transform="translate(518 751) scale(.78)"/>
+  <use xlink:href="#spark" x="1384" y="812"/>
+  <use xlink:href="#spark" transform="translate(1782 754) scale(.7)"/>
+</g>
+
+<path d="M0 735L207 738L0 752Z M305 823L553 811L612 824L457 840Z M0 804L58 811L0 820Z M1432 820L1777 802L1630 827Z M1730 746L1919 735V761Z" fill="url(#seaDots)" opacity=".53"/>
+<g fill="#fff7c8">
+  <path d="M19 781L146 778L172 782L99 786Z M417 801L556 798L513 803Z M1320 780L1470 777L1499 784L1428 784Z M1817 837L1920 832V839Z"/>
+</g>
+<!-- A little bunting hung from the pier masts. -->
+<defs>
+  <g id="festival">
+    <path d="M-42 43 Q263 155 600 -54" fill="none" stroke="#694454" stroke-width="6"/>
+    <path fill="#ffc84f" stroke="#a6544f" stroke-width="4" d="M-11 54 L78 74 L17 153Z"/>
+    <path fill="#227988" stroke="#30445b" stroke-width="4" d="M100 76 L186 77 L142 163Z"/>
+    <path fill="#ffefc3" stroke="#ae6360" stroke-width="4" d="M210 76 L296 64 L258 146Z"/>
+    <path fill="#ed514d" stroke="#a64c55" stroke-width="4" d="M312 60 L394 36 L375 126Z"/>
+    <path fill="#216d7e" stroke="#38475b" stroke-width="4" d="M410 32 L492 -4 L484 86Z"/>
+    <path fill="#ffca58" d="M511 -11 L572 -37 L570 38Z"/>
+    <path d="M116 86 L166 101 M127 112 L155 121 M335 82 L382 66 M349 97 L378 87" stroke="#ffedae" stroke-width="7"/>
+    <use xlink:href="#star" transform="translate(254 99) rotate(-9) scale(.66)" fill="#e76451"/>
+    <path d="M28 69L52 76M219 83L275 75M430 31L476 12" fill="none" stroke="#ffefc3" stroke-width="4"/>
+  </g>
+  <g id="deckPair" transform="skewX(-9)">
+    <path d="M0 0H120V180H0Z" fill="#ffe6a0" opacity=".2"/>
+    <path d="M0 0V180M120 0V180" stroke="#a95350" fill="none" stroke-width="5"/>
+    <path d="M7 0V99M128 0V163" stroke="#ffdb87" fill="none" stroke-width="4"/>
+    <path d="M20 13H25M93 13H98M140 13H145M213 13H218M20 148H25M93 148H98M140 148H145M213 148H218" stroke="#944750" fill="none" stroke-width="7"/>
+  </g>
+  <g id="boards">
+    <use xlink:href="#deckPair"/><use xlink:href="#deckPair" x="240"/><use xlink:href="#deckPair" x="480"/><use xlink:href="#deckPair" x="720"/>
+    <path transform="skewX(-9)" d="M43 24V93L47 77M62 130L66 83 M165 38L163 121 M271 57V105 M434 9L438 82 M413 63L419 125 M531 99L540 177 M576 36L574 80 M685 74L682 130 M806 47L801 140 M893 19L896 79 M939 89L936 131" fill="none" stroke="#b55252" stroke-width="4" opacity=".52"/>
+  </g>
+  <g id="rope">
+    <path d="M0 -50 Q118 14 240 -50 M240 -50 Q358 14 480 -50" fill="none" stroke="#10566a" stroke-width="9"/>
+    <path d="M0 -52 Q118 12 240 -52 M240 -52 Q358 12 480 -52" fill="none" stroke="#fae1a0" stroke-width="4"/>
+    <path id="post" d="M-12 0V-66H12V0Z" fill="#286477" stroke="#154259" stroke-width="5"/>
+    <path d="M-16 -62V-73H16V-62Z M-15 -5V-14H15V-5Z" fill="#ffc66c" stroke="#154259" stroke-width="4"/>
+    <path d="M-5 -55V-22" fill="none" stroke="#61b59e" stroke-width="4"/>
+    <g transform="translate(240)">
+      <use xlink:href="#post"/>
+      <path d="M-16 -62V-73H16V-62Z M-15 -5V-14H15V-5Z" fill="#ffc66c" stroke="#154259" stroke-width="4"/>
+      <path d="M-5 -55V-22" fill="none" stroke="#61b59e" stroke-width="4"/>
+    </g>
+  </g>
+</defs>
+<use xlink:href="#festival" transform="translate(0 -6)"/>
+<use xlink:href="#festival" transform="translate(1920 -25) scale(-.9 .9)"/>
+<path d="M0 890H1920V1080H0Z" fill="url(#pier)"/>
+<path d="M0 890H1920V917H0Z" fill="#8e444e"/>
+<path d="M0 897H1920V904H0Z" fill="#ffc780"/>
+<g transform="translate(0 891)">
+  <g>
+    <animateTransform attributeName="transform" type="translate" from="0 0" to="-1440 0" dur="4s" repeatCount="indefinite"/>
+    <use xlink:href="#rope"/>
+    <use xlink:href="#rope" x="480"/><use xlink:href="#rope" x="960"/>
+    <use xlink:href="#rope" x="1440"/><use xlink:href="#rope" x="1920"/>
+    <use xlink:href="#rope" x="2400"/><use xlink:href="#rope" x="2880"/><use xlink:href="#rope" x="3360"/>
+  </g>
+</g>
+<g transform="translate(0 916)">
+  <g>
+    <animateTransform attributeName="transform" type="translate" from="0 0" to="-960 0" dur="2s" repeatCount="indefinite"/>
+    <use xlink:href="#boards" x="-960"/><use xlink:href="#boards"/>
+    <use xlink:href="#boards" x="960"/><use xlink:href="#boards" x="1920"/><use xlink:href="#boards" x="2880"/>
+  </g>
+  <path d="M0 0H1920" stroke="#ffdb8a" stroke-width="7"/>
+</g>
+<g transform="translate(960 998)">
+  <ellipse rx="287" ry="26" fill="#93364c" opacity=".34">
+    <animate attributeName="rx" values="287;251;287" dur="2s" repeatCount="indefinite"/>
+  </ellipse>
+  <ellipse rx="162" ry="15" fill="#632c46" opacity=".56"/>
+  <ellipse rx="52" ry="7" fill="#26243b"/>
+</g>
+
+<!-- Machine parts, all in axle-centered local coordinates. -->
+<defs>
+  <g id="crank">
+    <path d="M-5 -14 L88 -9 A10 10 0 0 1 88 9 L-5 14Z" fill="url(#gold)" class="pen"/>
+    <path d="M9 -6L72 -4" stroke="#fff4bf" stroke-width="4"/>
+  </g>
+  <g id="pedal">
+    <rect x="-36" y="-7" width="72" height="20" rx="7" fill="#1b4861" class="pen"/>
+    <rect x="-29" y="-2" width="58" height="9" rx="3" fill="#ffa943"/>
+    <path d="M-22 -1V6 M21 -1V6" stroke="#ffe587" stroke-width="4"/>
+    <circle cy="1" r="8" fill="url(#milk)" class="fine"/>
+    <circle cy="1" r="3" fill="#183449"/>
+  </g>
+  <g id="spokes">
+    <path d="M-12 -10L0 -128 M11 -11L33.13 -123.64" stroke="#19374c" stroke-width="4" fill="none"/>
+    <path d="M-12 -10L0 -128 M11 -11L33.13 -123.64" stroke="#ebe3b1" stroke-width="1.5" fill="none"/>
+    <path d="M-1 -122L0 -129 M32 -118L34 -125" stroke="#183249" stroke-width="6"/>
+    <path d="M-5 -145H9 M32 -142L46 -138" stroke="#467083" stroke-width="4"/>
+    <path d="M0 -131L2 -131" stroke="#f9ac49" stroke-width="5"/>
+  </g>
+  <g id="spokes90">
+    <use xlink:href="#spokes"/>
+    <use xlink:href="#spokes" transform="rotate(30)"/>
+    <use xlink:href="#spokes" transform="rotate(60)"/>
+  </g>
+  <g id="tire">
+    <circle r="141.788745" fill="none" stroke="#16263b" stroke-width="22"/>
+    <circle r="136" fill="none" stroke="#ffe6ac" stroke-width="9"/>
+    <circle r="131" fill="none" stroke="#15283d" stroke-width="4"/>
+    <circle r="127" fill="none" stroke="#1eb3aa" stroke-width="6"/>
+    <circle r="124" fill="none" stroke="#16263b" stroke-width="4"/>
+    <use xlink:href="#spokes90"/>
+    <use xlink:href="#spokes90" transform="rotate(90)"/>
+    <use xlink:href="#spokes90" transform="rotate(180)"/>
+    <use xlink:href="#spokes90" transform="rotate(270)"/>
+    <path d="M0 -135A135 135 0 0 1 76 -111.55" fill="none" stroke="#ee6549" stroke-width="6"/>
+    <path d="M0 135A135 135 0 0 1 -76 111.55" fill="none" stroke="#ee6549" stroke-width="6"/>
+    <path d="M-115 -47L-102 -42" stroke="#14293f" stroke-width="7"/>
+    <path d="M-109 -45L-104 -43" stroke="#ffd455" stroke-width="3"/>
+    <circle r="24" fill="#37758b" class="pen"/>
+    <circle r="17" fill="#ffa043" class="fine"/>
+  </g>
+  <path id="padOutline" d="M-41 -47C-32 -56 -18 -55 -13 -46Q-8 -33 14 -33C36 -34 47 -25 44 -17Q42 -9 26 -9H-19C-40 -9 -52 -39 -41 -47Z"/>
+  <g id="pad">
+    <use xlink:href="#padOutline" fill="#fc553c"/>
+    <path d="M-43 -35Q-29 -21 4 -24Q32 -27 43 -18Q42 -9 26 -9H-19Q-36 -8 -43 -35Z" fill="#d92c41"/>
+    <path d="M-26 -18Q-15 -23 9 -21T41 -20Q43 -14 26 -11L-19 -11Z" fill="#ff9765"/>
+    <use xlink:href="#cup" transform="translate(-13 -13) scale(.68 .56)"/>
+    <use xlink:href="#cup" transform="translate(5 -13) scale(.66 .54)"/>
+    <use xlink:href="#cup" transform="translate(22 -13) scale(.58 .5)"/>
+    <path d="M4 -27Q20 -31 30 -26" class="air" stroke="#ffce75" stroke-width="4"/>
+  </g>
+</defs>
+
+<defs>
+  <!-- Bent, elastic upper arms run under the two rigid ankle pads. -->
+  <path id="nearLeg" fill="none" d="M-60 -224C-124 -202 -145 -160 -138 -114S-124 -49 -110 -35">
+    <animate attributeName="d" dur="2s" repeatCount="indefinite" values="
+     M-60 -224C-124 -202 -145 -160 -138 -114S-124 -49 -110 -35;
+     M-60 -224C-111 -211 -142 -192 -137 -152S-108 -110 -84 -97;
+     M-60 -224C-117 -211 -135 -185 -116 -157S-59 -148 -22 -123;
+     M-60 -224C-111 -195 -113 -156 -67 -141S5 -139 40 -97;
+     M-60 -224C-108 -177 -90 -119 -39 -94S40 -75 66 -35;
+     M-60 -224C-112 -185 -110 -107 -58 -59S16 -17 40 27;
+     M-60 -224C-120 -190 -134 -96 -93 -38S-36 9 -22 53;
+     M-60 -224C-116 -197 -147 -137 -129 -68S-105 -9 -84 27;
+     M-60 -224C-124 -202 -145 -160 -138 -114S-124 -49 -110 -35"/>
+  </path>
+  <path id="farLeg" fill="none" d="M-60 -224C-124 -202 -145 -160 -138 -114S-124 -49 -110 -35">
+    <animate attributeName="d" dur="2s" repeatCount="indefinite" values="
+     M-60 -224C-124 -202 -145 -160 -138 -114S-124 -49 -110 -35;
+     M-60 -224C-116 -197 -147 -137 -129 -68S-105 -9 -84 27;
+     M-60 -224C-120 -190 -134 -96 -93 -38S-36 9 -22 53;
+     M-60 -224C-112 -185 -110 -107 -58 -59S16 -17 40 27;
+     M-60 -224C-108 -177 -90 -119 -39 -94S40 -75 66 -35;
+     M-60 -224C-111 -195 -113 -156 -67 -141S5 -139 40 -97;
+     M-60 -224C-117 -211 -135 -185 -116 -157S-59 -148 -22 -123;
+     M-60 -224C-111 -211 -142 -192 -137 -152S-108 -110 -84 -97;
+     M-60 -224C-124 -202 -145 -160 -138 -114S-124 -49 -110 -35"/>
+  </path>
+</defs>
+<g transform="translate(960 845)">
+  <!-- Far arm, far crank, back blade of the fork. -->
+  <g>
+    <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="2s" repeatCount="indefinite"/>
+    <g transform="translate(88 0)">
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="0" to="-360" dur="2s" repeatCount="indefinite"/>
+        <use xlink:href="#padOutline" transform="scale(-1 1)" class="ink" fill="#ed4741"/>
+      </g>
+    </g>
+  </g>
+  <g transform="scale(-1 1)">
+    <use xlink:href="#farLeg" stroke="#16263b" stroke-width="58"/>
+    <use xlink:href="#farLeg" stroke="#b52243" stroke-width="44"/>
+    <use xlink:href="#farLeg" stroke="#fc553c" stroke-width="34" x="-4" y="-3"/>
+    <use xlink:href="#farLeg" stroke="#ffa058" stroke-width="6" x="-12" y="-10"/>
+  </g>
+  <g>
+    <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="2s" repeatCount="indefinite"/>
+    <use xlink:href="#crank"/>
+    <g transform="translate(88 0)">
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="0" to="-360" dur="2s" repeatCount="indefinite"/>
+        <use xlink:href="#pad" transform="scale(-1 1)"/>
+        <use xlink:href="#pedal"/>
+      </g>
+    </g>
+  </g>
+  <path d="M-5 -170Q17 -135 7 -4" stroke="#16263b" fill="none" stroke-width="23"/>
+  <path d="M-5 -170Q17 -135 7 -4" stroke="#107b87" fill="none" stroke-width="13"/>
+  <!-- A 960px rolling circumference, one revolution per two seconds. -->
+  <g>
+    <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="2s" repeatCount="indefinite"/>
+    <use xlink:href="#tire"/>
+  </g>
+  <path d="M-149 -15A149 149 0 0 1 -106 -104M96 -114A149 149 0 0 1 141 -49" fill="none" stroke="#91c6b6" stroke-width="2" opacity=".82"/>
+  <path d="M-9 -196H9V-150H-9Z" fill="url(#steel)" class="pen"/>
+  <path d="M-13 -158Q-17 -119 -11 -65L-7 0H7L11 -65Q17 -119 13 -158Z" fill="url(#shell)" class="pen"/>
+  <path d="M-6 -135Q-8 -76 -3 -31" fill="none" stroke="#8de2c4" stroke-width="5"/>
+  <path d="M-19 -161H19V-145H-19Z M-12 -37H12V-26H-12Z" fill="url(#gold)" class="fine"/>
+  <path d="M-12 -97L0 -80L12 -97L11 -85L0 -71L-11 -85Z" fill="#ffdb66"/>
+  <circle r="24" class="pen" fill="url(#gold)"/>
+  <g>
+    <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="2s" repeatCount="indefinite"/>
+    <use xlink:href="#crank" transform="rotate(180)"/>
+    <circle r="16" class="fine" fill="#277d8b"/>
+    <path d="M-9 0L-4 -8H5L9 0L5 8H-4Z" fill="url(#milk)" class="fine"/>
+  </g>
+  <!-- Leather saddle -->
+  <path d="M-55 -181L-28 -165H31L55 -181" stroke="#16263b" stroke-width="9" fill="none"/>
+  <path d="M-103 -210Q-72 -210 -4 -209T96 -211C126 -217 127 -188 101 -181Q10 -161 -91 -177C-120 -182 -132 -218 -103 -210Z" fill="#503046" class="ink"/>
+  <path d="M-111 -204Q-70 -185 -8 -189T106 -202" stroke="#d56b46" stroke-width="8" fill="none"/>
+  <path d="M-83 -191Q-8 -173 85 -191" stroke="#ffd767" stroke-width="3.5" stroke-dasharray="7 9" fill="none"/>
+  <!-- Front bent arm and opposite, leveled treadle. -->
+  <g>
+    <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="2s" repeatCount="indefinite"/>
+    <g transform="translate(-88 0)">
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="0" to="-360" dur="2s" repeatCount="indefinite"/>
+        <use xlink:href="#padOutline" class="ink" fill="#fc553c"/>
+      </g>
+    </g>
+  </g>
+  <use xlink:href="#nearLeg" stroke="#16263b" stroke-width="61"/>
+  <use xlink:href="#nearLeg" stroke="#c72540" stroke-width="47"/>
+  <use xlink:href="#nearLeg" stroke="#fc553c" stroke-width="38" x="-4" y="-3"/>
+  <use xlink:href="#nearLeg" stroke="#ff9751" stroke-width="10" x="-13" y="-9"/>
+  <g>
+    <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="2s" repeatCount="indefinite"/>
+    <g transform="translate(-88 0)">
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="0" to="-360" dur="2s" repeatCount="indefinite"/>
+        <use xlink:href="#pad"/>
+        <use xlink:href="#pedal"/>
+      </g>
+    </g>
+  </g>
+</g>
+
+<!-- Everything above the saddle shares the rider's lean and a smaller off-beat lift. -->
+<g>
+ <animateTransform attributeName="transform" type="rotate" dur="2s" repeatCount="indefinite" values="-2.7 960 646;2.7 960 646;-2.7 960 646" calcMode="spline" keySplines=".42 0 .58 1;.42 0 .58 1"/>
+ <g>
+  <animateTransform attributeName="transform" type="translate" values="0 0;0 -8;0 0" dur="1s" repeatCount="indefinite" calcMode="spline" keySplines=".42 0 .58 1;.42 0 .58 1"/>
+
+  <!-- Portside high curl -->
+  <g>
+    <animateTransform attributeName="transform" type="rotate" dur="4s" repeatCount="indefinite" values="0 800 459;7 800 459;-4 800 459;5 800 459;-6 800 459;0 800 459" keyTimes="0;.13;.38;.62;.89;1" calcMode="spline" keySplines=".32 .5 .6 1;.42 0 .58 1;.42 0 .58 1;.42 0 .58 1;.4 0 .7 .6"/>
+    <g transform="translate(7 431)">
+      <g>
+        <animateTransform attributeName="transform" type="skewX" values="0;-5;0;5;0" dur="2s" repeatCount="indefinite"/>
+        <g transform="translate(0 -465)">
+          <path d="M849 448C776 374 692 409 620 391C552 373 572 275 509 245C446 213 377 251 374 316C372 373 436 396 474 355C492 333 482 308 466 322C438 349 421 327 433 305C452 275 489 297 497 343C515 447 580 492 696 508L848 539Z" class="ink" fill="url(#arm)"/>
+          <path d="M460 286C500 281 518 327 536 368C589 483 706 418 816 493L808 530L689 502C578 484 518 438 501 342C494 310 484 292 460 286Z" fill="url(#rose)"/>
+          <path d="M464 286C505 285 521 334 536 368C585 471 672 431 791 482" stroke="#a52c41" stroke-width="4" fill="none"/>
+          <path d="M381 334Q426 386 466 329Q483 315 474 343Q453 380 415 369Q389 361 381 334Z" fill="#c73145"/>
+          <path d="M526 339C555 446 664 391 787 437L785 467C700 414 571 468 526 339Z" fill="url(#coralDots)" opacity=".59"/>
+          <path d="M393 291C416 236 491 234 521 274M536 303L542 317 M584 388Q604 404 631 404" class="sunlit"/>
+          <path d="M406 271Q422 252 450 251" class="glint"/>
+          <use xlink:href="#cup" transform="translate(493 306) rotate(55) scale(.52)"/>
+          <use xlink:href="#cup" transform="translate(506 326) rotate(64) scale(.75)"/>
+          <use xlink:href="#cup" transform="translate(515 350) rotate(72) scale(.85)"/>
+          <use xlink:href="#cup" transform="translate(528 378) rotate(58) scale(1)"/>
+          <use xlink:href="#cup" transform="translate(548 405) rotate(45) scale(1.12)"/>
+          <use xlink:href="#cup" transform="translate(575 430) rotate(31) scale(1.22)"/>
+          <use xlink:href="#cup" transform="translate(611 448) rotate(18) scale(1.29)"/>
+          <use xlink:href="#cup" transform="translate(651 460) rotate(11) scale(1.35)"/>
+          <use xlink:href="#cup" transform="translate(696 468) rotate(9) scale(1.4)"/>
+          <use xlink:href="#cup" transform="translate(737 477) rotate(14) scale(1.32)"/>
+          <g fill="#cd3043"><circle cx="562" cy="385" r="7"/><circle cx="574" cy="393" r="4"/><circle cx="554" cy="369" r="4"/></g>
+        </g>
+      </g>
+    </g>
+  </g>
+  <!-- Starboard wave -->
+  <g>
+    <animateTransform attributeName="transform" type="rotate" dur="4s" repeatCount="indefinite" values="-2 1111 457;7 1111 457;-3 1111 457;6 1111 457;-2 1111 457" calcMode="spline" keySplines=".42 0 .58 1;.42 0 .58 1;.42 0 .58 1;.42 0 .58 1"/>
+    <g transform="translate(-9 424)">
+      <g>
+        <animateTransform attributeName="transform" type="skewX" values="-4;1;5;0;-4" dur="2s" repeatCount="indefinite"/>
+        <g transform="translate(0 -454)">
+          <path d="M1074 431Q1147 372 1235 381C1312 389 1318 305 1344 252C1373 192 1442 179 1498 210C1553 242 1546 308 1504 315C1471 323 1448 298 1457 287C1466 273 1494 302 1495 272C1496 236 1433 227 1412 292C1385 373 1387 437 1286 465Q1194 489 1072 526Z" class="ink" fill="url(#arm)"/>
+          <path d="M1494 259C1468 217 1410 242 1384 292C1342 374 1319 423 1212 429L1104 454L1082 518Q1204 480 1287 460C1381 434 1383 362 1408 291C1428 229 1475 234 1494 259Z" fill="url(#rose)"/>
+          <path d="M1494 259C1468 217 1410 242 1384 292C1342 374 1319 423 1212 429L1141 441" fill="none" stroke="#9e2944" stroke-width="4"/>
+          <path d="M1492 309Q1523 295 1524 274Q1527 303 1492 309Z" fill="#ac2542"/>
+          <path d="M1158 408C1211 395 1276 437 1330 347C1310 422 1235 423 1146 436Z" fill="url(#coralDots)" opacity=".6"/>
+          <path d="M1248 395Q1313 395 1339 301C1357 249 1383 218 1435 211M1455 213Q1470 215 1480 223" class="sunlit"/>
+          <path d="M1363 255Q1384 224 1417 219" class="glint"/>
+          <use xlink:href="#cup" transform="translate(1426 250) rotate(-28) scale(.54)"/>
+          <use xlink:href="#cup" transform="translate(1410 264) rotate(-56) scale(.67)"/>
+          <use xlink:href="#cup" transform="translate(1398 286) rotate(-66) scale(.82)"/>
+          <use xlink:href="#cup" transform="translate(1387 312) rotate(-67) scale(.95)"/>
+          <use xlink:href="#cup" transform="translate(1374 342) rotate(-67) scale(1.12)"/>
+          <use xlink:href="#cup" transform="translate(1358 374) rotate(-55) scale(1.22)"/>
+          <use xlink:href="#cup" transform="translate(1334 404) rotate(-45) scale(1.32)"/>
+          <use xlink:href="#cup" transform="translate(1300 428) rotate(-24) scale(1.38)"/>
+          <use xlink:href="#cup" transform="translate(1257 442) rotate(-14) scale(1.44)"/>
+          <use xlink:href="#cup" transform="translate(1216 451) rotate(-11) scale(1.36)"/>
+          <g fill="#db3a42"><ellipse cx="1349" cy="317" rx="6" ry="10" transform="rotate(17 1349 317)"/><circle cx="1340" cy="336" r="5"/><circle cx="1358" cy="299" r="4"/></g>
+        </g>
+      </g>
+    </g>
+  </g>
+  <!-- Low port arm, swept back to keep balance -->
+  <g>
+    <animateTransform attributeName="transform" type="rotate" values="-9 823 591;-1 823 591;-7 823 591;0 823 591;-9 823 591" dur="4s" repeatCount="indefinite" begin="-.18s" calcMode="spline" keySplines=".42 0 .58 1;.42 0 .58 1;.42 0 .58 1;.42 0 .58 1"/>
+    <g transform="translate(850 620)">
+      <g>
+        <animateTransform attributeName="transform" type="scale" dur="2s" begin="-.8s" repeatCount="indefinite" values=".96 1.05;1.025 .94;.96 1.05" calcMode="spline" keySplines=".42 0 .58 1;.42 0 .58 1"/>
+        <g transform="translate(-850 -620)">
+    <path d="M892 571C805 541 720 600 638 647C560 691 492 645 481 594C468 520 425 493 376 509C325 525 315 583 344 609C369 631 402 600 377 590C347 572 383 534 406 566C431 601 409 671 496 718C595 771 684 740 747 703Q833 657 918 638Z" fill="url(#arm)" class="ink"/>
+    <path d="M388 554C426 543 434 588 452 632C491 727 618 710 693 671C733 651 795 609 858 623L744 699C676 739 590 762 500 714C416 671 436 591 410 563Q398 550 388 554Z" fill="url(#rose)"/>
+    <path d="M392 554C426 543 434 588 452 632C491 727 618 710 693 671C733 651 795 609 858 623" fill="none" stroke="#a32e44" stroke-width="4"/>
+    <path d="M453 607C488 690 549 706 635 667C531 734 470 666 453 607Z" fill="url(#coralDots)" opacity=".65"/>
+    <path d="M341 556Q369 491 435 533M448 549Q460 566 464 588M480 628Q517 685 590 675" class="sunlit"/>
+    <path d="M347 548Q358 525 389 522M537 671Q557 678 579 676" class="glint"/>
+    <use xlink:href="#cup" transform="translate(415 559) rotate(44) scale(.55)"/>
+    <use xlink:href="#cup" transform="translate(424 575) rotate(71) scale(.65)"/>
+    <use xlink:href="#cup" transform="translate(430 597) rotate(72) scale(.81)"/>
+    <use xlink:href="#cup" transform="translate(437 624) rotate(67) scale(1)"/>
+    <use xlink:href="#cup" transform="translate(449 653) rotate(57) scale(1.1)"/>
+    <use xlink:href="#cup" transform="translate(471 680) rotate(42) scale(1.19)"/>
+    <use xlink:href="#cup" transform="translate(501 701) rotate(25) scale(1.29)"/>
+    <use xlink:href="#cup" transform="translate(539 715) rotate(11) scale(1.32)"/>
+    <use xlink:href="#cup" transform="translate(581 718) rotate(-4) scale(1.32)"/>
+    <use xlink:href="#cup" transform="translate(622 711) rotate(-12) scale(1.34)"/>
+    <use xlink:href="#cup" transform="translate(664 695) rotate(-23) scale(1.34)"/>
+    <use xlink:href="#cup" transform="translate(704 677) rotate(-27) scale(1.3)"/>
+    <use xlink:href="#cup" transform="translate(744 655) rotate(-26) scale(1.22)"/>
+    <g fill="#c93443"><circle cx="474" cy="639" r="8"/><circle cx="463" cy="622" r="4"/><circle cx="487" cy="654" r="4"/></g>
+  </g>
+  </g></g></g>
+  <!-- Low starboard arm has a tight reverse curl -->
+  <g>
+    <animateTransform attributeName="transform" type="rotate" values="5 1102 603;-1 1102 603;9 1102 603;0 1102 603;8 1102 603;5 1102 603" dur="4s" keyTimes="0;.19;.44;.71;.94;1" repeatCount="indefinite" calcMode="spline" keySplines=".30 .55 .55 1;.42 0 .58 1;.42 0 .58 1;.42 0 .58 1;.4 0 .7 .55"/>
+    <g transform="translate(1096 610)">
+      <g>
+        <animateTransform attributeName="transform" type="scale" dur="2s" begin="-.21s" repeatCount="indefinite" values="1.03 .955;.956 1.045;1.03 .955" calcMode="spline" keySplines=".42 0 .58 1;.42 0 .58 1"/>
+        <g transform="translate(-1096 -610)">
+    <path d="M1012 568C1115 526 1208 587 1282 627C1353 668 1463 658 1477 590C1487 540 1443 521 1418 549C1404 565 1415 581 1427 581C1448 581 1439 605 1419 606C1370 607 1362 539 1410 504C1479 455 1562 523 1546 611C1527 717 1397 771 1267 721C1199 695 1123 638 1006 647Z" fill="url(#arm)" class="ink"/>
+    <path d="M1417 604Q1375 590 1398 545C1410 518 1461 485 1501 541C1558 629 1442 727 1322 679C1246 649 1176 585 1085 586L1041 581C1131 544 1218 599 1279 632C1358 679 1468 657 1483 591C1494 531 1441 512 1413 545Q1389 576 1417 586Q1448 594 1417 604Z" fill="url(#rose)"/>
+    <path d="M1394 574C1382 521 1461 485 1501 541C1558 629 1442 727 1322 679C1246 649 1176 585 1085 586" fill="none" stroke="#a32e44" stroke-width="4"/>
+    <path d="M1084 582C1159 583 1206 620 1276 661C1393 734 1517 672 1525 586Q1528 539 1488 509" class="sunlit"/>
+    <path d="M1209 663Q1407 793 1511 655Q1447 796 1209 663Z" fill="url(#coralDots)" opacity=".63"/>
+    <path d="M1495 661Q1527 625 1525 586" class="glint"/>
+    <path d="M1541 604C1528 718 1390 762 1266 715C1208 689 1146 651 1093 649L1092 620C1183 627 1243 714 1357 721Q1494 732 1541 604Z" fill="#aa2147" opacity=".6"/>
+    <use xlink:href="#cup" transform="translate(1407 540) rotate(-48) scale(.5)"/>
+    <use xlink:href="#cup" transform="translate(1424 526) rotate(-19) scale(.64)"/>
+    <use xlink:href="#cup" transform="translate(1446 520) rotate(4) scale(.74)"/>
+    <use xlink:href="#cup" transform="translate(1470 526) rotate(27) scale(.84)"/>
+    <use xlink:href="#cup" transform="translate(1490 545) rotate(59) scale(.89)"/>
+    <use xlink:href="#cup" transform="translate(1499 572) rotate(82) scale(.95)"/>
+    <use xlink:href="#cup" transform="translate(1496 600) rotate(-74) scale(1.05)"/>
+    <use xlink:href="#cup" transform="translate(1481 629) rotate(-53) scale(1.12)"/>
+    <use xlink:href="#cup" transform="translate(1454 652) rotate(-32) scale(1.2)"/>
+    <use xlink:href="#cup" transform="translate(1419 668) rotate(-14) scale(1.24)"/>
+    <use xlink:href="#cup" transform="translate(1378 673) rotate(1) scale(1.3)"/>
+    <use xlink:href="#cup" transform="translate(1336 665) rotate(20) scale(1.33)"/>
+    <use xlink:href="#cup" transform="translate(1296 645) rotate(24) scale(1.2)"/>
+    <use xlink:href="#cup" transform="translate(1258 627) rotate(26) scale(1.25)"/>
+  </g>
+
+  </g></g></g>
+  <g transform="translate(0 440) scale(1 .972) translate(0 -440)">
+  <!-- Mantle, hand-cut arcs of shadow and reflected light. -->
+  <g id="mantle">
+    <path d="M819 445C765 410 724 348 731 268C741 143 839 85 953 89C1071 89 1171 165 1175 281C1177 351 1141 401 1090 441C1085 480 1125 523 1122 567C1117 652 1031 649 973 648C879 648 803 642 794 589C785 537 828 492 819 445Z" fill="url(#head)" class="ink"/>
+    <path d="M777 386Q756 359 746 310C795 393 843 402 916 414C863 391 814 343 815 286Q826 331 866 359L945 413Q1074 433 1166 301Q1158 382 1086 438L1101 503L856 526L820 463Q851 450 824 439Q797 418 777 386Z" fill="#cd2942" opacity=".57"/>
+    <path d="M744 324C779 422 965 496 1120 405Q1079 445 1087 461L867 485L822 443Q768 401 744 324Z" fill="url(#dots)" opacity=".5"/>
+    <path d="M751 308C734 200 830 104 949 103C1049 102 1142 168 1158 259Q1101 133 954 125C854 119 773 193 751 308Z" fill="#ffba57"/>
+    <path d="M1060 130Q1139 172 1160 257M1162 275L1162 288" class="glint"/>
+    <path d="M971 110Q1010 110 1038 122" stroke="#ffefac" stroke-width="8" fill="none"/>
+    <path d="M760 268Q762 239 778 216" stroke="#fff397" stroke-width="8" fill="none"/>
+    <g fill="#df3f3f" opacity=".82">
+      <ellipse cx="801" cy="240" rx="10" ry="16" transform="rotate(24 801 240)"/>
+      <ellipse cx="787" cy="270" rx="6" ry="9" transform="rotate(11 787 270)"/>
+      <ellipse cx="793" cy="297" rx="4" ry="6"/>
+      <ellipse cx="782" cy="302" rx="6" ry="9"/>
+      <ellipse cx="981" cy="164" rx="13" ry="10" transform="rotate(8 981 164)"/>
+      <ellipse cx="1005" cy="150" rx="6.7" ry="5.3"/>
+      <ellipse cx="995" cy="184" rx="5" ry="4.6"/>
+      <ellipse cx="1124" cy="227" rx="6" ry="11" transform="rotate(-25 1124 227)"/>
+      <ellipse cx="1137" cy="253" rx="4" ry="7"/>
+    </g>
+    <g fill="#fff5bb">
+      <ellipse cx="801" cy="208" rx="6" ry="14" transform="rotate(36 801 208)"/>
+      <ellipse cx="1085" cy="167" rx="12" ry="5" transform="rotate(35 1085 167)"/>
+      <circle cx="1102" cy="182" r="4"/>
+    </g>
+
+    <!-- A dark arch is left behind for each closed eyelid. -->
+    <g transform="translate(0 -9)">
+    <path d="M833 285Q871 252 927 280 M1008 280Q1051 247 1096 275" stroke="#182339" stroke-width="11" fill="none"/>
+    <g transform="translate(0 278)">
+      <g>
+        <animateTransform attributeName="transform" type="scale" calcMode="linear" dur="8s" repeatCount="indefinite"
+         keyTimes="0;.2475;.254;.259;.268;.673;.68;.685;.694;.724;.731;.735;.744;1"
+         values="1 1;1 1;1 0;1 0;1 1;1 1;1 0;1 0;1 1;1 1;1 0;1 0;1 1;1 1"/>
+        <g transform="translate(0 -278)">
+          <ellipse cx="878" cy="287" rx="70" ry="77" fill="#b12545" opacity=".6"/>
+          <ellipse cx="1053" cy="283" rx="66" ry="75" fill="#b12545" opacity=".6"/>
+          <ellipse cx="881" cy="278" rx="65" ry="73" transform="rotate(8 881 278)" class="ink" fill="url(#milk)"/>
+          <ellipse cx="1052" cy="271" rx="61" ry="71" transform="rotate(-6 1052 271)" class="ink" fill="url(#milk)"/>
+          <path d="M822 264Q833 207 881 210Q925 206 938 263Q920 226 880 227Q847 227 822 264Z M997 256Q1004 211 1044 206Q1087 198 1104 246Q1081 216 1050 221Q1010 224 997 256Z" fill="#ffca7c"/>
+          <defs>
+            <g id="pupil">
+              <ellipse rx="38" ry="47" fill="#132239"/>
+              <path d="M-31 12C-17 38 17 37 32 5C26 50 -18 57 -31 12Z" fill="#218996"/>
+              <path d="M-12 34Q2 43 16 31" stroke="#7ae4c5" stroke-width="4.5" fill="none"/>
+              <ellipse cx="-9" cy="-21" rx="13" ry="15" fill="#fffbe1" transform="rotate(31 -9 -21)"/>
+              <circle cx="15" cy="-7" r="6" fill="#fffbe1"/>
+            </g>
+          </defs>
+          <g>
+            <animateTransform attributeName="transform" type="translate" dur="8s" repeatCount="indefinite" values="0 0;0 0;-10 9;-10 9;0 0;0 0;-17 0;-17 0;0 0;0 0" keyTimes="0;.15;.185;.243;.266;.55;.577;.665;.695;1"/>
+            <use xlink:href="#pupil" transform="translate(896 276) rotate(8)"/>
+            <use xlink:href="#pupil" transform="translate(1062 269) rotate(5) scale(.97 .99)"/>
+          </g>
+        </g>
+      </g>
+    </g>
+    </g>
+    <g fill="#1b243b" transform="translate(0 -6)">
+      <path d="M836 198Q853 171 886 175Q906 181 892 189Q862 184 844 203Q834 209 836 198Z"/>
+      <path d="M1014 187Q1008 182 1019 175Q1051 158 1076 181Q1083 192 1070 192Q1041 178 1020 189Z"/>
+    </g>
+    <g fill="#f23443">
+      <ellipse cx="821" cy="352" rx="41" ry="20" transform="rotate(21 821 352)"/>
+      <ellipse cx="1110" cy="338" rx="34" ry="18" transform="rotate(-24 1110 338)"/>
+    </g>
+    <path d="M805 341L801 350M823 345L817 357M841 350L835 361 M1091 338L1096 348M1105 332L1111 344M1120 326L1126 336" stroke="#ffbb6e" stroke-width="5" fill="none"/>
+    <g transform="translate(970 423) scale(.92 .945) translate(-970 -423)">
+      <path d="M906 354C943 370 995 368 1034 344C1035 378 1008 417 970 419C936 421 910 390 906 354Z" class="ink" fill="#451e36"/>
+      <path d="M925 389Q948 373 964 384Q980 368 1011 388Q995 412 970 413Q941 413 925 389Z" fill="#ff7169"/>
+      <path d="M952 397Q967 386 985 387" fill="none" stroke="#ffb181" stroke-width="5"/>
+      <path d="M892 365Q898 351 911 349M1024 341Q1035 337 1044 348" class="air pen"/>
+      <path d="M957 432Q969 435 983 428" stroke="#b72440" stroke-width="5.5" fill="none"/>
+    </g>
+  </g>
+
+  <!-- A salt-stained sailor's cap and a pair of silk tails. -->
+  <g transform="translate(848 117) rotate(-17)">
+    <g>
+      <animateTransform attributeName="transform" type="rotate" values="-6 -81 0;4 -81 0;-6 -81 0" dur="1s" repeatCount="indefinite" calcMode="spline" keySplines=".42 0 .58 1;.42 0 .58 1"/>
+      <path d="M-73 -15C-111 -12 -133 -40 -154 -32L-141 -19L-157 -13C-122 -8 -126 13 -80 12Z" class="pen" fill="#24465f"/>
+      <path d="M-69 -10C-110 -10 -116 6 -139 10L-125 21L-133 32Q-113 33 -71 8Z" class="pen" fill="#173248"/>
+      <path d="M-133 -27L-129 -10 M-120 8L-111 23" stroke="#ffb94e" stroke-width="5"/>
+    </g>
+    <path d="M-72 15C-97 5 -135 -32 -110 -58C-90 -82 -61 -74 -39 -74C1 -98 54 -86 75 -63C112 -68 136 -38 108 -10L80 15Z" class="ink" fill="url(#milk)"/>
+    <path d="M-107 -43Q-68 -54 -55 -22Q-87 -76 -29 -67Q25 -96 64 -62Q-10 -82 -25 -35L-18 -12Q-58 -23 -103 -20Z" fill="#fffbe4"/>
+    <path d="M-99 -22Q-16 -1 114 -43Q126 -16 83 17H-69Z" fill="#c2d7be"/>
+    <path d="M-36 -69Q-58 -53 -50 -33M71 -59Q83 -48 77 -33" stroke="#d57f56" fill="none" stroke-width="5"/>
+    <path d="M-88 -25Q13 -39 99 -18L85 17L-78 14Z" fill="#18374e" class="ink"/>
+    <path d="M-73 -15Q17 -26 86 -10" stroke="#ffcd53" stroke-width="4" fill="none"/>
+    <path d="M-77 9Q12 -4 88 11Q135 20 110 33C80 47 -31 25 -75 32Q-93 25 -77 9Z" fill="#254861" class="ink"/>
+    <path d="M-56 17Q14 10 88 22" stroke="#5b92a0" fill="none" stroke-width="5"/>
+    <circle cx="21" cy="-11" r="28" class="pen" fill="url(#gold)"/>
+    <g>
+      <animate attributeName="opacity" values="1;0;0;0;1" keyTimes="0;.04;.5;.965;1" dur="4s" repeatCount="indefinite"/>
+      <use xlink:href="#spark" transform="translate(-4 -27) rotate(8) scale(.82)"/>
+    </g>
+    <g transform="translate(21 -11)" class="air" stroke="#173047" stroke-width="4.7">
+      <circle cy="-11" r="4"/>
+      <path d="M0 -7V15M-7 -2H7M-15 3Q-12 15 0 15Q12 15 15 3M-15 3L-11 6M15 3L11 6"/>
+    </g>
+  </g>
+
+  </g>
+  <!-- Leather shoulder loops with stitched edges and brass keepers -->
+  <g id="straps">
+    <path d="M867 480Q846 437 792 403C759 381 743 422 746 469M1057 472Q1082 421 1124 399C1156 382 1171 415 1168 464" stroke="#15263c" fill="none" stroke-width="34"/>
+    <path d="M867 480Q846 437 792 403C759 381 743 422 746 469M1057 472Q1082 421 1124 399C1156 382 1171 415 1168 464" stroke="#704053" fill="none" stroke-width="21"/>
+    <path d="M867 480Q846 437 792 403C759 381 743 422 746 469M1057 472Q1082 421 1124 399C1156 382 1171 415 1168 464" stroke="#ffce78" fill="none" stroke-dasharray="6 9" stroke-width="3.5"/>
+    <path d="M810 402L788 426L802 437L824 411ZM1112 398L1131 421L1118 431L1099 408Z" fill="url(#gold)" class="fine"/>
+  </g>
+
+  <defs>
+    <!-- A fold has two opposed faces, plus a binding cap on either end. -->
+    <g id="pleat">
+      <path d="M-12 -79L0 -89L12 -79V79L0 89L-12 79Z" stroke="#17263a" stroke-width="5" fill="#0c3f56"/>
+      <path d="M0 -83L11 -78V78L0 83Z" fill="#121e38"/>
+      <path d="M-8 -78L-2 -83V83L-8 78Z" fill="#306c79"/>
+      <path d="M-10 -79L0 -87L10 -79M-10 79L0 87L10 79" stroke="#ffbb4c" stroke-width="5" fill="none"/>
+      <path d="M-2 -73V73" stroke="#7bc3ad" stroke-width="2.5"/>
+      <path d="M-7 -62L-1 -67 M-7 62L-1 67" stroke="#ffce6b" stroke-width="3"/>
+    </g>
+    <g id="pleats">
+      <use xlink:href="#pleat" x="-60"/><use xlink:href="#pleat" x="-36"/>
+      <use xlink:href="#pleat" x="-12"/><use xlink:href="#pleat" x="12"/>
+      <use xlink:href="#pleat" x="36"/><use xlink:href="#pleat" x="60"/>
+    </g>
+    <pattern id="pleatShadow" patternUnits="userSpaceOnUse" width="24" height="144" x="0" y="-72">
+      <path fill="#451d33" opacity=".5" d="M0 0H11V144H0Z"/>
+      <path stroke="#ffe5a4" d="M13 0V144" stroke-width="2.5" opacity=".7"/>
+      <path stroke="#18263a" d="M1 0V144" stroke-width="3"/>
+    </pattern>
+    <g id="bellows">
+      <rect x="-148" y="-78" width="296" height="156" fill="#141f36"/>
+      <use xlink:href="#pleats" x="-72"/><use xlink:href="#pleats" x="72"/>
+      <path d="M-142 0L0 -63L142 0L0 63Z" fill="#ffbb53" stroke="#17263a" stroke-width="4"/>
+      <path d="M-111 0L0 -50L111 0L0 50Z" fill="#e34842"/>
+      <path d="M-82 0L0 -38L82 0L0 38Z" fill="#18334b"/>
+      <path d="M-51 0L0 -26L51 0L0 26Z" fill="#ffc657"/>
+      <path d="M-24 0L0 -12L24 0L0 12Z" fill="#fff3b3"/>
+      <path d="M-142 0L0 -63L142 0L0 63Z" fill="url(#pleatShadow)"/>
+    </g>
+    <g id="case">
+      <rect width="144" height="202" x="-290" y="-101" rx="21" fill="#1a344c" class="ink"/>
+      <path d="M-283 -73Q-283 -93 -257 -93H-142V93L-261 94Q-283 94 -283 73Z" fill="url(#shell)" class="pen"/>
+      <path d="M-277 -64V-72Q-276 -86 -255 -86H-163" stroke="#a4f1c4" stroke-width="5" fill="none"/>
+      <path d="M-275 77Q-269 87 -253 87L-160 86" stroke="#146079" stroke-width="7" fill="none"/>
+      <path d="M-163 -94H-139V94H-163Z" fill="url(#gold)" class="pen"/>
+      <path d="M-153 -91V91" stroke="#fff3a2" fill="none" stroke-width="3.5"/>
+      <path d="M-156 -70L-146 -70 M-156 70L-146 70" stroke="#482c42" stroke-width="4.5"/>
+      <path d="M-154 -101H-135V-82H-162V-94ZM-154 101H-135V82H-162V94Z" fill="url(#gold)" class="fine"/>
+      <circle cx="-272" cy="-88" r="5.7" fill="#ffd467" class="fine"/>
+      <circle cx="-272" cy="88" r="5.7" fill="#ffd467" class="fine"/>
+    </g>
+    <g id="keys">
+      <rect x="-270" y="-79" width="70" height="158" rx="4" fill="url(#milk)" class="pen"/>
+      <path d="M-270 -53H-201V-40H-270Z" fill="#f8b13d">
+        <animate attributeName="opacity" values="0;0;1;0;0" dur="1s" keyTimes="0;.6;.7;.88;1" repeatCount="indefinite"/>
+      </path>
+      <path d="M-270 -1H-201V12H-270Z" fill="#ffb652">
+        <animate attributeName="opacity" values="0;1;0;0;0" keyTimes="0;.18;.32;.5;1" dur="1s" repeatCount="indefinite"/>
+      </path>
+      <path d="M-270 38H-201V51H-270Z" fill="#ffb652">
+        <animate attributeName="opacity" values="0;1;0;0;0" keyTimes="0;.15;.36;.5;1" dur=".5s" repeatCount="indefinite"/>
+      </path>
+      <path d="M-269 -66H-200 M-269 -53H-200M-269 -40H-200 M-269 -27H-200 M-269 -14H-200 M-269 -1H-200 M-269 12H-200 M-269 25H-200 M-269 38H-200 M-269 51H-200 M-269 64H-200" stroke="#243249" stroke-width="2.5" fill="none"/>
+      <path d="M-201 -66H-236 M-201 -53H-236 M-201 -27H-236 M-201 -14H-236 M-201 -1H-236 M-201 25H-236 M-201 38H-236 M-201 64H-236" stroke="#142539" stroke-width="9" fill="none"/>
+      <path d="M-229 -67H-205 M-229 -54H-205 M-229 -28H-205 M-229 -15H-205 M-229 -2H-205 M-229 24H-205 M-229 37H-205 M-229 63H-205" stroke="#51808b" stroke-width="2.5"/>
+    </g>
+    <g id="reeds">
+      <path d="M-182 -68Q-168 -53 -182 -22Q-195 -53 -182 -68ZM-182 68Q-168 53 -182 22Q-195 53 -182 68Z" fill="#153349"/>
+      <path d="M-182 -17L-171 0L-182 17L-193 0Z" class="fine" fill="url(#gold)"/>
+      <circle cx="-182" cy="-75" r="3" fill="#ffcf65"/>
+      <circle cx="-182" cy="75" r="3" fill="#ffcf65"/>
+      <path d="M-182 -56V-37M-182 56V37" stroke="#12868e" stroke-width="4"/>
+    </g>
+    <g id="stud">
+      <circle cy="2" r="7.7" fill="#112a42"/>
+      <circle r="6.9" fill="url(#milk)" stroke="#192b3d" stroke-width="2"/>
+      <circle cx="-2.5" cy="-2.5" r="2.6" fill="#fffbe2"/>
+    </g>
+    <g id="studrow">
+      <use xlink:href="#stud" y="-57"/><use xlink:href="#stud" y="-34"/>
+      <use xlink:href="#stud" y="-11"/><use xlink:href="#stud" y="12"/>
+      <use xlink:href="#stud" y="35"/><use xlink:href="#stud" y="58"/>
+    </g>
+    <g id="bass">
+      <rect x="196" y="-80" width="72" height="162" rx="17" stroke="#74dbb1" stroke-width="4" fill="#0f6379"/>
+      <use xlink:href="#studrow" transform="translate(212 -5)"/>
+      <use xlink:href="#studrow" transform="translate(232 5)"/>
+      <use xlink:href="#studrow" transform="translate(252 -5)"/>
+      <circle cx="232" cy="-29" r="5.5" fill="#ffc665">
+        <animate attributeName="opacity" values="1;0;0;0;1" dur=".5s" repeatCount="indefinite"/>
+      </circle>
+      <circle cx="212" cy="30" r="5.5" fill="#ffc665">
+        <animate attributeName="opacity" values="0;1;0;1;0" dur="1s" repeatCount="indefinite"/>
+      </circle>
+    </g>
+  </defs>
+
+  <g transform="translate(960 538)">
+    <g>
+      <animateTransform attributeName="transform" type="rotate" values="-.4;1.5;-.4;-1.8;-.4" dur="2s" repeatCount="indefinite"/>
+      <!-- Compress the textile alone. The end boards slide by precisely the matching amount. -->
+      <g>
+        <animateTransform attributeName="transform" type="scale" values="1 1;.52 1;.91 1;.67 1;1 1" dur="4s" repeatCount="indefinite" keyTimes="0;.24;.5;.71;1" calcMode="spline" keySplines=".42 0 .58 1;.42 0 .58 1;.42 0 .58 1;.42 0 .58 1"/>
+        <use xlink:href="#bellows"/>
+      </g>
+      <g id="trebleEnd">
+        <animateTransform attributeName="transform" type="translate" values="0 0;69.12 0;12.96 0;47.52 0;0 0" dur="4s" repeatCount="indefinite" keyTimes="0;.24;.5;.71;1" calcMode="spline" keySplines=".42 0 .58 1;.42 0 .58 1;.42 0 .58 1;.42 0 .58 1"/>
+        <path d="M-243 -53Q-344 -82 -366 -20Q-389 54 -311 64Q-272 65 -245 21Z" fill="#c22b44" class="ink"/>
+        <path d="M-289 -54Q-340 -55 -350 -14" class="sunlit"/>
+        <use xlink:href="#case"/>
+        <use xlink:href="#keys"/>
+        <g>
+          <animate attributeName="opacity" values="0;0;1;0;0" keyTimes="0;.08;.13;.2;1" dur="4s" repeatCount="indefinite"/>
+          <use xlink:href="#spark" transform="translate(-259 -92) rotate(12) scale(1.15)"/>
+        </g>
+        <use xlink:href="#reeds"/>
+        <!-- The tip pivots over the register while the wrist holds the case. -->
+        <g>
+          <animateTransform attributeName="transform" type="rotate" values="0 -338 15;-9 -338 15;4 -338 15;10 -338 15;0 -338 15" dur="1s" repeatCount="indefinite"/>
+          <path d="M-361 -20C-352 -43 -332 -40 -327 -21Q-338 -4 -355 0Z" fill="#ff8750"/>
+          <path d="M-364 -23C-386 34 -343 88 -299 65C-259 44 -277 6 -238 7C-221 8 -214 -10 -234 -18C-278 -35 -309 17 -324 3Q-332 -3 -326 -22" fill="url(#arm)" class="ink"/>
+          <path d="M-331 -7Q-321 33 -290 8C-242 -30 -219 -2 -236 2Q-268 0 -278 30Q-303 79 -341 56Q-310 63 -307 28Q-336 22 -331 -7Z" fill="url(#rose)"/>
+          <path d="M-331 -7Q-321 33 -290 8Q-273 -7 -252 -10" stroke="#a42a41" stroke-width="4" fill="none"/>
+          <use xlink:href="#cup" transform="translate(-297 31) rotate(-45) scale(1.02)"/>
+          <use xlink:href="#cup" transform="translate(-280 13) rotate(-45) scale(.82)"/>
+          <use xlink:href="#cup" transform="translate(-263 0) rotate(-20) scale(.64)"/>
+          <use xlink:href="#cup" transform="translate(-246 -5) rotate(3) scale(.5)"/>
+          <path d="M-354 -23Q-367 18 -344 43" class="sunlit"/>
+          <path d="M-357 -2Q-357 12 -352 21" class="glint"/>
+        </g>
+      </g>
+      <g id="bassEnd">
+        <animateTransform attributeName="transform" type="translate" values="0 0;-69.12 0;-12.96 0;-47.52 0;0 0" dur="4s" repeatCount="indefinite" keyTimes="0;.24;.5;.71;1" calcMode="spline" keySplines=".42 0 .58 1;.42 0 .58 1;.42 0 .58 1;.42 0 .58 1"/>
+        <path d="M240 67Q331 90 354 51C388 -16 340 -75 254 -56Z" class="ink" fill="#b32745"/>
+        <path d="M310 66Q349 63 358 22" stroke="#e24b3b" fill="none" stroke-width="6"/>
+        <use xlink:href="#case" transform="scale(-1 1)"/>
+        <use xlink:href="#reeds" transform="scale(-1 1)"/>
+        <use xlink:href="#bass"/>
+        <g>
+          <animate attributeName="opacity" values="0;0;1;0;0" keyTimes="0;.4;.45;.52;1" dur="4s" repeatCount="indefinite"/>
+          <use xlink:href="#spark" transform="translate(237 -85) rotate(9) scale(1.15)"/>
+        </g>
+        <g>
+          <animateTransform attributeName="transform" type="rotate" values="5 340 0;0 340 0;-8 340 0;3 340 0;5 340 0" dur="1s" repeatCount="indefinite"/>
+          <path d="M354 38Q338 61 319 17L325 -2Q353 3 354 38Z" fill="#d02c42"/>
+          <path d="M357 40C394 -23 343 -85 296 -56C257 -34 277 -5 233 -6C214 -7 213 12 239 20C280 33 304 -13 319 -2Q326 2 318 18" fill="url(#arm)" class="ink"/>
+          <path d="M323 -7C310 -29 291 -10 271 2C251 14 235 10 223 4Q240 31 271 14C291 5 306 -14 319 -6Z" fill="url(#rose)"/>
+          <path d="M319 -12Q303 -23 270 1Q250 13 232 9" stroke="#9c3041" stroke-width="3" fill="none"/>
+          <use xlink:href="#cup" transform="translate(304 -8) rotate(-16) scale(.78)"/>
+          <use xlink:href="#cup" transform="translate(286 0) rotate(-37) scale(.75)"/>
+          <use xlink:href="#cup" transform="translate(267 11) rotate(-20) scale(.64)"/>
+          <use xlink:href="#cup" transform="translate(247 13) rotate(5) scale(.49)"/>
+          <path d="M286 -29C310 -69 361 -46 354 -5" class="sunlit"/>
+          <path d="M303 -43Q319 -52 336 -40" class="glint"/>
+        </g>
+      </g>
+    </g>
+  </g>
+ </g>
+</g>
+
+<!-- Notes scored as silhouettes, including their stems and flags. -->
+<defs>
+  <g id="quaver" fill="#192d47">
+    <path d="M3 0V-55Q4 -63 13 -56C26 -43 43 -47 35 -18Q31 -12 29 -22Q26 -34 14 -33V-1C15 17 -18 27 -21 12C-24 0 -9 -5 3 0Z" stroke="#fff1ab" stroke-width="6" paint-order="stroke"/>
+    <path d="M-14 6Q-10 2 -5 3" stroke="#4a858f" fill="none" stroke-width="3.5"/>
+  </g>
+  <g id="pair" fill="#172e48">
+    <path d="M0 0V-54L55 -65V-6Q56 10 34 12C16 12 20 -12 45 -11V-42L10 -35V3C9 19 -17 25 -22 12C-26 1 -10 -4 0 0Z" stroke="#fff2b2" stroke-width="6" paint-order="stroke"/>
+    <path d="M-13 7Q-10 4 -5 4 M29 2Q33 -3 39 -3" stroke="#467986" stroke-width="4" fill="none"/>
+  </g>
+</defs>
+<g>
+  <animateTransform attributeName="transform" type="translate" dur="4s" repeatCount="indefinite" keyTimes="0;.2;.35;.5;.625;.78;1" values="691 395;663 310;652 266;610 228;630 176;573 102;523 63"/>
+  <animate attributeName="opacity" dur="4s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;.18;.26;.76;.89;1"/>
+  <g>
+    <animateTransform attributeName="transform" type="rotate" values="22;-11;14;-10;22" dur="4s" repeatCount="indefinite"/>
+    <use xlink:href="#pair" transform="scale(.72)"/>
+    <use xlink:href="#spark" transform="translate(-15 -31) scale(.52)"/>
+  </g>
+</g>
+<g>
+  <animateTransform attributeName="transform" type="translate" dur="4s" begin="-1.91s" repeatCount="indefinite" keyTimes="0;.2;.35;.5;.625;.78;1" values="687 390;668 315;647 265;617 224;632 184;580 112;539 76"/>
+  <animate attributeName="opacity" dur="4s" begin="-1.91s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;.2;.3;.71;.86;1"/>
+  <g>
+    <animateTransform attributeName="transform" type="rotate" values="13;-16;15;-15;13" dur="4s" repeatCount="indefinite"/>
+    <use xlink:href="#quaver" transform="scale(.81)"/>
+  </g>
+</g>
+<g>
+  <animateTransform attributeName="transform" type="translate" dur="4s" begin="-.89s" repeatCount="indefinite" values="1190 376;1210 287;1226 224;1257 125;1326 78"/>
+  <animate attributeName="opacity" dur="4s" begin="-.89s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;.24;.32;.78;.9;1"/>
+  <g>
+    <animateTransform attributeName="transform" type="rotate" values="14;-9;15;-17;14" dur="4s" repeatCount="indefinite"/>
+    <use xlink:href="#pair" transform="scale(.86)"/>
+  </g>
+</g>
+<g>
+  <animateTransform attributeName="transform" type="translate" dur="4s" begin="-2.84s" repeatCount="indefinite" values="1215 386;1237 287;1232 232;1230 161;1330 61"/>
+  <animate attributeName="opacity" dur="4s" begin="-2.84s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;.24;.3;.8;.94;1"/>
+  <g>
+    <animateTransform attributeName="transform" type="rotate" values="17;-13;15;-13;17" dur="4s" repeatCount="indefinite"/>
+    <use xlink:href="#quaver"/>
+    <use xlink:href="#spark" transform="translate(-21 -35) scale(.66)"/>
+  </g>
+</g>
+</svg>

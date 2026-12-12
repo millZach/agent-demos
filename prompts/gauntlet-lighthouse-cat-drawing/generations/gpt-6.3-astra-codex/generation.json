@@ -1,0 +1,41 @@
+{
+  "label": "GPT-6.3 Astra (max)",
+  "model": "gpt-6.3-astra",
+  "harness": "codex",
+  "reasoning_effort": "max",
+  "date": "2026-12-12",
+  "category": "interactive-web",
+  "build_time_minutes": 26.27,
+  "hardware": "Windows 11, Intel Core Ultra 9 275HX, NVIDIA GeForce RTX 5070 Laptop GPU",
+  "entry_html": "drawing.html",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "drawing-x.jpg"
+  ],
+  "media": [
+    {
+      "label": "15-second drawing tour",
+      "path": "drawing-tour.mp4"
+    },
+    {
+      "label": "Original 4K PNG",
+      "path": "drawing.png"
+    }
+  ],
+  "source_links": [
+    {
+      "label": "Exact event prompt and rules",
+      "url": "https://github.com/millZach/agent-demos/blob/main/prompts/gauntlet-lighthouse-cat-drawing/prompt.md"
+    },
+    {
+      "label": "Original source",
+      "url": "https://github.com/millZach/agent-demos/blob/main/prompts/gauntlet-lighthouse-cat-drawing/generations/gpt-6.3-astra-codex/drawing.html"
+    },
+    {
+      "label": "Drawing review and 1:1 crops",
+      "url": "https://github.com/millZach/agent-demos/blob/main/prompts/gauntlet-lighthouse-cat-drawing/generations/gpt-6.3-astra-codex/REVIEW.md"
+    }
+  ],
+  "notes": "A sleeping cat on a lighthouse sill during a storm. The seeded JavaScript canvas drawing reproduced the same 4K PNG in two independent runs.",
+  "gauntlet_version": 2
+}

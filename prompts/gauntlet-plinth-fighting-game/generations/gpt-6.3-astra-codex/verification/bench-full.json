@@ -1,0 +1,46 @@
+{
+  "gpu": "NVIDIA GeForce RTX 5070 Laptop GPU",
+  "adapter": [
+    "nvidia",
+    "blackwell",
+    false
+  ],
+  "stats": {
+    "long": [],
+    "viewport": [
+      1920,
+      1080
+    ],
+    "info": {
+      "menuStep": 0,
+      "mode": 0,
+      "screen": "match",
+      "selection": [
+        0,
+        1
+      ],
+      "boxes": false,
+      "dummy": 0,
+      "difficulty": 1,
+      "stageID": 1,
+      "paused": false,
+      "help": false,
+      "frames": 1837,
+      "webgpu": true,
+      "draws": 152,
+      "tris": 116999,
+      "score": 0
+    },
+    "frames": 1837,
+    "seconds": 30.625100000000003,
+    "fps": 59.95082465036848,
+    "postwarm": 59.95089129117637,
+    "n": 1692,
+    "median": 16.700000000000728,
+    "p95": 16.800000000000182,
+    "p99": 16.899999999997817,
+    "max": 17.099999999998545,
+    "jumbo": 0,
+    "sim": 1838
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "01    /    Front wheel  •  40 wire  /  WM": [
+    372,
+    165780
+  ],
+  "02    /    Rear wheel  •  40 wire  /  WM": [
+    294,
+    150088
+  ],
+  "03    /    Welded double cradle • rear suspension": [
+    147,
+    74020
+  ],
+  "04    /    Final drive    •    5/8 inch duplex plates": [
+    484,
+    184856
+  ],
+  "05    /    Telescopic fork  •  mudguards": [
+    90,
+    71136
+  ],
+  "06    /    648 cm³ parallel twin  •  dry sump": [
+    312,
+    160700
+  ],
+  "07    /    Monobloc twin slide carburettors": [
+    94,
+    24888
+  ],
+  "08    /    Kickstart • exhaust system": [
+    60,
+    49256
+  ],
+  "09    /    Hand-beaten endurance tank  •  livery": [
+    265,
+    123572
+  ],
+  "10    /    Saddle shop    •    oil tank and tail unit": [
+    168,
+    134408
+  ],
+  "11    /    Seven inch lamp    •    optical glass": [
+    33,
+    149258
+  ],
+  "12    /    Chronometric clocks  •  brushed binnacles": [
+    226,
+    34212
+  ],
+  "13    /    Controls  •  clip-ons and Bowden cables": [
+    119,
+    44116
+  ],
+  "14    /    Tank mountings": [
+    20,
+    4144
+  ]
+}

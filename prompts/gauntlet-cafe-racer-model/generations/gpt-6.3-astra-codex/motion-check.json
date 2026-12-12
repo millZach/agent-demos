@@ -1,0 +1,11 @@
+{
+  "frames": 360,
+  "min_edge_luma": 154,
+  "min_range": 243,
+  "max_luma_step": 0.9732345679012345,
+  "max_background_step": 0.52569444444444,
+  "mean_adjacent_MAD": 5.635014951989026,
+  "max_adjacent_MAD": 10.992098765432099,
+  "loop_MAD": 7.882049382716049,
+  "first_MAD": 7.563604938271605
+}

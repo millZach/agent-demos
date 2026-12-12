@@ -1,0 +1,33 @@
+{
+  "label": "GPT-6.3 Astra (max)",
+  "model": "gpt-6.3-astra",
+  "harness": "codex",
+  "reasoning_effort": "max",
+  "date": "2026-12-12",
+  "category": "interactive-web",
+  "build_time_minutes": 25.68,
+  "hardware": "Windows 11, Intel Core Ultra 9 275HX, NVIDIA GeForce RTX 5070 Laptop GPU",
+  "entry_html": "octopus.svg",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "octopus.png"
+  ],
+  "media": [
+    {
+      "label": "Two eight-second loops",
+      "path": "octopus.mp4"
+    }
+  ],
+  "source_links": [
+    {
+      "label": "Exact event prompt and rules",
+      "url": "https://github.com/millZach/agent-demos/blob/main/prompts/gauntlet-octopus-svg/prompt.md"
+    },
+    {
+      "label": "Original source",
+      "url": "https://github.com/millZach/agent-demos/blob/main/prompts/gauntlet-octopus-svg/generations/gpt-6.3-astra-codex/octopus.svg"
+    }
+  ],
+  "notes": "An octopus pedals along the harbor while playing an accordion. All eight arms and the rolling deck share one eight-second SVG loop.",
+  "gauntlet_version": 2
+}

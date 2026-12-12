@@ -1,0 +1,52 @@
+{
+  "label": "GPT-6.3 Astra (max)",
+  "model": "gpt-6.3-astra",
+  "harness": "codex",
+  "reasoning_effort": "max",
+  "date": "2026-12-12",
+  "category": "video-blender",
+  "build_time_minutes": 88.1,
+  "hardware": "Windows 11, Intel Core Ultra 9 275HX, NVIDIA GeForce RTX 5070 Laptop GPU",
+  "entry_html": "",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "hero.png",
+    "closeup-1.png",
+    "closeup-2.png",
+    "closeup-3.png"
+  ],
+  "media": [
+    {
+      "label": "12-second turntable",
+      "path": "turntable.mp4"
+    },
+    {
+      "label": "Blender scene",
+      "path": "bike.blend"
+    },
+    {
+      "label": "glTF model",
+      "path": "bike.glb"
+    }
+  ],
+  "source_links": [
+    {
+      "label": "Exact event prompt and rules",
+      "url": "https://github.com/millZach/agent-demos/blob/main/prompts/gauntlet-cafe-racer-model/prompt.md"
+    },
+    {
+      "label": "Blender build script",
+      "url": "https://github.com/millZach/agent-demos/blob/main/prompts/gauntlet-cafe-racer-model/generations/gpt-6.3-astra-codex/build.py"
+    },
+    {
+      "label": "Studio and camera",
+      "url": "https://github.com/millZach/agent-demos/blob/main/prompts/gauntlet-cafe-racer-model/generations/gpt-6.3-astra-codex/studio.py"
+    },
+    {
+      "label": "Render script",
+      "url": "https://github.com/millZach/agent-demos/blob/main/prompts/gauntlet-cafe-racer-model/generations/gpt-6.3-astra-codex/render.py"
+    }
+  ],
+  "notes": "A 1960s-style café racer built in Blender with Python, shown in a studio turntable and four stills.",
+  "gauntlet_version": 2
+}

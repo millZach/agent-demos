@@ -1,0 +1,55 @@
+{
+  "directory": "plates",
+  "samples": [
+    48
+  ],
+  "sections": [
+    {
+      "section": "Opening",
+      "count": 90,
+      "mean": 4.194,
+      "p90": 4.933,
+      "worst": 5.329
+    },
+    {
+      "section": "Reflection",
+      "count": 90,
+      "mean": 5.042,
+      "p90": 5.932,
+      "worst": 6.117
+    },
+    {
+      "section": "Tracking",
+      "count": 160,
+      "mean": 4.476,
+      "p90": 4.874,
+      "worst": 5.19
+    },
+    {
+      "section": "Fracture",
+      "count": 80,
+      "mean": 5.151,
+      "p90": 5.407,
+      "worst": 5.627
+    },
+    {
+      "section": "Scatter",
+      "count": 50,
+      "mean": 5.241,
+      "p90": 5.46,
+      "worst": 5.684
+    },
+    {
+      "section": "Hold",
+      "count": 130,
+      "mean": 5.92,
+      "p90": 6.437,
+      "worst": 8.53
+    }
+  ],
+  "frames": 600,
+  "elapsed": 2991.161679800207,
+  "estimate_secs": 2991.2,
+  "projected_minutes": 49.85,
+  "seconds_per_frame": 4.985
+}

@@ -1,0 +1,46 @@
+{
+  "label": "GPT-6.3 Astra (max)",
+  "model": "gpt-6.3-astra",
+  "harness": "codex",
+  "reasoning_effort": "max",
+  "date": "2026-12-12",
+  "category": "video-blender",
+  "build_time_minutes": 81.57,
+  "hardware": "Windows 11, Intel Core Ultra 9 275HX, RTX 5070 Laptop GPU, Blender 5.2.1 LTS, NVIDIA OptiX",
+  "entry_html": "",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "impact-frame.jpg",
+    "contact-sheet.png"
+  ],
+  "media": [
+    {
+      "label": "20-second film with sound",
+      "path": "final.mp4"
+    }
+  ],
+  "source_links": [
+    {
+      "label": "Exact cinematic prompt",
+      "url": "https://github.com/millZach/agent-demos/blob/main/prompts/sundog-watermelon-impact/prompt.md"
+    },
+    {
+      "label": "Rebuild script",
+      "url": "https://github.com/millZach/agent-demos/blob/main/prompts/sundog-watermelon-impact/generations/gpt-6.3-astra-codex/rebuild.ps1"
+    },
+    {
+      "label": "Blender source",
+      "url": "https://github.com/millZach/agent-demos/blob/main/prompts/sundog-watermelon-impact/generations/gpt-6.3-astra-codex/cinema.py"
+    },
+    {
+      "label": "Impact simulation",
+      "url": "https://github.com/millZach/agent-demos/blob/main/prompts/sundog-watermelon-impact/generations/gpt-6.3-astra-codex/cook.py"
+    },
+    {
+      "label": "Sound synthesis",
+      "url": "https://github.com/millZach/agent-demos/blob/main/prompts/sundog-watermelon-impact/generations/gpt-6.3-astra-codex/foley.py"
+    }
+  ],
+  "notes": "The camera crosses a desert range and follows the watermelon bursting in slow motion. The rind, pulp, seeds and juice use a 4,392-body simulation and animated liquid sheets. The projectile motion is fictional.",
+  "scored": false
+}

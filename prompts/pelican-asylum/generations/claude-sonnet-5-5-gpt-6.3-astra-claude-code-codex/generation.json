@@ -1,0 +1,40 @@
+{
+  "label": "Claude Sonnet 5.5 + GPT-6.3 Astra",
+  "model": "claude-sonnet-5-5 + gpt-6.3-astra",
+  "harness": "claude-code + codex",
+  "reasoning_effort": "xhigh / max",
+  "date": "2026-12-12",
+  "category": "video-blender",
+  "build_time_minutes": null,
+  "hardware": "Blender 5.2.1 Cycles with OptiX on the NVIDIA RTX PRO 6000 Blackwell Server Edition. CPU assembly with FFmpeg.",
+  "entry_html": "",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "drawing.jpg",
+    "intake.jpg",
+    "day-room.jpg",
+    "cell.jpg",
+    "sequence.jpg"
+  ],
+  "media": [
+    {
+      "label": "Download the Clockwork film (60 s, 1080p, 380.5 MB)",
+      "url": "https://github.com/millZach/agent-demos/releases/download/pelican-asylum-clockwork-v1/pelican-asylum-clockwork.mp4"
+    }
+  ],
+  "source_links": [
+    {
+      "label": "Blender and SVG source",
+      "url": "https://github.com/millZach/agent-demos/tree/main/prompts/pelican-asylum/generations/claude-sonnet-5-5-gpt-6.3-astra-claude-code-codex/source"
+    },
+    {
+      "label": "Camera and animation timing",
+      "url": "source/shots.py"
+    },
+    {
+      "label": "Sound cue sheet",
+      "url": "source/cues.json"
+    }
+  ],
+  "notes": "A one-minute horror short that follows an SVG pelican from a sunny boardwalk into a rain-soaked asylum. The Clockwork score returns to its opening note as the film loops."
+}

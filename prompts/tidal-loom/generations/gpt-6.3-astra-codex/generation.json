@@ -1,0 +1,48 @@
+{
+  "label": "GPT-6.3 Astra (Codex)",
+  "model": "gpt-6.3-astra",
+  "harness": "codex",
+  "reasoning_effort": "max",
+  "date": "2026-12-11",
+  "category": "video-blender",
+  "build_time_minutes": 197.53,
+  "hardware": "NVIDIA RTX 4060 for previews, RTX PRO 6000 Blackwell Server Edition for final frames. Blender 5.2.1 Cycles with OptiX.",
+  "entry_html": "",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "first-drop.jpg",
+    "pluck.jpg",
+    "bow.jpg",
+    "reflection.jpg",
+    "contact-sheet.jpg"
+  ],
+  "media": [
+    {
+      "label": "The Tidal Loom (0:30)",
+      "url": "https://github.com/millZach/agent-demos/releases/download/tidal-loom-gpt-6-3-astra-v1/tidal-loom.mp4"
+    },
+    {
+      "label": "Undertow, full song (2:30)",
+      "path": "Undertow.m4a"
+    },
+    {
+      "label": "Undertow, 24-bit WAV",
+      "url": "https://github.com/millZach/agent-demos/releases/download/tidal-loom-gpt-6-3-astra-v1/Undertow.wav"
+    }
+  ],
+  "source_links": [
+    {
+      "label": "Blender scene and music source",
+      "url": "https://github.com/millZach/agent-demos/tree/main/prompts/tidal-loom/generations/gpt-6.3-astra-codex/source"
+    },
+    {
+      "label": "Full score",
+      "url": "source/score.json"
+    },
+    {
+      "label": "Recording credits and licenses",
+      "url": "source/credits.txt"
+    }
+  ],
+  "notes": "Four drops of liquid silver pluck two banks of copper strings. Two drops merge into a bow for the last phrase of Undertow, a 2:30 piece composed for this instrument."
+}

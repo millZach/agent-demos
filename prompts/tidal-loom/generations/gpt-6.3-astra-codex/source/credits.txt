@@ -1,0 +1,169 @@
+UNDERTOW  /  THE TIDAL LOOM
+
+All instrumental parts composed and sequenced for this film. Every sound comes
+from recorded instrument samples by Versilian Studios LLC and contributors.
+Recordings are trimmed, tuned, resampled, layered, enveloped, filtered and
+spatially processed. No backing tracks. All visual assets are procedural.
+
+The Versilian Community Sample Library (VCSL)
+https://github.com/sgossner/VCSL
+VS Chamber Orchestra 2 Community Edition (VSCO 2 CE)
+https://versilian-studios.com/vsco-community/
+https://github.com/sgossner/VSCO-2-CE
+
+Sam Gossner / Versilian Studios, CC0 1.0 Universal
+https://creativecommons.org/publicdomain/zero/1.0/
+The two LICENSE files are copied alongside the samples below. The links
+include the precise revision of each license and source recording.
+
+sources/BowedPsaltery_A#3_Main_LongBow_rr2.wav
+https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Chordophones/Zithers/Psaltery%2C%20Bowed%20and%20Plucked/LongBow/BowedPsaltery_A%233_Main_LongBow_rr2.wav
+SHA256 e3538b10f32200b70e4fdeb60eea57d395109b5a080181c2cb7cfde6c0b772bb
+
+sources/BowedPsaltery_C5_Main_LongBow_rr1.wav
+https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Chordophones/Zithers/Psaltery%2C%20Bowed%20and%20Plucked/LongBow/BowedPsaltery_C5_Main_LongBow_rr1.wav
+SHA256 f1123b88bc2e5e88d75087f61f1bbf3708fc2b99c96fbe4ef5f70d5b5dd19695
+
+sources/BowedPsaltery_D4_Main_LongBow_rr1.wav
+https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Chordophones/Zithers/Psaltery%2C%20Bowed%20and%20Plucked/LongBow/BowedPsaltery_D4_Main_LongBow_rr1.wav
+SHA256 4c64bc3bddc10651c780eddc0e8438d76c4e93128158ed345daeacb7702244b4
+
+sources/BowedPsaltery_F#4_Main_LongBow_rr1.wav
+https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Chordophones/Zithers/Psaltery%2C%20Bowed%20and%20Plucked/LongBow/BowedPsaltery_F%234_Main_LongBow_rr1.wav
+SHA256 267f96c92e22650c10823d2f7ed7566271a49d42e8cab0fcf8c959056e2f50cb
+
+sources/glass1_D#4_Fast_1_main.wav
+https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Friction%20Idiophones/Wine%20Glasses/Sustains/Fast/glass1_D%234_Fast_1_main.wav
+SHA256 689b0794c3ea57825e51ddac092ccfa087814c142f88ec20764681b5997a1ba3
+
+sources/glass2_F#4_Fast_1_Main.wav
+https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Friction%20Idiophones/Wine%20Glasses/Sustains/Fast/glass2_F%234_Fast_1_Main.wav
+SHA256 560c2ec792a26a329bf29b17114f41cd7663b2b4a75db6f4d2a9fd145a087638
+
+sources/glass3_A#4_Fast_1_Main.wav
+https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Friction%20Idiophones/Wine%20Glasses/Sustains/Fast/glass3_A%234_Fast_1_Main.wav
+SHA256 1294cd4c0a5095a3845f344069b8781bf80fcf8b2c6647f65af3b262cf8cb17e
+
+sources/glass4_D5_Fast_1_Main.wav
+https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Friction%20Idiophones/Wine%20Glasses/Sustains/Fast/glass4_D5_Fast_1_Main.wav
+SHA256 1404d10e7ff4ced99db9af3d95f2aa99edca3aee4163f7a88580f438d8ea6bb0
+
+sources/Vibes_bowed_A4_rr1_Main.wav
+https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Vibraphone/Bowed/Vibes_bowed_A4_rr1_Main.wav
+SHA256 78be0c9d01f464cb76a46a398b3ae7ed412e9ae3d573f76c99a6821a1a04279f
+
+sources/Vibes_bowed_D4_rr1_Main.wav
+https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Vibraphone/Bowed/Vibes_bowed_D4_rr1_Main.wav
+SHA256 b5a6ab0a6c51b446832bc3686e27a62489f3169182ad4c872698912536d1ece6
+
+sources/Vibes_soft_A4_v2_rr1_Main.wav
+https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Vibraphone/Soft%20Mallets/Vibes_soft_A4_v2_rr1_Main.wav
+SHA256 fb507c5cb2f2023289fdf1384092f3c5e13f03a2b5b1c39f6792cc57aa77d58d
+
+sources/Vibes_soft_B3_v2_rr1_Main.wav
+https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Vibraphone/Soft%20Mallets/Vibes_soft_B3_v2_rr1_Main.wav
+SHA256 9d2466c4d3375f2eb24c57f17e15736052a5492d6c84b876c1d0a4997eea99a0
+
+sources/Vibes_soft_C3_v2_rr1_Main.wav
+https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Vibraphone/Soft%20Mallets/Vibes_soft_C3_v2_rr1_Main.wav
+SHA256 83950902ab4323f372bbf81b924fc05c6bd0ea42c9742db44464d562c20414bf
+
+sources/Vibes_soft_D4_v2_rr1_Main.wav
+https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Vibraphone/Soft%20Mallets/Vibes_soft_D4_v2_rr1_Main.wav
+SHA256 aa5626038a653de08057e1dae8a7160b12f2ce26c85a525bc545b8d14843ce80
+
+sources/Vibes_soft_E5_v2_rr1_Main.wav
+https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Vibraphone/Soft%20Mallets/Vibes_soft_E5_v2_rr1_Main.wav
+SHA256 7e854b01269cd206cd863025c5b61416bba90362fa965597a7b174851d07648e
+
+sources/Vibes_soft_G3_v2_rr1_Main.wav
+https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Vibraphone/Soft%20Mallets/Vibes_soft_G3_v2_rr1_Main.wav
+SHA256 ecd350b0fec96ce465a185c44a9c3b2ee966d6b56784c27c17d42e9b5d887882
+
+sources/VCSL.LICENSE
+https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/LICENSE
+SHA256 a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499
+
+sources/VSCO-2-CE.LICENSE
+https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/LICENSE
+SHA256 36ffd9dc085d529a7e60e1276d73ae5a030b020313e6c5408593a6ae2af39673
+
+sources/susvib_A2_v1_1.wav
+https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Strings/Cello%20Section/susvib/susvib_A2_v1_1.wav
+SHA256 c97a003184fdcb153d6b6c0bae8d82a90592a1b04b06bd7caaeda8b9776d5284
+
+sources/susvib_C3_v1_1.wav
+https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Strings/Cello%20Section/susvib/susvib_C3_v1_1.wav
+SHA256 a614ee7ca821b44660236e47b89620cf914ec6ad27a99bc0d9764f47dbe512e1
+
+sources/susvib_D2_v1_1.wav
+https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Strings/Cello%20Section/susvib/susvib_D2_v1_1.wav
+SHA256 e8640dec9febc6e39fcf06b19d2c95a85d5ff8c38f13c9879e69f551eaf38ab8
+
+sources/KSHarp_A2_mf.wav
+https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Strings/Harp/KSHarp_A2_mf.wav
+SHA256 1df9f4d138ca3931fcb458bcdf01304cadf2e5f4eef67bbc17b0e42c0e60fce6
+
+sources/KSHarp_A4_mf.wav
+https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Strings/Harp/KSHarp_A4_mf.wav
+SHA256 3665f3975cad4a33f46784aa4f896f4b4319ba2b7831e892d975bc38c9f09f23
+
+sources/KSHarp_B3_mf.wav
+https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Strings/Harp/KSHarp_B3_mf.wav
+SHA256 f6f71be8c640822ef48a448b245585659acdfcc7ed5774e10f37be2fc02fcab4
+
+sources/KSHarp_C3_mf.wav
+https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Strings/Harp/KSHarp_C3_mf.wav
+SHA256 e5d232771704e140959819de8cf2a3e0ba49d021ca77354c42664ce4fce6d9f3
+
+sources/KSHarp_C5_mf.wav
+https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Strings/Harp/KSHarp_C5_mf.wav
+SHA256 7c8b862f6fd3f1442ed87537af976d84bda8c05a5b4900e8907d570b5202a517
+
+sources/KSHarp_D4_mf.wav
+https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Strings/Harp/KSHarp_D4_mf.wav
+SHA256 ebfde8aab4411019e37e3426f4dd88d6a52a38c2d0261d7f10ec63d8ff584dc7
+
+sources/KSHarp_E3_mf.wav
+https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Strings/Harp/KSHarp_E3_mf.wav
+SHA256 aafa9d41ec0f77da8f2891055af8b3f9557e0ba1f1df93d53ae6e1fda07afae5
+
+sources/KSHarp_G3_mf.wav
+https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Strings/Harp/KSHarp_G3_mf.wav
+SHA256 62600eb1b37bc2829ca65351f7ca7e506c9ae472abd5bea0765a8b8fa7df2772
+
+sources/KSHarp_G5_mf.wav
+https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Strings/Harp/KSHarp_G5_mf.wav
+SHA256 f2004dfc617997fbabc6f849add2af06f4f859361c44a8fca0f993dc7f999540
+
+sources/BKCtbss_Pizz_A#0_v1_rr1.wav
+https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Strings/Solo%20Contrabass/Pizz/BKCtbss_Pizz_A%230_v1_rr1.wav
+SHA256 c172382a1c8db63d1893e909da3c0f7f96a60371dce0cfe712e64fd622066fbe
+
+sources/BKCtbss_Pizz_A1_v1_rr1.wav
+https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Strings/Solo%20Contrabass/Pizz/BKCtbss_Pizz_A1_v1_rr1.wav
+SHA256 c88e632ac4f716d4e85112d6ea5bbe2d27d67019296787c25d27178a9e5f18ac
+
+sources/BKCtbss_Pizz_D1_v1_rr1.wav
+https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Strings/Solo%20Contrabass/Pizz/BKCtbss_Pizz_D1_v1_rr1.wav
+SHA256 c4db29ae6949cb6c0d24201bb444c1d5b3806505bae47785cb199f5f0f4f02d2
+
+sources/BKCtbss_Pizz_E0_v1_rr1.wav
+https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Strings/Solo%20Contrabass/Pizz/BKCtbss_Pizz_E0_v1_rr1.wav
+SHA256 7901d4aa056d2a6057a264ce98fc9e66a7ce48575d077a30f14083aa798cd188
+
+sources/BKCtbss_SusNV_A#0_v1_rr1.wav
+https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Strings/Solo%20Contrabass/SusNV/BKCtbss_SusNV_A%230_v1_rr1.wav
+SHA256 b3800588b7aeff8f0c81998bdc4bfe47b3fc3e621f166de3df68f614a9f53afd
+
+sources/BKCtbss_SusNV_A1_v1_rr1.wav
+https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Strings/Solo%20Contrabass/SusNV/BKCtbss_SusNV_A1_v1_rr1.wav
+SHA256 06057880075d08c3f5a9df78bb7ec07f4cd41bd26e09a69f7a2e92cc66f308d9
+
+sources/BKCtbss_SusNV_D1_v1_rr1.wav
+https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Strings/Solo%20Contrabass/SusNV/BKCtbss_SusNV_D1_v1_rr1.wav
+SHA256 d07634bec7bb0d736375bfb0c514f3d7586d9a625c4f56f4936556e247b33812
+
+sources/BKCtbss_SusNV_E0_v1_rr1.wav
+https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Strings/Solo%20Contrabass/SusNV/BKCtbss_SusNV_E0_v1_rr1.wav
+SHA256 b510c6c2eb4fb0acba5eaaaa703ebe19025cad3749f645c41f883e4217b338fa

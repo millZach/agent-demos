@@ -1,0 +1,317 @@
+{
+  "BKCtbss_Pizz_A#0_v1_rr1.wav": {
+    "start": 181,
+    "fundamentals": [
+      58.0387,
+      116.9186,
+      175.462,
+      85.7964,
+      25.2342,
+      234.0054
+    ]
+  },
+  "BKCtbss_Pizz_A1_v1_rr1.wav": {
+    "start": 105,
+    "fundamentals": [
+      110.3577,
+      332.7553,
+      67.6277,
+      221.8929,
+      554.9847,
+      148.209
+    ]
+  },
+  "BKCtbss_Pizz_D1_v1_rr1.wav": {
+    "start": 298,
+    "fundamentals": [
+      73.6839,
+      147.8725
+    ]
+  },
+  "BKCtbss_Pizz_E0_v1_rr1.wav": {
+    "start": 0,
+    "fundamentals": [
+      81.9271,
+      19.6827,
+      164.6954,
+      44.0758,
+      207.7618,
+      111.0306
+    ]
+  },
+  "BKCtbss_SusNV_A#0_v1_rr1.wav": {
+    "start": 103,
+    "fundamentals": [
+      116.5821,
+      58.3752,
+      174.789,
+      349.7463,
+      233.1642,
+      466.3284
+    ]
+  },
+  "BKCtbss_SusNV_A1_v1_rr1.wav": {
+    "start": 1072,
+    "fundamentals": [
+      110.1894,
+      220.3789,
+      550.779
+    ]
+  },
+  "BKCtbss_SusNV_D1_v1_rr1.wav": {
+    "start": 384,
+    "fundamentals": [
+      73.3475,
+      220.3789,
+      440.5895,
+      148.209,
+      19.6827,
+      587.6209
+    ]
+  },
+  "BKCtbss_SusNV_E0_v1_rr1.wav": {
+    "start": 92,
+    "fundamentals": [
+      123.6477,
+      164.6954,
+      206.0795,
+      412.159,
+      82.4318,
+      453.3749
+    ]
+  },
+  "BowedPsaltery_A#3_Main_LongBow_rr2.wav": {
+    "start": 48,
+    "fundamentals": [
+      6526.5793,
+      1398.8171,
+      11653.6686,
+      6992.2348,
+      2797.1294,
+      8856.8756
+    ]
+  },
+  "BowedPsaltery_C5_Main_LongBow_rr1.wav": {
+    "start": 1095,
+    "fundamentals": [
+      3.5328,
+      1047.052,
+      6283.3214,
+      4188.8809,
+      2094.6087,
+      7330.5416
+    ]
+  },
+  "BowedPsaltery_D4_Main_LongBow_rr1.wav": {
+    "start": 3682,
+    "fundamentals": [
+      587.7892,
+      8233.4221,
+      8821.3795,
+      8212.5618,
+      8189.5145,
+      7645.1283
+    ]
+  },
+  "BowedPsaltery_F#4_Main_LongBow_rr1.wav": {
+    "start": 1458,
+    "fundamentals": [
+      7404.3938,
+      5183.4457,
+      740.3721,
+      1480.5759,
+      2961.1519,
+      4441.7278
+    ]
+  },
+  "KSHarp_A2_mf.wav": {
+    "start": 1698,
+    "fundamentals": [
+      109.5165,
+      329.0543,
+      439.0755,
+      219.0331,
+      549.2649,
+      659.6226
+    ]
+  },
+  "KSHarp_A4_mf.wav": {
+    "start": 939,
+    "fundamentals": [
+      437.225,
+      1312.0113,
+      406.1028,
+      873.9452
+    ]
+  },
+  "KSHarp_B3_mf.wav": {
+    "start": 1546,
+    "fundamentals": [
+      244.9402,
+      736.6711,
+      490.3851
+    ]
+  },
+  "KSHarp_C3_mf.wav": {
+    "start": 93,
+    "fundamentals": [
+      391.8034,
+      130.7133,
+      261.0901,
+      654.2393
+    ]
+  },
+  "KSHarp_C5_mf.wav": {
+    "start": 1145,
+    "fundamentals": [
+      519.825,
+      1039.8182
+    ]
+  },
+  "KSHarp_D4_mf.wav": {
+    "start": 1152,
+    "fundamentals": [
+      291.3712,
+      874.4499,
+      582.5741,
+      1459.0427
+    ]
+  },
+  "KSHarp_E3_mf.wav": {
+    "start": 2361,
+    "fundamentals": [
+      164.3589,
+      492.9085,
+      657.7721,
+      328.5496,
+      822.8039,
+      988.1721
+    ]
+  },
+  "KSHarp_G3_mf.wav": {
+    "start": 2997,
+    "fundamentals": [
+      194.9764,
+      585.434,
+      390.2893
+    ]
+  },
+  "KSHarp_G5_mf.wav": {
+    "start": 962,
+    "fundamentals": [
+      782.0927,
+      1561.6619,
+      722.3717,
+      2343.2499
+    ]
+  },
+  "Vibes_bowed_A4_rr1_Main.wav": {
+    "start": 21852,
+    "fundamentals": [
+      879.8332,
+      3519.1647
+    ]
+  },
+  "Vibes_bowed_D4_rr1_Main.wav": {
+    "start": 38753,
+    "fundamentals": [
+      587.1162,
+      2348.465
+    ]
+  },
+  "Vibes_soft_A4_v2_rr1_Main.wav": {
+    "start": 296,
+    "fundamentals": [
+      880.0014
+    ]
+  },
+  "Vibes_soft_B3_v2_rr1_Main.wav": {
+    "start": 301,
+    "fundamentals": [
+      493.9178
+    ]
+  },
+  "Vibes_soft_C3_v2_rr1_Main.wav": {
+    "start": 313,
+    "fundamentals": [
+      261.5948,
+      1045.5379
+    ]
+  },
+  "Vibes_soft_D4_v2_rr1_Main.wav": {
+    "start": 306,
+    "fundamentals": [
+      587.2845
+    ]
+  },
+  "Vibes_soft_E5_v2_rr1_Main.wav": {
+    "start": 276,
+    "fundamentals": [
+      1318.5722
+    ]
+  },
+  "Vibes_soft_G3_v2_rr1_Main.wav": {
+    "start": 309,
+    "fundamentals": [
+      391.9716
+    ]
+  },
+  "glass1_D#4_Fast_1_main.wav": {
+    "start": 682,
+    "fundamentals": [
+      635.3977,
+      1265.5804
+    ]
+  },
+  "glass2_F#4_Fast_1_Main.wav": {
+    "start": 4,
+    "fundamentals": [
+      734.9888,
+      1469.8093
+    ]
+  },
+  "glass3_A#4_Fast_1_Main.wav": {
+    "start": 7,
+    "fundamentals": [
+      964.1155
+    ]
+  },
+  "glass4_D5_Fast_1_Main.wav": {
+    "start": 0,
+    "fundamentals": [
+      1182.8121
+    ]
+  },
+  "susvib_A2_v1_1.wav": {
+    "start": 1808,
+    "fundamentals": [
+      219.8742,
+      440.0848,
+      660.8002,
+      874.1135,
+      1101.0532
+    ]
+  },
+  "susvib_C3_v1_1.wav": {
+    "start": 1844,
+    "fundamentals": [
+      262.0995,
+      784.7843,
+      1046.3791,
+      521.6755,
+      1571.9238,
+      1831.3316
+    ]
+  },
+  "susvib_D2_v1_1.wav": {
+    "start": 3540,
+    "fundamentals": [
+      294.5675,
+      148.5455,
+      441.7671,
+      589.3032,
+      734.9888,
+      1030.9021
+    ]
+  }
+}

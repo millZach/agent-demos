@@ -1,0 +1,22 @@
+{
+  "duration_seconds": 40,
+  "width": 2560,
+  "height": 1440,
+  "fps": 60,
+  "frames": 2400,
+  "rendered_at_native_resolution": true,
+  "verified_chunks": 82,
+  "frame_checks": "SHA-256 and full RGB PNG decode for all 2400 source frames",
+  "video": "H.264, yuv420p, BT.709 primaries and matrix, sRGB transfer, CRF 16",
+  "audio": "AAC stereo at 48000 Hz",
+  "integrated_lufs": -16.2,
+  "true_peak_dbtp": -2.0,
+  "full_decode_frames": 2400,
+  "black_or_freeze_flags": [],
+  "sha256": {
+    "living-blueprint-origami.mp4": "f0e3108cbee9dc11487fbe2c1c863885b8dd3e6dc74b273c8d6ae58a16a71b8b",
+    "target.png": "8a2a86048aabe50e92307987504d33d75f3d1ccca21363670368e386d63887c3",
+    "contact-sheet.png": "568f29cd6b6e531a0ca43f7c9523e3d2077d58eb52e1baac1209e15ffbf719f8",
+    "living-blueprint-origami-source.zip": "c3b76b7a01812618fe9092eb6f4d50ad3e07e6328337b25d4c113e48f2655b46"
+  }
+}

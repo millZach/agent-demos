@@ -1,0 +1,49 @@
+{
+  "label": "GPT-6.3 Astra (Codex)",
+  "model": "gpt-6.3-astra",
+  "harness": "codex",
+  "reasoning_effort": "max",
+  "date": "2026-12-13",
+  "category": "video-blender",
+  "build_time_minutes": null,
+  "hardware": "Blender 5.2.1 LTS and Cycles on an NVIDIA RTX PRO 6000 Blackwell Server Edition with OptiX. FFmpeg with libx264 and AAC for finishing.",
+  "entry_html": "",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "paper.jpg",
+    "locked.jpg",
+    "transformation.jpg",
+    "carbon.jpg",
+    "ignition.jpg",
+    "launch.jpg",
+    "trackside.jpg",
+    "corner.jpg",
+    "finish.jpg",
+    "contact-sheet.jpg"
+  ],
+  "media": [
+    {
+      "label": "The Living Blueprint · 2560 × 1440 · 60 fps · 40 s",
+      "url": "https://github.com/millZach/agent-demos/releases/download/living-blueprint-origami-gpt-6-3-astra-v1/living-blueprint-origami.mp4"
+    }
+  ],
+  "source_links": [
+    {
+      "label": "Packed Blender project, rebuild scripts and stereo mix",
+      "url": "https://github.com/millZach/agent-demos/releases/download/living-blueprint-origami-gpt-6-3-astra-v1/living-blueprint-origami-source.zip"
+    },
+    {
+      "label": "Opening frame at full resolution",
+      "url": "https://github.com/millZach/agent-demos/releases/download/living-blueprint-origami-gpt-6-3-astra-v1/target.png"
+    },
+    {
+      "label": "Contact sheet with 33 frames",
+      "url": "https://github.com/millZach/agent-demos/releases/download/living-blueprint-origami-gpt-6-3-astra-v1/contact-sheet.png"
+    },
+    {
+      "label": "Python scripts and sound design",
+      "url": "https://github.com/millZach/agent-demos/tree/main/prompts/living-blueprint-origami/generations/gpt-6.3-astra-codex/source"
+    }
+  ],
+  "notes": "No. 27 folds out of a blueprint, turns to carbon and races three rivals to a photo finish. A 40-second Cycles film with a cinematic score and layered engine sounds, rendered at 2560 × 1440 and 60 fps."
+}

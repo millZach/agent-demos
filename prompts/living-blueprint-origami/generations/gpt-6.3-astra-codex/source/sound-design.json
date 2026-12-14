@@ -1,0 +1,141 @@
+{
+  "label": "The Living Blueprint — Aurora GP",
+  "prompt": "living-blueprint-origami",
+  "extension": "40 seconds overall. Retain the approved workshop opening. Reframe the clipped wing, use ElevenLabs sound effects, turn the desk into a sunlit circuit and have number 27 race three competitors through the corner to a close finish. The final direction was an epic cinematic buildup with emphasis on engine and racing realism.",
+  "studio": "Blender Cycles",
+  "sound": "Original ElevenLabs Music and Sound Effects, with a quiet procedural layer for individual desk contacts. Instrumental cinematic hybrid. Track-side passes, road and induction replace the prior high sustained engine.",
+  "takes": [
+    {
+      "name": "drafting-paper",
+      "seconds": 5,
+      "prompt": "Studio foley recording, close stereo microphones in a quiet room. Five distinct, separated folds of very thick stiff cotton drafting paper, the page flexes, creases, and snaps flat against a wooden drawing table. Start with a small crisp flick, finish with a firm deep paper slap and rustling settle. Dry intimate texture, no voices, no music, no scissors.",
+      "sha256": "cd568aeb7cad0681a2e4ee6312da59d223083c3739f58b495227f5f6c250c883",
+      "in_mix": true
+    },
+    {
+      "name": "carbon-catch",
+      "seconds": 3.5,
+      "prompt": "Very close dry studio foley. A precision spring-loaded metal latch snaps shut three times. Different tiny mechanical clicks and a firm, weighty ka-chunk of a machined titanium catch. Short resonances with quiet space between each action. No music or voice.",
+      "sha256": "4805548ee862e133cf86e1469e85e5660cd910c0bbb503e8abead584236bbc78",
+      "in_mix": true
+    },
+    {
+      "name": "gold-trace",
+      "seconds": 5.8,
+      "prompt": "A single beautiful cinematic transformation sound effect. A tiny crackle of electricity spreads over paper like a fuse, accelerates into a brilliant silky glassy high shimmer with fine metallic sparks over a warm full airy whoosh, resolves with a shimmering crystalline tail. No beat, no melody, no voices.",
+      "sha256": "e034e5992eff75d0d9765c95617422a07bcc788157a2c0dae10ba94181c19586",
+      "in_mix": true
+    },
+    {
+      "name": "ignition",
+      "seconds": 5.2,
+      "prompt": "A real naturally aspirated Formula One V10 race car engine seen from behind in a quiet pit garage. Electric starter cranks briefly, harsh combustion bark as it fires, several sharp throttle blips escalating to a sustained high rev, exhaust popping against the limiter. Motor only, full-bodied and close, no music, no speech.",
+      "sha256": "28fb00354b91f5e4ebd00572b591ef85c719281237a859e27a9dc395707c509b",
+      "in_mix": false
+    },
+    {
+      "name": "upshifts",
+      "seconds": 13,
+      "prompt": "Broadcast quality onboard motorsport sound. A naturally aspirated Formula 1 V10 accelerating hard out of a slow corner down a long straight. High pitched piercing 18000 rpm racing scream, with four distinct, extremely fast sequential upshifts. Real intake, exhaust and gearbox whine. Constant close microphone position, full spectrum. No commentary or music.",
+      "sha256": "52388ebb536daea8827b91644ba5b2a43c6b30b19cd65d59b93b24efdcef06b4",
+      "in_mix": false
+    },
+    {
+      "name": "pack",
+      "seconds": 8.5,
+      "prompt": "Trackside stereo recording from a Grand Prix circuit at full speed. Three screaming open wheel racecars thunder past one after another, distinct hard Doppler sweeps with a low throaty exhaust and a receding high engine scream, echo reflecting off a grandstand, a brief burble of downshifts. Natural sound only. No announcer, no voices or music.",
+      "sha256": "be07a99b9ec7cc1bafb32552d60a90b16076397e7124e760834fde3a196acb37",
+      "in_mix": true
+    },
+    {
+      "name": "slip",
+      "seconds": 2.4,
+      "prompt": "Dry recording of slick race car tires spinning and squealing hard on tarmac. A sharp chirp breaking into squealing rubber under acceleration and abruptly regaining grip. Close, raw friction. No engines, no crowd, no music.",
+      "sha256": "b5d21144467ba28ee47bfb5879183535287415b3181f23a24298cd8763229f1e",
+      "in_mix": true
+    },
+    {
+      "name": "grandstand",
+      "seconds": 7,
+      "prompt": "Outdoor crowd on a huge crowded motorsport grandstand swelling to a roar as the finish approaches. Human crowd reaction only, distant cheers and clapping in a wide open-air stadium. No engines, no announcer, no music, no distinct words.",
+      "sha256": "00a34c7db72c93971ee5b58def4bebcfe8ed427867f1edc0ac49a620b3f3887e",
+      "in_mix": true
+    },
+    {
+      "name": "braking",
+      "seconds": 6.5,
+      "prompt": "Onboard recording of a Formula 1 V10 reaching the braking zone. The high engine note falls rapidly through four sharp rev-matched downshifts with throaty pops, then rises hard coming out of the corner. Close mechanical, loud and natural. No voice, no music.",
+      "sha256": "8f41b8d729f5d2d25d190f8c926d97cbfa0dc76da7549c6e8a803f2e9f165f32",
+      "in_mix": false
+    },
+    {
+      "name": "vela-overture",
+      "kind": "music",
+      "seconds": 40,
+      "prompt": "An original forty-second instrumental film score for an exquisite miniature Formula racing car that folds itself out of a drawing, then comes alive and wins a Grand Prix. Cinematic hybrid orchestral music, serious and stirring, human live strings and expressive horns, modern textured analog bass, deep concert drums. Precise, momentum-building pulse around 120 BPM. A simple rising three-note motif grows from a whisper into a triumphant, wide-screen finale. 0–6 s: intimate soft felt piano motif, sparse ticking pizzicato and a low cello pulse. Leave room for delicate foley. 6–12 s: flowing rising string ostinato, more urgency each bar. 12–17 s: glowing high strings blossom over a swelling low brass chord. 17–21 s: deep drums and horns enter in a measured crescendo. 21–25 s: launch into a rushing rhythm. 25–38 s: the fully orchestrated heroic racing theme soars, urgent string runs and french horns over pounding low percussion, accelerating emotional lift through the last lap. At 39 s a decisive final orchestral accent with a short resonant tail resolving cleanly by 40 s. Film underscore only, no vocals, no choir, no sound effects, no engines, no trailer narration, no EDM drop. Dynamic, warm, clean, elegant and epic.",
+      "sha256": "ae9a5a36c45222e46266bf5cd1455437a9cab10ec431ee8525be16a69f6077ca",
+      "in_mix": true
+    },
+    {
+      "name": "pit-start",
+      "kind": "effect",
+      "seconds": 5.7,
+      "prompt": "Unedited stereo location audio, one vintage Grand Prix racing car firing up in a garage. Short metallic starter whirr and a sudden ragged combustion kick. Deep uneven fast idle, two savage short blips of the accelerator punctuated with dry crackles and a full low exhaust rumble. Close to the twin exhausts. Real mechanical detail, air and garage reflections. No speech. No music.",
+      "sha256": "b138782d03bbdbf4240747d724cfcaf6451b7caa7d011f411df64b63ccce02a6",
+      "in_mix": true
+    },
+    {
+      "name": "flyby",
+      "kind": "effect",
+      "seconds": 8,
+      "prompt": "Authentic outdoor stereo field recording. One open wheel race car in the distance echoes off the pit wall, hurtles past right next to the track microphone and rapidly recedes, then a second driver rushes past a moment later. Powerful gritty low-end exhaust, clear natural Doppler pitch drops and rushing displaced air. Clean location sound, no other events, no commentary or music.",
+      "sha256": "a6342da13944127f28f442bbc942b17c653a5f407d8c8d8c5ee63da5ed9af826",
+      "in_mix": true
+    },
+    {
+      "name": "onboard-v8",
+      "kind": "effect",
+      "seconds": 11.5,
+      "prompt": "Onboard audio of an open-wheel V8 racing car accelerating at a real circuit. Throaty, full-bodied combustion growl rising in pitch. Three quick, distinct upshifts with sudden dips in pitch and exhaust pops. Low rumble, pulsing intake rasp and rushing wind. Motorsport documentary sound only, no music or commentary.",
+      "sha256": "07c55493dbe89c48bf715ce7366909c6a41185437d1fd7f772790ec05937680f",
+      "in_mix": true
+    },
+    {
+      "name": "pit-wall",
+      "kind": "effect",
+      "seconds": 12,
+      "prompt": "Location sound at an outdoor motor racing circuit. As heard from the pits along the main straight: loud uneven groups of Formula One cars accelerating past at different speeds, realistic rolling tyres, rough growling exhaust, rapid distinct gear shifts, air buffeting the microphone, distant echoes between the stands. Raw unedited, no speech, no music.",
+      "sha256": "99c42e0218db1f9bb6be4c695f615f01cc6fe2d0d6f03a1ce5b9a0b6312a4dc4",
+      "in_mix": true
+    },
+    {
+      "name": "gearbox",
+      "kind": "effect",
+      "seconds": 8.6,
+      "prompt": "Stereo sound of riding in a race car as it exits a corner in second gear, accelerates into third, then fourth, and upshifts into fifth. The engine pitch drops sharply at each gear change. Aggressive mechanical gearbox clunks and stuttering exhaust, tire rumble on pavement and wind. Interior microphone perspective, no music.",
+      "sha256": "d8c7eb169082dbc2fbd77f70ecfca3c4b036221e49ee37f80c4a77918904e65d",
+      "in_mix": true
+    },
+    {
+      "name": "tyre-bed",
+      "kind": "effect",
+      "seconds": 8.7,
+      "prompt": "Rolling sound of race car tires on coarse asphalt with rushing air passing a small microphone near a wheel arch. Soft low road rumble, uneven texture over bumps, a quick rattle across striped curbing. No engine, no screech, no voices or music.",
+      "sha256": "1ba5de8dc8c8212178c2877565df5cfe620e4ad2f11987bf696b0dd7f7ecea08",
+      "in_mix": true
+    }
+  ],
+  "mix_sha256": "8d8459bfc9f86b6b797d8485bf0a515e953aea2c6886d25b38fd95f7b0d80a67",
+  "source_hashes": {
+    "artwork.py": "bf3b7c86da6c9faf5b06323dff3eae09575bf22626b047595f712c7f63c9bd4c",
+    "final.blend": "6a48b529b0ff951a2761282f8a556910d7967c2ad562cb65c738958b52c7d68c",
+    "finish.py": "fe09d693327c9adfbfe6129bb0945642743742cf6015bb096be6e42d694143f0",
+    "raceart.py": "2fcd971c5f6a4ef85a5bd97891fdd30a2a7e50d84089dd3f3ac5497eaed07172",
+    "racecourse.py": "a08e33c6fdffd053466d49f155106f870b43e512df81dcd328a9491c6b389881",
+    "raceway.py": "7c62f5dddc9dcfcf8e78212689b648b78538c7a36b6f067582b7bd81e41fd83c",
+    "render_final.py": "032a11f249cd5ad0e40d9cc8327b219d5529d45b4f8705300b2ed6a7c31d6eee",
+    "sound.wav": "8d8459bfc9f86b6b797d8485bf0a515e953aea2c6886d25b38fd95f7b0d80a67"
+  },
+  "edit": "3da8e8278f39ded07fe975d937662ccce1bd69188fe928257bbe2a1f175ca5fe",
+  "source_hashes_note": "These SHA-256 values describe the original eight files in the source ZIP. The repository copies of the Python scripts have normalized whitespace."
+}

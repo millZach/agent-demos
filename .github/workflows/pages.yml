@@ -33,6 +33,8 @@ jobs:
             !*.blend
             !*.blend1
             /prompts/one-line/generations/gpt-6.3-astra-codex/site/final.mp4
+            /prompts/motion-silencing/generations/gpt-6.3-astra-codex/final.mp4
+            /prompts/motion-silencing/generations/gpt-6.3-astra-codex/silent.mp4
 
       - name: Set up Python
         uses: actions/setup-python@v7
@@ -53,6 +55,12 @@ jobs:
           demo=prompts/one-line/generations/gpt-6.3-astra-codex/site
           cp "$demo/final.mp4" "_site/$demo/"
           cp -R "$demo" _site/one-line
+
+      - name: Publish direct links for the Motion Silencing videos
+        run: |
+          film=prompts/motion-silencing/generations/gpt-6.3-astra-codex
+          cp "$film/final.mp4" _site/freeze.mp4
+          cp "$film/silent.mp4" _site/freeze-silent.mp4
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v6

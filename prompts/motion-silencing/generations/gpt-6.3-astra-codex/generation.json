@@ -1,0 +1,40 @@
+{
+  "label": "GPT-6.3 Astra (Codex)",
+  "model": "gpt-6.3-astra",
+  "harness": "codex",
+  "reasoning_effort": "xhigh",
+  "date": "2026-12-14",
+  "category": "video-blender",
+  "build_time_minutes": null,
+  "hardware": "Windows CPU. Python, NumPy, OpenCV, Pillow and FFmpeg with libx264. Kokoro v1.0 narration via ONNX Runtime on the CPU.",
+  "entry_html": "",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [],
+  "media": [
+    {
+      "label": "Watch with narration",
+      "path": "final.mp4",
+      "url": "https://millzach.github.io/agent-demos/freeze.mp4"
+    },
+    {
+      "label": "Watch without sound",
+      "path": "silent.mp4",
+      "url": "https://millzach.github.io/agent-demos/freeze-silent.mp4"
+    }
+  ],
+  "source_links": [
+    {
+      "label": "Animation, voice track and verification scripts",
+      "url": "https://github.com/millZach/agent-demos/tree/main/prompts/motion-silencing/generations/gpt-6.3-astra-codex/source"
+    },
+    {
+      "label": "Suchow and Alvarez, Motion Silences Awareness of Visual Change (2011)",
+      "url": "https://suchow.io/assets/docs/suchow2011silencing.pdf"
+    },
+    {
+      "label": "Kokoro ONNX voice model",
+      "url": "https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0"
+    }
+  ],
+  "notes": "A hundred dots keep changing color as the ring spins. Includes narrated and silent 1080 by 1920 videos at 60 fps."
+}

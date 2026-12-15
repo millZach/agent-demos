@@ -1,0 +1,68 @@
+{
+  "label": "GPT-6.3 Astra (Codex)",
+  "model": "gpt-6.3-astra",
+  "harness": "codex",
+  "reasoning_effort": "xhigh",
+  "date": "2026-12-14",
+  "category": "video-blender",
+  "build_time_minutes": null,
+  "hardware": "Windows CPU. NumPy, OpenCV, Pillow and FFmpeg with libx264. Kokoro v1.0 via ONNX Runtime for the narrated cuts. The built-in image generator supplied the fictional adult portraits.",
+  "entry_html": "",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [],
+  "media": [
+    {
+      "label": "Motion-induced blindness (narrated)",
+      "path": "vanish.mp4",
+      "url": "https://millzach.github.io/agent-demos/vanish.mp4"
+    },
+    {
+      "label": "Motion-induced blindness (silent)",
+      "path": "vanish-silent.mp4",
+      "url": "https://millzach.github.io/agent-demos/vanish-silent.mp4"
+    },
+    {
+      "label": "Flashed face distortion (narrated)",
+      "path": "faces.mp4",
+      "url": "https://millzach.github.io/agent-demos/faces.mp4"
+    },
+    {
+      "label": "Flashed face distortion (silent)",
+      "path": "faces-silent.mp4",
+      "url": "https://millzach.github.io/agent-demos/faces-silent.mp4"
+    },
+    {
+      "label": "Curveball illusion (narrated)",
+      "path": "curveball.mp4",
+      "url": "https://millzach.github.io/agent-demos/curveball.mp4"
+    },
+    {
+      "label": "Curveball illusion (silent)",
+      "path": "curveball-silent.mp4",
+      "url": "https://millzach.github.io/agent-demos/curveball-silent.mp4"
+    }
+  ],
+  "source_links": [
+    {
+      "label": "Animation source, portrait sheet and narration",
+      "url": "https://github.com/millZach/agent-demos/tree/main/prompts/three-visual-illusions/generations/gpt-6.3-astra-codex/source"
+    },
+    {
+      "label": "Bonneh, Cooperman and Sagi on motion-induced blindness",
+      "url": "https://www.nature.com/articles/35081073"
+    },
+    {
+      "label": "Tangen, Murphy and Thompson on flashed face distortion",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/21882726/"
+    },
+    {
+      "label": "Shapiro and colleagues on the curveball illusion",
+      "url": "https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0013296"
+    },
+    {
+      "label": "Kokoro ONNX voice model",
+      "url": "https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0"
+    }
+  ],
+  "notes": "Motion-induced blindness, flashed face distortion and the curveball illusion. Each has a narrated and silent 1080 by 1920 cut at 60 fps."
+}

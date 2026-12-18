@@ -230,10 +230,10 @@ export class PlayerController {
       }
     }
 
-    // Clamp softly to world envelope
-    this.camera.position.x = Math.max(4, Math.min(284, this.camera.position.x));
-    this.camera.position.y = Math.max(4, Math.min(165, this.camera.position.y));
-    this.camera.position.z = Math.max(4, Math.min(348, this.camera.position.z));
+    // Clamp softly to expanded world envelope
+    this.camera.position.x = Math.max(4, Math.min(412, this.camera.position.x));
+    this.camera.position.y = Math.max(4, Math.min(185, this.camera.position.y));
+    this.camera.position.z = Math.max(4, Math.min(508, this.camera.position.z));
 
     const hit = this.raycastVoxel(9);
     if (hit) {

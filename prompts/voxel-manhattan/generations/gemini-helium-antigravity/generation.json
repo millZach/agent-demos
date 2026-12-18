@@ -10,17 +10,16 @@
   "entry_html": "app/index.html",
   "thumbnail": "thumbnail.jpg",
   "stills": [
-    "stills/01-walkthrough-minecraft.jpg",
-    "stills/02-minecraft-valley.jpg",
-    "stills/03-hudson-reveal.jpg",
-    "stills/04-manhattan-golden.jpg",
-    "stills/05-central-park.jpg",
-    "stills/06-brooklyn-bridge.jpg",
-    "stills/07-grand-central-portal.jpg",
-    "stills/08-grand-central-concourse.jpg",
-    "stills/09-subway-station.jpg",
-    "stills/10-xray-subway-cutaway.jpg",
-    "stills/11-midnight-manhattan.jpg"
+    "stills/01-wilderness-opening.jpg",
+    "stills/02-hudson-reveal.jpg",
+    "stills/03-manhattan-huge.jpg",
+    "stills/04-central-park.jpg",
+    "stills/05-grand-central-concourse.jpg",
+    "stills/06-subway-open-bore.jpg",
+    "stills/07-xray-subway-cutaway.jpg",
+    "stills/08-midnight-manhattan.jpg",
+    "stills/09-three-bridges.jpg",
+    "stills/10-ring-road-traffic.jpg"
   ],
   "source_links": [
     {
@@ -28,5 +27,5 @@
       "url": "https://github.com/millZach/agent-demos/tree/main/prompts/voxel-manhattan/generations/gemini-helium-antigravity/app"
     }
   ],
-  "notes": "Self-contained WebGL2 voxel engine (~1.94M voxels, 912 chunks, 550K culled faces) with procedural 16x8 PBR atlas, GGX + Vogel PCF shadows, 3D BFS sky/block light, Grand Central interior, working 5-train subway with X-ray cutaway, playable Minecraft walk/fly/edit mode, and a 7-chapter guided walkthrough."
+  "notes": "Expanded 416×176×512 WebGL2 voxel world (4.16M voxels, 2,123 chunks, 2.97M tris) with ~2.3× larger Manhattan, 3 East River bridges, 10 open-bore subway stations (7 zero-clipping trains), closed-loop traffic & harbor vessels, Grand Central interior, and a 58s walkthrough opening on pure Minecraft wilderness."
 }

@@ -55,7 +55,7 @@ function evalMood(tod) {
   const ambient = 0.44 * (1 - night * 0.65);
   const exposure = 1.00 + night * 0.48 - (tod > 0.35 && tod < 0.58 ? 0.08 : 0);
   const bloom = 0.30 + night * 0.24 + golden * 0.08;
-  const fogDensity = 0.00105 + golden * 0.0003 + night * 0.00025;
+  const fogDensity = 0.00088 + golden * 0.00024 + night * 0.0002;
 
   return { sunDir, zenith, horizon, sunColor, fogColor, sunIntensity, ambient, exposure, bloom, fogDensity, night, golden };
 }
@@ -71,7 +71,7 @@ async function boot() {
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // Final pass outputs gamma!
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.25, 900);
+  const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.25, 1300);
 
   // Fill lights for standard-material dynamic entities (trains, taxis, mobs, clouds!)
   const entSun = new THREE.DirectionalLight(0xffdfb0, 2.2);
@@ -108,10 +108,10 @@ async function boot() {
 
   // Sky dome
   const skyMat = createSkyMaterial();
-  const skyMesh = new THREE.Mesh(new THREE.SphereGeometry(680, 32, 20), skyMat);
+  const skyMesh = new THREE.Mesh(new THREE.SphereGeometry(960, 32, 20), skyMat);
   scene.add(skyMesh);
 
-  // Seamless outer harbor ocean skirt so the world never ends in a sharp square edge!
+  // Seamless outer harbor ocean skirt matched to expanded 416x512 world!
   const oceanMat = new THREE.ShaderMaterial({
     uniforms: {
       uColor: { value: new THREE.Color(0.032, 0.11, 0.19) },
@@ -122,19 +122,19 @@ async function boot() {
     fragmentShader: /* glsl */ `
       precision highp float; uniform vec3 uColor; uniform vec3 uFogColor; uniform float uNightFactor; varying vec3 vWp;
       void main() {
-        float insideX = step(0.0, vWp.x) * step(vWp.x, 288.0);
-        float insideZ = step(0.0, vWp.z) * step(vWp.z, 352.0);
+        float insideX = step(0.0, vWp.x) * step(vWp.x, 416.0);
+        float insideZ = step(0.0, vWp.z) * step(vWp.z, 512.0);
         if (insideX * insideZ > 0.5) discard;
-        float dist = length(vWp.xz - vec2(144.0, 176.0));
-        float fog = smoothstep(140.0, 560.0, dist);
+        float dist = length(vWp.xz - vec2(208.0, 256.0));
+        float fog = smoothstep(200.0, 760.0, dist);
         vec3 base = mix(uColor, vec3(0.015, 0.03, 0.07), uNightFactor);
         gl_FragColor = vec4(mix(base, uFogColor, fog), 1.0);
       }
     `,
   });
-  const oceanSkirt = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), oceanMat);
+  const oceanSkirt = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), oceanMat);
   oceanSkirt.rotation.x = -Math.PI / 2;
-  oceanSkirt.position.set(144, 13.86, 176);
+  oceanSkirt.position.set(208, 13.86, 256);
   scene.add(oceanSkirt);
 
   // Living Entities (Subway Trains, Traffic, Boats, Mobs, Clouds, Sunbeams, Overlays)
@@ -170,8 +170,8 @@ async function boot() {
     side: THREE.DoubleSide,
   });
 
-  const shadowCam = new THREE.OrthographicCamera(-185, 185, 185, -185, 10, 560);
-  const shadowCenter = new THREE.Vector3(165, 28, 198);
+  const shadowCam = new THREE.OrthographicCamera(-265, 265, 265, -265, 10, 760);
+  const shadowCenter = new THREE.Vector3(215, 32, 262);
   const shadowMatrix = new THREE.Matrix4();
   let shadowDirty = true;
   let lastSunDir = new THREE.Vector3();
@@ -323,9 +323,9 @@ async function boot() {
     if (m === 'walkthrough') {
       player.setMode('walkthrough');
     } else if (m === 'walk') {
-      player.setMode('walk', teleport || { x: 46, y: 27, z: 205, yaw: -1.45, pitch: -0.05 });
+      player.setMode('walk', teleport || { x: 76, y: 31, z: 266, yaw: -1.5, pitch: -0.04 });
     } else if (m === 'fly') {
-      player.setMode('fly', teleport || { x: 76, y: 66, z: 242, yaw: -1.25, pitch: -0.22 });
+      player.setMode('fly', teleport || { x: 102, y: 92, z: 368, yaw: -1.25, pitch: -0.22 });
     } else if (m === 'subway') {
       player.setMode('subway');
     }
@@ -337,11 +337,11 @@ async function boot() {
 
   // Quick teleport pills
   const teleports = {
-    mc: { mode: 'walk', x: 46, y: 27, z: 205, yaw: -1.42, pitch: -0.04 },
-    park: { mode: 'fly', x: 186, y: 38, z: 112, yaw: 0.4, pitch: -0.26 },
-    gc: { mode: 'walk', x: 204, y: 20.5, z: 186, yaw: 0.0, pitch: 0.14 },
-    wtc: { mode: 'fly', x: 118, y: 62, z: 292, yaw: -1.25, pitch: -0.08 },
-    sub: { mode: 'walk', x: 213.5, y: 8.6, z: 182, yaw: 0.85, pitch: -0.05 },
+    mc: { mode: 'fly', x: 92, y: 38, z: 292, yaw: 1.05, pitch: -0.14 },
+    park: { mode: 'fly', x: 256, y: 58, z: 178, yaw: 0.45, pitch: -0.26 },
+    gc: { mode: 'walk', x: 272, y: 20.5, z: 276, yaw: 0.0, pitch: 0.14 },
+    wtc: { mode: 'fly', x: 132, y: 82, z: 428, yaw: -1.15, pitch: -0.1 },
+    sub: { mode: 'walk', x: 278.5, y: 8.6, z: 272, yaw: 0.25, pitch: -0.04 },
   };
   document.querySelectorAll('[data-tp]').forEach((el) => {
     el.onclick = () => {
@@ -459,11 +459,11 @@ async function boot() {
       const tr = entities.trains[rideTrainIdx];
       if (tr) {
         if (tr.axis === 'z') {
-          camera.position.set(tr.fixedX, tr.y + 3.05, tr.pos - tr.dir * 19.5);
-          camera.lookAt(tr.fixedX, tr.y + 2.1, tr.pos + tr.dir * 18.0);
+          camera.position.set(tr.fixedX, tr.y + 3.05, tr.pos - tr.dir * (tr.halfLen + 3.5));
+          camera.lookAt(tr.fixedX, tr.y + 2.1, tr.pos + tr.dir * 22.0);
         } else {
-          camera.position.set(tr.pos - tr.dir * 10.5, tr.y + 3.05, tr.fixedZ);
-          camera.lookAt(tr.pos + tr.dir * 18.0, tr.y + 2.1, tr.fixedZ);
+          camera.position.set(tr.pos - tr.dir * (tr.halfLen + 3.2), tr.y + 3.05, tr.fixedZ);
+          camera.lookAt(tr.pos + tr.dir * 20.0, tr.y + 2.1, tr.fixedZ);
         }
         if ($('subway-line')) {
           $('subway-line').textContent = tr.label;

@@ -1,102 +1,85 @@
-// Guided 7-Chapter Cinematic Walkthrough Director:
-// Classic Minecraft -> Rise Over Hudson -> Manhattan Aerial -> Downtown & Bridge ->
-// Grand Central Interior -> Working Underground Subway -> Live "How It Works" Cutaway & Shader Lab!
+// Tightly-paced 58-second Cinematic Walkthrough (strictly under 60s!):
+// Pure Minecraft Landscape -> Hudson Skyline Reveal -> Manhattan & Central Park ->
+// Downtown, Bridges & Ring Traffic -> Grand Central Concourse -> Working Subway & X-Ray Finale!
 import * as THREE from '../vendor/three.module.js';
 
-export const WALKTHROUGH_DURATION = 114; // seconds
+export const WALKTHROUGH_DURATION = 58; // seconds (<= 60s!)
 
 export const CHAPTERS = [
   {
     id: 'minecraft',
-    t0: 0, t1: 14,
-    title: '1 · Classic Minecraft',
-    caption: 'Starts right on a sunlit voxel meadow: oak & birch trees, wildflowers, ore cliff, waterfall cave, grazing mobs, and a cozy starter cottage.',
+    t0: 0, t1: 9,
+    title: '1 · Minecraft Wilderness',
+    caption: 'Pure voxel landscape: terraced emerald hills, oak/birch/spruce forest, waterfall grotto, wildflowers, and river valley.',
     tod: 'golden',
   },
   {
-    id: 'rise',
-    t0: 14, t1: 28,
-    title: '2 · Rise Over the Hudson',
-    caption: 'Climbing above the treetops unveils the shimmering Hudson River and all of voxel Manhattan stretching from One WTC to Central Park.',
+    id: 'reveal',
+    t0: 9, t1: 18,
+    title: '2 · Full Manhattan Reveal',
+    caption: 'Soaring east over the Palisades ridge reveals the Hudson River, looping traffic highway, and the expanded 192×424 Manhattan skyline.',
     tod: 'golden',
   },
   {
-    id: 'manhattan',
-    t0: 28, t1: 42,
+    id: 'park',
+    t0: 18, t1: 28,
     title: '3 · Midtown & Central Park',
-    caption: 'Gliding across the skyline past the Empire State Building, Chrysler sunburst crown, Billionaires’ Row, The Lake, Bow Bridge, and Bethesda Terrace.',
+    caption: 'Sweeping past Empire State, Chrysler sunburst crown, and Billionaires’ Row across Central Park’s Reservoir, Lake, and Bow Bridge.',
     tod: 'noon',
   },
   {
     id: 'downtown',
-    t0: 42, t1: 56,
-    title: '4 · Times Sq, FiDi & Bridge',
-    caption: 'Sweeping past glowing Times Square billboards, the Flatiron wedge, One World Trade Center, the 9/11 Reflecting Pools, and Brooklyn Bridge arches.',
+    t0: 28, t1: 38,
+    title: '4 · Times Sq, FiDi & Bridges',
+    caption: 'Gliding through Times Square neon, past One WTC, 9/11 Reflecting Pools, continuous ring-road traffic, and all three East River bridges.',
     tod: 'golden',
   },
   {
     id: 'grandcentral',
-    t0: 56, t1: 71,
+    t0: 38, t1: 46,
     title: '5 · Grand Central Terminal',
-    caption: 'Entering the Beaux-Arts concourse: golden sunbeams pierce triple arched windows onto Botticino marble beneath the celestial zodiac vault and opal clock.',
+    caption: 'Flying straight through the Beaux-Arts portal into Botticino marble, golden sunbeams, four-faced opal clock, and celestial teal vault.',
     tod: 'golden',
   },
   {
     id: 'subway',
-    t0: 71, t1: 86,
-    title: '6 · Working Subway System',
-    caption: 'Descending directly to Grand Central–42 St platform as a 4/5/6 stainless train sweeps in with real dynamic headlights lighting the dark tiled tunnel.',
+    t0: 46, t1: 58,
+    title: '6 · Working Subway & Cutaway',
+    caption: 'Platform view of a 4/5/6 train gliding through open tunnel portals, then pulling up into X-Ray cutaway showing all 3 lines & 7 live trains.',
     tod: 'blue',
-  },
-  {
-    id: 'how',
-    t0: 86, t1: 114,
-    title: '7 · How It Works',
-    caption: 'Live architectural breakdown: 16³ Minecraft chunk grid, X-ray subway cutaway revealing all 5 live trains, PBR shader layer sweep, and day-to-night cycle.',
-    tod: 'dynamic',
   },
 ];
 
 // Camera keyframes [time, posX, posY, posZ, lookX, lookY, lookZ]
 const KEYFRAMES = [
-  // Ch 1: Classic Minecraft valley overlook & cottage
-  [0,   47, 30.0, 193,   38, 26.5, 205],
-  [5,   49, 28.5, 212,   39, 26.5, 204],
-  [10,  31, 28.0, 216,   41, 26.0, 204],
-  [14,  51, 31.0, 206,   46, 26.0, 204],
+  // Ch 1 (0-9s): Pure sweeping Minecraft wilderness landscape (waterfall cliff, forest, river valley — NO house focus!)
+  [0,   98, 42, 296,    36, 28, 266],
+  [4.5, 78, 39, 248,    38, 28, 268],
+  [9,   68, 52, 274,   112, 36, 268],
 
-  // Ch 2: Dramatic ascent & full New York skyline reveal!
-  [19,  56, 46, 214,    150, 32, 200],
-  [24,  72, 68, 232,    172, 40, 198],
-  [28,  92, 86, 260,    175, 42, 188],
+  // Ch 2 (9-18s): Dramatic ascent over Hudson unveiling massive Manhattan!
+  [13.5, 86, 78, 312,   228, 48, 278],
+  [18,  104, 108, 392,  234, 52, 266],
 
-  // Ch 3: Midtown, Empire State, Chrysler & Central Park aerial sweep
-  [33, 130, 82, 224,    174, 58, 186],
-  [37, 216, 76, 152,    172, 28,  98],
-  [42, 198, 42, 118,    170, 20,  94],
+  // Ch 3 (18-28s): Empire State, Chrysler & sweeping Central Park!
+  [23,  274, 98, 212,   228, 34, 148],
+  [28,  260, 56, 176,   226, 22, 114],
 
-  // Ch 4: Times Square -> One WTC -> Brooklyn Bridge!
-  [46, 145, 36, 174,    144, 30, 144],
-  [50, 112, 66, 286,    152, 54, 282],
-  [53, 194, 54, 320,    256, 28, 278],
-  [56, 256, 33, 292,    260, 27, 276],
+  // Ch 4 (28-38s): Times Sq neon -> One WTC & Pools -> Brooklyn Bridge!
+  [31.5, 188, 34, 264,  188, 32, 224],
+  [35,  122, 86, 434,   200, 62, 396],
+  [38,  346, 52, 438,   356, 30, 386],
 
-  // Ch 5: Grand Central Terminal exterior -> soaring INSIDE Main Concourse!
-  [60, 204, 31, 214,    204, 28, 188],
-  [64, 204, 22.5, 194,  204, 24, 175],
-  [68, 193, 25.5, 183,  206, 23.5, 174],
-  [71, 214, 21.5, 184,  212, 13, 178],
+  // Ch 5 (38-46s): Grand Central Beaux-Arts portal -> Main Concourse!
+  [41,  272, 32, 302,   272, 26, 274],
+  [43.5, 272, 23.5, 276, 272, 24.5, 262],
+  [46,  257, 26, 272,   274, 24, 262],
 
-  // Ch 6: Underground Grand Central-42 St platform & chasing moving tunnel train!
-  [75, 213.8, 8.8, 183,  208.5, 7.6, 172],
-  [80, 209.2, 8.6, 166,  209.0, 7.5, 186],
-  [86, 184,   9.0, 176.5, 158,  7.6, 176.5],
-
-  // Ch 7: Pull up into live X-Ray Cutaway + Chunk Grid + Shader Pass Lab + Time-of-Day Finale!
-  [92,  248, 92, 236,   174, 20, 180],
-  [98,  238, 112, 258,  174, 22, 184],
-  [105, 102, 106, 284,  174, 34, 186],
-  [114,  88,  92, 298,  174, 42, 188],
+  // Ch 6 (46-58s): Underground Grand Central-42 St train arrival -> X-Ray Cutaway & Night Finale!
+  [49.5, 278.5, 9.2, 272, 274.5, 7.6, 250],
+  [52.5, 342, 118, 360,   234, 16, 264],
+  [55.5, 336, 128, 392,   234, 22, 260],
+  [58,   112, 116, 428,   234, 48, 268],
 ];
 
 export class WalkthroughDirector {
@@ -128,9 +111,7 @@ export class WalkthroughDirector {
   }
 
   getChapter(t) {
-    for (const c of CHAPTERS) {
-      if (t >= c.t0 && t < c.t1) return c;
-    }
+    for (const c of CHAPTERS) if (t >= c.t0 && t < c.t1) return c;
     return CHAPTERS[CHAPTERS.length - 1];
   }
 
@@ -140,48 +121,32 @@ export class WalkthroughDirector {
     const look = this.lookCurve.getPoint(u);
     const ch = this.getChapter(t);
 
-    // Choreography overrides for Chapter 7 ("How It Works") live visualization!
     let cutaway = 0;
     let showChunks = false;
     let showSubwayOverlay = false;
     let debugMode = 0;
-    let todValue = 0.24; // Golden Hour default
+    let todValue = 0.22;
     let subLabel = '';
 
-    if (ch.id === 'manhattan') {
-      todValue = 0.42; // Crisp sunlit sky over Central Park
-    } else if (ch.id === 'downtown') {
-      const p = (t - ch.t0) / (ch.t1 - ch.t0);
-      todValue = 0.42 - p * 0.22; // warms toward golden hour at WTC & Brooklyn Bridge
-    } else if (ch.id === 'grandcentral') {
-      todValue = 0.16; // low dramatic golden sun rays slanting into concourse!
-    } else if (ch.id === 'subway') {
-      todValue = 0.85; // moody blue hour outside!
-    } else if (ch.id === 'how') {
-      const lt = t - ch.t0; // 0..28
-      if (lt < 7) {
-        showChunks = true;
-        cutaway = 0.25;
-        showSubwayOverlay = true;
-        todValue = 0.35;
-        subLabel = 'Stage A · 16³ Minecraft Chunks & Face-Culled AO Meshing';
-      } else if (lt < 15) {
+    if (ch.id === 'park') todValue = 0.44;
+    else if (ch.id === 'downtown') todValue = 0.20 + (t - ch.t0) * 0.01;
+    else if (ch.id === 'grandcentral') todValue = 0.16;
+    else if (ch.id === 'subway') {
+      const lt = t - ch.t0; // 0..12
+      if (lt < 4.5) {
+        todValue = 0.85;
+        subLabel = 'Grand Central–42 St · Open Bore Tunnel & Live 4/5/6 Train';
+      } else if (lt < 9) {
         cutaway = 0.94;
         showSubwayOverlay = true;
+        showChunks = lt < 6.8;
         todValue = 0.72;
-        subLabel = 'Stage B · X-Ray Cutaway — Live 4/5/6, A/C/E & S-Shuttle Trains';
-      } else if (lt < 22) {
-        const sub = (lt - 15) / 7;
-        debugMode = sub < 0.25 ? 1 : sub < 0.5 ? 2 : sub < 0.75 ? 3 : 4;
-        todValue = 0.26;
-        subLabel = debugMode === 1 ? 'Stage C · Shader Pass 1/4: Raw Procedural Albedo Atlas'
-          : debugMode === 2 ? 'Stage C · Shader Pass 2/4: Baked AO + Sky/Block Lightmap'
-            : debugMode === 3 ? 'Stage C · Shader Pass 3/4: Sobel Beveled Normal Map'
-              : 'Stage C · Shader Pass 4/4: Roughness · Metalness · Cavity AO';
+        subLabel = 'X-Ray Cutaway · All 3 Lines, 10 Stations & 7 Live Trains';
       } else {
-        const p = (lt - 22) / 6;
-        todValue = 0.14 + p * 0.82; // Dramatic Golden -> Blue Hour -> Midnight City Lights!
-        subLabel = 'Stage D · Full HDR PBR + Vogel PCF Shadows + Night Lighting Sweep';
+        cutaway = Math.max(0, 0.94 * (1 - (lt - 9) / 2.2));
+        showSubwayOverlay = false;
+        todValue = 0.93;
+        subLabel = 'Midnight Manhattan Finale · Looping Ring Highway & Skyline';
       }
     }
 

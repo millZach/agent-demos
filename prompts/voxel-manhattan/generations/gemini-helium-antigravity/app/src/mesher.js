@@ -4,7 +4,7 @@ import * as THREE from '../vendor/three.module.js';
 import { WORLD_X, WORLD_Y, WORLD_Z, CHUNK_SIZE } from './config.js';
 import { B, BLOCKS, ATLAS_COLS, isOpaque } from './blocks.js';
 
-const REGION_SIZE = 32; // Batch into 32x32 XZ regions for low draw calls + fast edits!
+const REGION_SIZE = 48; // Fewer draw calls for the expanded 416x176x512 world!
 const REG_X = Math.ceil(WORLD_X / REGION_SIZE);
 const REG_Z = Math.ceil(WORLD_Z / REGION_SIZE);
 
@@ -273,7 +273,7 @@ export class WorldMesher {
           }
 
           // Underground subway layer stays SOLID in X-Ray Cutaway mode!
-          const isUnder = y <= 13 && (x >= 104 && x <= 246 && z >= 20 && z <= 318);
+          const isUnder = y <= 13 && (x >= 136 && x <= 330 && z >= 28 && z <= 452);
           const lv = w.light[(y * WORLD_Z + z) * WORLD_X + x];
           const mySky = (lv >> 4) / 15;
           const myBlk = Math.max(lv & 0x0f, info.light || 0) / 15;

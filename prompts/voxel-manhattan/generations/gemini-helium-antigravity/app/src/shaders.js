@@ -211,18 +211,18 @@ export function createVoxelMaterial(atlas, opts = {}) {
         // Underground subway cutaway mode: fade surface buildings into sleek cyan blueprint glass!
         if (uIsUnderground < 0.5 && uCutaway > 0.01) {
           if (vWorldPos.y > uSliceY) discard;
-          // Crisp architectural blueprint stipple/fade over subway footprint
-          float overCity = smoothstep(104.0, 114.0, vWorldPos.x) * (1.0 - smoothstep(242.0, 250.0, vWorldPos.x))
-                         * smoothstep(18.0, 30.0, vWorldPos.z) * (1.0 - smoothstep(314.0, 326.0, vWorldPos.z));
+          // Crisp architectural blueprint stipple/fade over expanded Manhattan footprint
+          float overCity = smoothstep(134.0, 146.0, vWorldPos.x) * (1.0 - smoothstep(322.0, 334.0, vWorldPos.x))
+                         * smoothstep(26.0, 42.0, vWorldPos.z) * (1.0 - smoothstep(442.0, 456.0, vWorldPos.z));
           if (overCity > 0.01) {
             float g = abs(fract(vWorldPos.x * 0.25) - 0.5);
             float gz = abs(fract(vWorldPos.z * 0.25) - 0.5);
             float gy = abs(fract(vWorldPos.y * 0.25) - 0.5);
             float wire = step(0.455, max(max(g, gz), gy));
-            // Keep surface completely open above subway tunnels in full cutaway
-            float distGreen = abs(vWorldPos.x - 208.0);
-            float distBlue = abs(vWorldPos.x - 140.0);
-            float distShut = (vWorldPos.x > 136.0 && vWorldPos.x < 212.0) ? abs(vWorldPos.z - 176.0) : 99.0;
+            // Keep surface completely open above all 3 subway corridors in full cutaway
+            float distGreen = abs(vWorldPos.x - 272.0);
+            float distBlue = abs(vWorldPos.x - 188.0);
+            float distShut = (vWorldPos.x > 186.0 && vWorldPos.x < 274.0) ? abs(vWorldPos.z - 262.5) : 99.0;
             float corridor = 1.0 - smoothstep(5.0, 19.0, min(min(distGreen, distBlue), distShut));
             float cutAlpha = uCutaway * (0.48 + corridor * 0.49);
             float bayer = fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453);
@@ -514,9 +514,9 @@ export function createWaterMaterial() {
         float rY = clamp(R.y, 0.0, 1.0);
         vec3 skyRef = mix(uSkyHorizon, uSkyTop, pow(rY, 0.55));
         // Soft broken skyline reflections rippling across Hudson & East rivers (zero harsh banding!)
-        float eastDist = abs(vWorldPos.x - 246.0);
-        float westDist = abs(vWorldPos.x - 104.0);
-        float nearCity = exp(-min(eastDist, westDist) * 0.085) * smoothstep(24.0, 46.0, vWorldPos.z) * (1.0 - smoothstep(304.0, 322.0, vWorldPos.z));
+        float eastDist = abs(vWorldPos.x - 330.0);
+        float westDist = abs(vWorldPos.x - 136.0);
+        float nearCity = exp(-min(eastDist, westDist) * 0.075) * smoothstep(34.0, 60.0, vWorldPos.z) * (1.0 - smoothstep(436.0, 456.0, vWorldPos.z));
         float brokenRef = fbm(vec2(vWorldPos.x * 0.25 + N.x * 1.4, vWorldPos.z * 0.14 + uTime * 0.12));
         float shimmer = smoothstep(0.42, 0.88, brokenRef);
         vec3 cityGlow = mix(vec3(1.0, 0.72, 0.36), vec3(0.42, 0.78, 1.0), smoothstep(0.3, 0.7, wnoise(vec2(0.0, vWorldPos.z * 0.08))));

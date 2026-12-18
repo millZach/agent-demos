@@ -248,33 +248,22 @@ async function boot() {
   let quality = 'ultra';
   let elapsed = 0;
 
-  // Audio ambient synthesizer (optional subtle soundscape toggle!)
-  let audioCtx = null;
+  // Background music: "Clean Soul" by Kevin MacLeod (CC BY 3.0, non-AI)
+  const bgMusic = new Audio('./music.mp3');
+  bgMusic.loop = true;
+  bgMusic.volume = 0.65;
   let audioOn = false;
   function toggleAudio() {
     if (!audioOn) {
-      try {
-        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-        const gain = audioCtx.createGain();
-        gain.gain.value = 0.035;
-        gain.connect(audioCtx.destination);
-        const osc = audioCtx.createOscillator();
-        osc.type = 'sine';
-        osc.frequency.value = 110;
-        const osc2 = audioCtx.createOscillator();
-        osc2.type = 'triangle';
-        osc2.frequency.value = 164.81;
-        osc.connect(gain); osc2.connect(gain);
-        osc.start(); osc2.start();
-        audioOn = true;
-      } catch (_) {}
-    } else if (audioCtx) {
-      audioCtx.close();
-      audioCtx = null;
+      bgMusic.currentTime = activeMode === 'walkthrough' ? (director.time % 58) : 0;
+      bgMusic.play().catch(() => {});
+      audioOn = true;
+    } else {
+      bgMusic.pause();
       audioOn = false;
     }
     const ab = document.getElementById('btn-audio');
-    if (ab) ab.textContent = audioOn ? 'Sound: On' : 'Sound: Off';
+    if (ab) ab.textContent = audioOn ? 'Music: On' : 'Music: Off';
   }
 
   // UI Wiring
@@ -353,15 +342,18 @@ async function boot() {
   if ($('btn-play')) $('btn-play').onclick = () => {
     director.playing = !director.playing;
     $('btn-play').textContent = director.playing ? 'Pause' : 'Play';
+    if (audioOn) { if (director.playing) bgMusic.play().catch(() => {}); else bgMusic.pause(); }
   };
   if ($('btn-restart')) $('btn-restart').onclick = () => {
     setMode('walkthrough');
     director.time = 0;
     director.playing = true;
+    if (audioOn) { bgMusic.currentTime = 0; bgMusic.play().catch(() => {}); }
   };
   if ($('scrub')) $('scrub').oninput = (e) => {
     setMode('walkthrough');
     director.time = parseFloat(e.target.value) * WALKTHROUGH_DURATION;
+    if (audioOn) bgMusic.currentTime = director.time % 58;
   };
   if ($('btn-cutaway')) $('btn-cutaway').onclick = () => {
     manualCutaway = manualCutaway > 0.5 ? 0 : 0.94;
@@ -548,10 +540,25 @@ async function boot() {
     }
   }
 
-  // Expose deterministic inspection API for Playwright screenshots & verification!
+  // Expose deterministic inspection & MP4 frame-capture API!
+  let captureFrozen = false;
   window.__VOXEL_MANHATTAN__ = {
     ready: true,
+    duration: WALKTHROUGH_DURATION,
     stats: mesher.stats,
+    pauseLoop() { captureFrozen = true; },
+    frameAt(t, dt = 1 / 30) {
+      captureFrozen = true;
+      activeMode = 'walkthrough';
+      director.playing = false;
+      director.time = Math.max(0, Math.min(WALKTHROUGH_DURATION, t));
+      useLiveTod = false;
+      manualCutaway = 0;
+      manualChunks = false;
+      manualSubwayOverlay = false;
+      manualDebug = 0;
+      stepFrame(dt, true);
+    },
     setWalkthroughTime(t) {
       setMode('walkthrough');
       director.playing = false;
@@ -591,7 +598,7 @@ async function boot() {
   function loop(ts) {
     const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
     lastTs = ts;
-    stepFrame(dt, true);
+    if (!captureFrozen) stepFrame(dt, true);
     requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);

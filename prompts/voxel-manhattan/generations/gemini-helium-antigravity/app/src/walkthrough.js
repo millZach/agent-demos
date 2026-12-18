@@ -70,10 +70,12 @@ const KEYFRAMES = [
   [35,  122, 86, 434,   200, 62, 396],
   [38,  346, 52, 438,   356, 30, 386],
 
-  // Ch 5 (38-46s): Grand Central Beaux-Arts portal -> Main Concourse!
-  [41,  272, 32, 302,   272, 26, 274],
-  [43.5, 272, 23.5, 276, 272, 24.5, 262],
-  [46,  257, 26, 272,   274, 24, 262],
+  // Ch 5 (38-46s): Clear aerial turn over FDR -> down open 42nd St corridor (Z=286) -> straight THROUGH Grand Central center arch!
+  [39.4, 322, 54, 322,   272, 26, 284],
+  [40.8, 272, 23.0, 288,  272, 22.8, 266],
+  [42.2, 272, 22.0, 279,  272, 23.0, 262],
+  [44.4, 260, 25.0, 274,  272, 23.8, 262],
+  [46.0, 257, 25.5, 272,  274, 23.5, 262],
 
   // Ch 6 (46-58s): Underground Grand Central-42 St train arrival -> X-Ray Cutaway & Night Finale!
   [49.5, 278.5, 9.2, 272, 274.5, 7.6, 250],

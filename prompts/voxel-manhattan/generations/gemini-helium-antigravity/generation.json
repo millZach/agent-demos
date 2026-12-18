@@ -21,6 +21,12 @@
     "stills/09-three-bridges.jpg",
     "stills/10-ring-road-traffic.jpg"
   ],
+  "media": [
+    {
+      "label": "58s Walkthrough MP4 with Clean Soul (34.4 MB)",
+      "path": "final.mp4"
+    }
+  ],
   "source_links": [
     {
       "label": "WebGL2 Three.js application source",

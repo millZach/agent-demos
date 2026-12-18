@@ -1,0 +1,44 @@
+{
+  "label": "Claude Fable 5.2 (xhigh)",
+  "model": "claude-fable-5-2",
+  "harness": "claude-code",
+  "reasoning_effort": "xhigh",
+  "date": "2026-12-17",
+  "category": "video-blender",
+  "build_time_minutes": null,
+  "hardware": "Blender 5.2.0 LTS, Cycles with OptiX and OpenImageDenoise on a GeForce RTX 5070 Laptop GPU (8 GB). FFmpeg and libx264 for encoding. ElevenLabs for the sound effects and music.",
+  "entry_html": "",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "cockpit.jpg",
+    "time.jpg",
+    "swapped.jpg",
+    "planet.jpg",
+    "unravelling.jpg",
+    "crowd.jpg",
+    "thread.jpg",
+    "home.jpg",
+    "contact-sheet.jpg"
+  ],
+  "media": [
+    {
+      "label": "Wrong Turn · 1080 × 1350 · 24 fps · 53 s",
+      "url": "https://github.com/millZach/agent-demos/releases/download/wrong-turn-claude-fable-5-2-v1/wrong-turn.mp4"
+    }
+  ],
+  "source_links": [
+    {
+      "label": "Scene, animation and sound scripts",
+      "url": "https://github.com/millZach/agent-demos/tree/main/prompts/wrong-turn/generations/claude-fable-5-2-claude-code/source"
+    },
+    {
+      "label": "Sound prompts and cue sheet",
+      "url": "source/sound.py"
+    },
+    {
+      "label": "Cockpit performance and timing",
+      "url": "source/act.py"
+    }
+  ],
+  "notes": "A 53-second Cycles film at 1080 × 1350 and 24 fps. The pilot and his robot are rebuilt in porcelain, yarn, clay and a single thread, with every model and movement written in Python."
+}

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark" />
+  <title>Voxel New York — Golden Sunrise Ultra</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="./src/ui/styles.css" />
+</head>
+<body>
+  <canvas id="gl-canvas" aria-label="Voxel New York WebGL2 viewport"></canvas>
+
+  <!-- Toggleable world-space landmark & street-event pins -->
+  <div id="world-pins" aria-hidden="true"></div>
+
+  <!-- Pointer-lock center crosshair -->
+  <div id="crosshair" aria-hidden="true"></div>
+
+  <!-- Sleek frosted-obsidian glassmorphic HUD -->
+  <div id="hud-root"></div>
+
+  <!-- Subtle ephemeral hint shown only when user presses H -->
+  <div id="hud-toast" role="status" aria-live="polite"></div>
+
+  <!-- Cinematic sunrise loading curtain -->
+  <div id="loading-screen" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+    <div class="loader-atmosphere" aria-hidden="true"></div>
+    <div class="loader-horizon" aria-hidden="true"></div>
+    <div class="loader-content">
+      <div class="loader-kicker">GOLDEN SUNRISE ULTRA</div>
+      <h1 class="loader-title">VOXEL NEW YORK</h1>
+      <div class="loader-bar-wrap">
+        <div class="loader-bar-track">
+          <div class="loader-bar-fill" id="loader-bar-fill"></div>
+        </div>
+      </div>
+      <div class="loader-meta">
+        <span class="loader-status" id="loader-status">Initializing WebGL2 engine…</span>
+        <span class="loader-pct" id="loader-pct">0%</span>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

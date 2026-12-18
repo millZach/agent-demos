@@ -1,0 +1,36 @@
+{
+  "label": "Gemini Helium Mega Swarm (26 workers, high/xhigh)",
+  "model": "gemini-helium-swarm",
+  "harness": "antigravity-swarm",
+  "reasoning_effort": "high",
+  "date": "2026-12-18",
+  "category": "3d-webgl",
+  "build_time_minutes": null,
+  "hardware": "NVIDIA GeForce RTX 5070 Laptop GPU, headless Chromium (ANGLE D3D11)",
+  "entry_html": "app/index.html",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "stills/01-sunrise-bridge-hud.jpg",
+    "stills/02-central-park.jpg",
+    "stills/03-brooklyn-mugging.jpg",
+    "stills/04-manhattanhenge.jpg",
+    "stills/05-times-square.jpg",
+    "stills/06-downtown-liberty.jpg",
+    "stills/07-night-skyline.jpg",
+    "stills/08-minecraft-reveal.jpg",
+    "stills/09-minecraft-mountains.jpg"
+  ],
+  "media": [
+    {
+      "label": "30s Showcase MP4 (1280×720, 30 fps, 27.6 MB)",
+      "path": "final.mp4"
+    }
+  ],
+  "source_links": [
+    {
+      "label": "Zero-dependency WebGL2 application source",
+      "url": "https://github.com/millZach/agent-demos/tree/main/prompts/voxel-nyc-overworld-swarm/generations/gemini-helium-swarm-antigravity-swarm/app"
+    }
+  ],
+  "notes": "Zero-dependency WebGL2 768×144×896 voxel world (2,688 chunks, up to 3.44M tris, 60 FPS) embedding Manhattan, Central Park, Brooklyn Bridge & DUMBO muggings inside a living Minecraft Overworld with village, 96 mobs, snow-capped Extreme Hills, diamond ore cave, giant mushrooms, volumetric sunrise god rays, and a 30s 720p30 showcase MP4."
+}

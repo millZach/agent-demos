@@ -1,0 +1,5 @@
+# Crimson Mid-Engine Coupe — Headless Blender Replica Swarm
+
+## Initial Prompt
+
+> /swarm /swarm I want you to create an image of a car, and then I want you to have a swarm of Gemini Helium agents on the highest reasoning level only. Gemini, Helium, agents, on the highest reasoning level. Mega-swarm to recreate that headlessly using Blender. Okay, you can use Blender on <build-host>. You should know how to access that. What they need to make sure they do, though, is look at the reference image, then look at their model and get as close as possible to the reference image. So their model should be an exact replica of the reference image. What you should do is create four views of the same car, then create a blueprint of that car, and then you have the swarm swarm it, and they just make it, okay? It needs to be a perfect replica. The reference images are ten out of ten, so every round they iterate. Have a Neon agent judge it out of ten, okay, and then they keep going and keep swarming until they're at, let's say, a 9.5 out of 10, and then show me.

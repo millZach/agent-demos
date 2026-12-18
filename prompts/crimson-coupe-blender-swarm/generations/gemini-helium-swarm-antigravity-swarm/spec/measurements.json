@@ -1,0 +1,303 @@
+{
+  "meta": {
+    "description": "Measured dimensions, silhouette curves, cross-section widths, and component bounding boxes extracted from ref_blueprint.jpg, ref_view1_front.jpg, ref_view2_side.jpg, and ref_view3_rear.jpg.",
+    "units": "meters",
+    "coordinate_system": {
+      "+X": "Right (passenger)",
+      "-X": "Left (driver, faces camera in hero/side/rear-3q)",
+      "+Y": "Forward (nose)",
+      "-Y": "Rear (tail)",
+      "Y=0": "Wheelbase midpoint",
+      "+Z": "Up",
+      "Z=0": "Studio floor (tire contact patch)"
+    },
+    "reference_pack": [
+      "ref_blueprint.jpg (1344x756)",
+      "ref_hero_3q_front.jpg (1344x756)",
+      "ref_view1_front.jpg (1344x756)",
+      "ref_view2_side.jpg (1344x756)",
+      "ref_view3_rear.jpg (1344x756)",
+      "ref_view4_3q_rear.jpg (1344x756)"
+    ]
+  },
+  "overall": {
+    "length_m": 4.392,
+    "nominal_length_m": 4.412,
+    "width_body_m": 1.895,
+    "half_width_m": 0.9475,
+    "width_with_mirrors_m": 1.98,
+    "mirror_half_width_m": 0.99,
+    "height_m": 1.249,
+    "nominal_height_m": 1.225,
+    "wheelbase_m": 2.575,
+    "front_overhang_m": 0.98,
+    "rear_overhang_m": 0.837,
+    "front_axle_y_m": 1.2875,
+    "rear_axle_y_m": -1.2875,
+    "y_front_m": 2.2675,
+    "y_rear_m": -2.1245,
+    "ground_clearance_rocker_m": 0.118,
+    "front_splitter_z_m": 0.102,
+    "nose_bumper_tip_z_m": 0.285,
+    "hood_lead_z_m": 0.505,
+    "ducktail_tip_z_m": 0.905,
+    "roof_half_width_m": 0.505
+  },
+  "photo_cross_checks": {
+    "blueprint_side_ratios": {
+      "length_px": 708,
+      "height_px": 202,
+      "L_over_H": 3.505,
+      "WB_over_L": 0.596,
+      "FO_over_L": 0.219,
+      "RO_over_L": 0.185
+    },
+    "studio_side_pixels": {
+      "nose_x": 91,
+      "tail_x": 1251,
+      "roof_apex_row": 245.5,
+      "floor_row": 592.5,
+      "front_wheel_cx": 336.5,
+      "rear_wheel_cx": 1050.5,
+      "wheelbase_px": 714.0,
+      "front_tire_radius_px": 94.25,
+      "rear_tire_radius_px": 95.0,
+      "rim_outer_radius_px": 78.5,
+      "rim_to_tire_ratio": 0.831,
+      "front_arch_gap_mm": 37,
+      "rear_arch_gap_mm": 41,
+      "scale_z_mm_per_px": 3.5303,
+      "scale_wb_mm_per_px": 3.6064,
+      "FO_over_WB": 0.344,
+      "RO_over_WB": 0.281
+    },
+    "studio_front_ratios": {
+      "body_width_px": 685,
+      "height_px": 440,
+      "W_over_H": 1.557,
+      "spec_W_over_H": 1.547,
+      "roof_width_m": 1.007,
+      "mirror_tips_aligned_near_fender_m": 1.98
+    },
+    "studio_rear_ratios": {
+      "body_width_px": 711,
+      "height_px": 443,
+      "W_over_H": 1.605,
+      "roof_width_m": 0.997,
+      "exhaust_dia_m": 0.104,
+      "exhaust_cx_m": 0.458,
+      "exhaust_cz_m": 0.309
+    }
+  },
+  "wheels_and_arches": {
+    "front": {
+      "axle_y": 1.2875,
+      "track_half_x": 0.79,
+      "tire_outer_radius": 0.348,
+      "tire_width": 0.245,
+      "tire_outer_x": 0.9125,
+      "rim_outer_radius": 0.289,
+      "rotor_radius": 0.212,
+      "arch_cutout_radius": 0.378,
+      "arch_lip_top_z": 0.726,
+      "caliper_side": "-Y (rearward edge of front rotor, 3 o'clock viewed from -X)"
+    },
+    "rear": {
+      "axle_y": -1.2875,
+      "track_half_x": 0.795,
+      "tire_outer_radius": 0.352,
+      "tire_width": 0.295,
+      "tire_outer_x": 0.9425,
+      "rim_outer_radius": 0.289,
+      "rotor_radius": 0.204,
+      "arch_cutout_radius": 0.382,
+      "arch_lip_top_z": 0.734,
+      "caliper_side": "+Y (forward edge of rear rotor, 9 o'clock viewed from -X)"
+    },
+    "arch_lip_return_thickness_m": 0.025
+  },
+  "planform_half_width_stations_y_hw": [
+    [-2.1245, 0.560],
+    [-2.060, 0.725],
+    [-1.970, 0.835],
+    [-1.820, 0.905],
+    [-1.650, 0.935],
+    [-1.480, 0.944],
+    [-1.2875, 0.9475],
+    [-1.080, 0.944],
+    [-0.900, 0.934],
+    [-0.720, 0.918],
+    [-0.540, 0.900],
+    [-0.350, 0.892],
+    [-0.100, 0.890],
+    [0.150, 0.892],
+    [0.400, 0.896],
+    [0.650, 0.903],
+    [0.900, 0.916],
+    [1.100, 0.924],
+    [1.2875, 0.928],
+    [1.490, 0.924],
+    [1.680, 0.912],
+    [1.860, 0.875],
+    [2.020, 0.800],
+    [2.150, 0.675],
+    [2.240, 0.505],
+    [2.2875, 0.330]
+  ],
+  "side_center_top_profile_y_z": [
+    [-2.1245, 0.480],
+    [-2.075, 0.680],
+    [-2.020, 0.835],
+    [-1.980, 0.905],
+    [-1.820, 0.895],
+    [-1.620, 0.920],
+    [-1.400, 0.985],
+    [-1.150, 1.060],
+    [-0.900, 1.135],
+    [-0.720, 1.175],
+    [-0.500, 1.202],
+    [-0.300, 1.218],
+    [-0.100, 1.225],
+    [0.120, 1.220],
+    [0.320, 1.208],
+    [0.450, 1.192],
+    [0.620, 1.105],
+    [0.800, 0.990],
+    [0.970, 0.880],
+    [1.150, 0.842],
+    [1.400, 0.785],
+    [1.650, 0.718],
+    [1.880, 0.635],
+    [2.060, 0.555],
+    [2.200, 0.455],
+    [2.270, 0.330]
+  ],
+  "component_bboxes": {
+    "headlight": {
+      "abs_x": [0.515, 0.855],
+      "y": [1.340, 1.985],
+      "z": [0.435, 0.725],
+      "note": "Swept oblique dual-DRL teardrop housing flush on front fender crests"
+    },
+    "hood_vent": {
+      "abs_x": [0.300, 0.610],
+      "y": [1.060, 1.620],
+      "z": [0.715, 0.845],
+      "note": "Twin boomerang recessed extractor vents between hood deck and headlights"
+    },
+    "center_grille": {
+      "abs_x": [0.000, 0.470],
+      "y": [2.100, 2.268],
+      "z": [0.155, 0.360],
+      "note": "Wide trapezoidal grille with 4 horizontal slats, 2 vertical dividers, 2 symmetric radar pods at X=+-0.285"
+    },
+    "front_side_intake": {
+      "abs_x": [0.460, 0.815],
+      "y": [1.920, 2.220],
+      "z": [0.150, 0.375],
+      "note": "Triangular/trapezoidal outer bumper scoops with gloss-black aero winglets"
+    },
+    "front_splitter": {
+      "abs_x": [0.000, 0.905],
+      "y": [1.730, 2.2875],
+      "z": [0.102, 0.148],
+      "note": "Satin carbon blade slightly proud of chin with raised center and upturned outer endplates"
+    },
+    "windshield": {
+      "abs_x": [0.000, 0.720],
+      "y": [0.420, 0.985],
+      "z": [0.875, 1.198]
+    },
+    "roof_canopy": {
+      "abs_x": [0.000, 0.565],
+      "y": [-0.820, 0.440],
+      "z": [1.140, 1.225]
+    },
+    "rear_glass": {
+      "abs_x": [0.000, 0.445],
+      "y": [-1.620, -0.800],
+      "z": [0.920, 1.158]
+    },
+    "cpillar_louvers": {
+      "abs_x": [0.415, 0.565],
+      "y": [-1.500, -0.860],
+      "z": [0.945, 1.150],
+      "slots": 4
+    },
+    "side_window": {
+      "abs_x": [0.510, 0.785],
+      "y": [-0.760, 0.800],
+      "z": [0.855, 1.158],
+      "b_pillar_y_bottom": -0.240,
+      "b_pillar_y_top": -0.170
+    },
+    "side_intake": {
+      "abs_x": [0.745, 0.920],
+      "y": [-0.850, -0.440],
+      "z": [0.585, 0.920],
+      "note": "Iconic oval-D side air intake with gloss-black rim collar and 2 swept carbon guide vanes"
+    },
+    "side_skirt": {
+      "abs_x": [0.740, 0.915],
+      "y": [-0.905, 0.905],
+      "z": [0.118, 0.305],
+      "note": "Rising dark carbon rocker wedge sweeping up toward rear wheel arch"
+    },
+    "door_handle": {
+      "abs_x": [0.835, 0.892],
+      "y": [-0.475, -0.325],
+      "z": [0.770, 0.808]
+    },
+    "wing_mirror": {
+      "abs_x": [0.760, 0.990],
+      "y": [0.490, 0.690],
+      "z": [0.825, 0.945]
+    },
+    "cpillar_accent": {
+      "abs_x": [0.640, 0.720],
+      "y": [-0.935, -0.805],
+      "z": [0.960, 1.030],
+      "note": "Tiny dark inset triangular/trapezoidal accent behind teardrop side window"
+    },
+    "ducktail": {
+      "abs_x": [0.000, 0.820],
+      "y": [-2.015, -1.780],
+      "z": [0.865, 0.912]
+    },
+    "upper_rear_trim_bar": {
+      "abs_x": [0.000, 0.560],
+      "y": [-2.035, -1.965],
+      "z": [0.830, 0.862]
+    },
+    "taillight": {
+      "abs_x": [0.325, 0.855],
+      "y": [-2.025, -1.775],
+      "z": [0.710, 0.852]
+    },
+    "rear_corner_vent": {
+      "abs_x": [0.640, 0.865],
+      "y": [-2.075, -1.915],
+      "z": [0.370, 0.655]
+    },
+    "rear_diffuser": {
+      "abs_x": [0.000, 0.840],
+      "y": [-2.1245, -1.930],
+      "z": [0.115, 0.478],
+      "strake_abs_x": [0.180, 0.575]
+    },
+    "exhaust_tip": {
+      "center_abs_x": 0.460,
+      "y_exit": -2.078,
+      "y_inner": -1.920,
+      "center_z": 0.305,
+      "outer_radius": 0.054,
+      "inner_radius": 0.044
+    },
+    "rear_plate_panel": {
+      "abs_x": [0.000, 0.258],
+      "y": [-2.072, -2.040],
+      "z": [0.295, 0.415],
+      "note": "Blank solid crimson metallic rectangular alcove, zero text"
+    }
+  }
+}

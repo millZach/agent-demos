@@ -1,0 +1,32 @@
+{
+  "label": "Gemini Helium Mega Swarm (10 XHigh workers + Neon Judge)",
+  "model": "gemini-helium-swarm",
+  "harness": "antigravity-swarm",
+  "reasoning_effort": "xhigh",
+  "date": "2026-12-18",
+  "category": "video-blender",
+  "build_time_minutes": 68,
+  "hardware": "NVIDIA GeForce RTX 4060 (8 GB), Blender 5.2.1 LTS headless Cycles OPTIX",
+  "entry_html": "",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "stills/01-contact-sheet-round10.jpg",
+    "stills/02-render-hero-3q-front.jpg",
+    "stills/03-render-front.jpg",
+    "stills/04-render-side.jpg",
+    "stills/05-render-rear.jpg",
+    "stills/06-render-rear-3q.jpg",
+    "stills/07-ref-blueprint-4view.jpg",
+    "stills/08-ref-hero-3q-front.jpg",
+    "stills/09-overlay-round10.jpg",
+    "stills/10-progression-round01.jpg"
+  ],
+  "media": [],
+  "source_links": [
+    {
+      "label": "Headless Blender 5.2.1 Python source package (277 meshes, 553,539 verts)",
+      "url": "https://github.com/millZach/agent-demos/tree/main/prompts/crimson-coupe-blender-swarm/generations/gemini-helium-swarm-antigravity-swarm/src"
+    }
+  ],
+  "notes": "10-agent Gemini Helium (XHigh) headless Blender 5.2.1 LTS mega-swarm paired with an independent Gemini Neon (XHigh) visual judge. Starting from a consistent 5-view studio reference pack plus an aligned 4-view CAD orthographic blueprint (4412 × 1895 × 1225 mm, wheelbase 2575 mm), the swarm built a 277-mesh, 553,539-vertex procedural crimson mid-engine coupe from scratch in Python and iterated across 10 Cycles OPTIX render rounds (4.94 → 6.22 → 7.61 → 8.00 → 8.61 → 8.83 → 9.31 → 9.43 → 9.49 → 9.62 / 10.00 certified at full 1920×1080, 192 spp)."
+}

@@ -54,6 +54,7 @@ Built and deployed automatically via GitHub Actions on every push to `main`. Int
 | [Classic Pushrod V8 Teardown](prompts/v8-teardown/) | Procedural Blender teardown of a detailed classic American pushrod V8 engine with hundreds of animated parts. | 1 | [View Demo](https://millzach.github.io/agent-demos/prompts/v8-teardown/) |
 | [Vespera, the Floating City](prompts/vespera-floating-city/) | A single Three.js camera flight over waterfalls, along canals and around the rooftop observatory of a floating city at blue hour. | 2 | [View Demo](https://millzach.github.io/agent-demos/prompts/vespera-floating-city/) |
 | [The Moment His Feet Stop (Volcano Village Drawing)](prompts/volcano-village-drawing/) | 4K procedural JavaScript dry-media canvas illustration of a lone courier halting above a volcano-lit village. | 2 | [View Demo](https://millzach.github.io/agent-demos/prompts/volcano-village-drawing/) |
+| [Voxel Manhattan](prompts/voxel-manhattan/) | > Okay, I want you to create a full voxel version of Minecraft with the highest possible graphics you can. Use shaders, use everything in your capability to mak | 1 | [View Demo](https://millzach.github.io/agent-demos/prompts/voxel-manhattan/) |
 | [Wrong Turn](prompts/wrong-turn/) | A pilot and his robot co-pilot fall into a drop of coffee and come out in five other dimensions, each built from their own bodies. A 53-second Blender film written entirely in Python. | 1 | [View Demo](https://millzach.github.io/agent-demos/prompts/wrong-turn/) |
 <!-- CATALOG:END -->
 

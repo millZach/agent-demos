@@ -1,0 +1,32 @@
+{
+  "label": "Gemini Helium (xhigh)",
+  "model": "gemini-helium",
+  "harness": "antigravity",
+  "reasoning_effort": "xhigh",
+  "date": "2026-12-18",
+  "category": "3d-webgl",
+  "build_time_minutes": null,
+  "hardware": "NVIDIA GeForce RTX 5070 Laptop GPU, headless Chrome (ANGLE D3D11)",
+  "entry_html": "app/index.html",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "stills/01-walkthrough-minecraft.jpg",
+    "stills/02-minecraft-valley.jpg",
+    "stills/03-hudson-reveal.jpg",
+    "stills/04-manhattan-golden.jpg",
+    "stills/05-central-park.jpg",
+    "stills/06-brooklyn-bridge.jpg",
+    "stills/07-grand-central-portal.jpg",
+    "stills/08-grand-central-concourse.jpg",
+    "stills/09-subway-station.jpg",
+    "stills/10-xray-subway-cutaway.jpg",
+    "stills/11-midnight-manhattan.jpg"
+  ],
+  "source_links": [
+    {
+      "label": "WebGL2 Three.js application source",
+      "url": "https://github.com/millZach/agent-demos/tree/main/prompts/voxel-manhattan/generations/gemini-helium-antigravity/app"
+    }
+  ],
+  "notes": "Self-contained WebGL2 voxel engine (~1.94M voxels, 912 chunks, 550K culled faces) with procedural 16x8 PBR atlas, GGX + Vogel PCF shadows, 3D BFS sky/block light, Grand Central interior, working 5-train subway with X-ray cutaway, playable Minecraft walk/fly/edit mode, and a 7-chapter guided walkthrough."
+}

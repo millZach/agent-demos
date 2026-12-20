@@ -35,7 +35,7 @@ A fingerboard game in the browser. One realistic hand rides a small board round 
 
 All in headless Edge on a Windows laptop, with scripted touches on the built showcase site (2026-12-19). The scripts are in `source/tools/`.
 
-- 124 checks pass on the build with the repaired rails: menus, a ride and a combo in each look, picking and doing goals, replay and saving both kinds of clip, music. Phone sizes 844x390 and 390x844. Two failed on the first run and pass since the test scripts were made steadier: one compared positions while the board was still rolling, the other missed one swipe right after taking a picture, and that miss did not come back in 15 more rides.
+- 124 checks pass on the build with the repaired rails: menus, a ride and a combo in each look, picking and doing goals, replay and saving both kinds of clip, music. Phone sizes 844x390 and 390x844. Two failed on the first run and pass since the test scripts were made steadier: one compared positions while the board was still rolling (or doing the kickflip the menu shows every nine seconds), the other missed one swipe right after taking a picture, and that miss did not come back in 15 more rides.
 - Frame times: median 16.7 ms, worst 17.0 ms.
 - Every one of the 24 goals can be done, and no goal in the test was ticked by a wrong trick (`goalcheck.mjs`).
 - Replay cameras over 463 combos of random play, 926 films: inside something 0.01% of the time, board hidden 0.16%, never out of the picture (`filmcheck.mjs`).

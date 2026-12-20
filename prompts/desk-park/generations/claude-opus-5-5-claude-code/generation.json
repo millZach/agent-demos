@@ -10,6 +10,7 @@
   "entry_html": "index.html",
   "thumbnail": "thumbnail.jpg",
   "stills": [
+    "stills/menu.jpg",
     "stills/day.jpg",
     "stills/night.jpg",
     "stills/skate-video.jpg",

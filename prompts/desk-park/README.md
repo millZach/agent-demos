@@ -3,6 +3,8 @@
 **Category:** `3d-webgl`  
 **Summary:** Playable Three.js fingerboard game: one realistic hand rides a small board round a skate park on a desk, in three looks, with goals, combos and replays you can save as video.
 
+**Play it:** https://millzach.github.io/agent-demos/desk-park/ (phone held sideways, or a desktop with a keyboard)
+
 ## Prompt
 
 Read the exact prompt given to every model in [`prompt.md`](prompt.md).

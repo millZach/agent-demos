@@ -70,6 +70,12 @@ jobs:
             cp "$films/$title.mp4" "$films/$title-silent.mp4" _site/
           done
 
+      - name: Publish the Desk Park short link
+        run: |
+          demo=prompts/desk-park/generations/claude-opus-5-5-claude-code
+          cp -R "_site/$demo" _site/desk-park
+          cp "$demo/thumbnail.jpg" _site/desk-park/cover.jpg
+
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v6
 

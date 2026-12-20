@@ -195,8 +195,11 @@ if (script === 'combo') {
   for (let i = 0; i < 40; i++) { const bal = await page.evaluate(() => __fb.skater.rail?.bal ?? null); if (bal === null) break; await move({ 1: [200 - Math.max(-1, Math.min(1, bal * 1.6)) * 60, 250] }, 16, 1); } // the thumb keeps it upright
   await move({ 1: [200, 250] }, 20, 1);
   ok('thumb still down off the end: manual', await until((g) => g.state === 'manual', 1500)); await wait(80); await shot('c3_manual');
-  await up(2); await wait(30); await down(2, 640, 200); await move({ 2: [642, 262] }, 50, 4);
-  const f = await until((g) => /Shove-it/.test(g.names), 1500); ok('swipe down: shove-it in the same combo', f); await shot('c4_combo'); if (f) console.log('      ' + f.names + ' | ' + f.pts + ' ' + f.mult);
+  // the picture just taken can hold the browser up, and a swipe that arrives late is a slow drag to the game: wait for even frames first, and say how fast the swipe was (SWIPE_MS=600 shows what a slow one does)
+  await page.evaluate(() => new Promise((done) => { let was = performance.now(), n = 0; const t0 = was, f = (now) => { n = now - was < 22 ? n + 1 : 0; was = now; n >= 4 || now - t0 > 600 ? done() : requestAnimationFrame(f); }; requestAnimationFrame(f); }));
+  await page.evaluate(() => { window.__swipe = []; addEventListener('pointermove', (e) => { if (e.clientX > innerWidth / 2) __swipe.push([performance.now(), e.clientY]); }, { capture: true, passive: true }); });
+  await up(2); await wait(30); await down(2, 640, 200); await move({ 2: [642, 262] }, Number(process.env.SWIPE_MS || 50), 4);
+  const f = await until((g) => /Shove-it/.test(g.names), 1500), sw = await page.evaluate(() => __swipe), fast = sw.length > 1 ? (sw.at(-1)[1] - sw[0][1]) / (sw.at(-1)[0] - sw[0][0]) : 0; ok('swipe down: shove-it in the same combo', f); console.log(`      swipe at ${fast.toFixed(2)} pixels a ms, the game wants more than 0.2`); await shot('c4_combo'); if (f) console.log('      ' + f.names + ' | ' + f.pts + ' ' + f.mult);
   await up(2); await up(1);
   const b = await until((g) => !g.open && g.total > 0, 6000); ok('combo banked' + (b ? ': ' + b.bank + ', total ' + b.total : ''), b); await wait(150); await shot('c5_bank');
   console.log('      events: ' + (await page.evaluate(() => window.__seen)).join(' | '));

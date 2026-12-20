@@ -28,17 +28,24 @@ A fingerboard game in the browser. One realistic hand rides a small board round 
 - **Riding.** `src/skate.js`: free roaming over the height map with help built in (low kerbs are hopped, a held thumb pops at the right distance, near misses of a rail are lined up).
 - **Replay and clips.** The game records the board and every bone of the hand, plays rows back through new cameras with slow motion, and renders the film again at 1080p60 with WebCodecs and a small MP4 writer. Browsers without it film the canvas.
 - **Sound.** Effects from ElevenLabs, five original songs from ElevenLabs Music with words written for the game. The prompts and words are in `source/audio/`. No band was named in a prompt.
+- **Highlight film.** `highlight.mp4`, 20 seconds: ten scripted rides in the real game, rendered frame by frame through its replay cameras and cut on the beats of the last chorus of "Gravity Owes Me One". The board sounds are the game's own. `source/tools/highlight.mjs` films it, `highlight_sound.mjs` mixes it, `highlight_assemble.sh` joins them.
 - The page is plain ES modules with no build step. `assets.json` only lists the files, so a static-site tool can find them all.
 
 ## Checks
 
 All in headless Edge on a Windows laptop, with scripted touches on the built showcase site (2026-12-19). The scripts are in `source/tools/`.
 
-- 124 checks, none failed: menus, a ride and a combo in each look, picking and doing goals, replay and saving both kinds of clip, music. Phone sizes 844x390 and 390x844.
+- 124 checks pass on the build with the repaired rails: menus, a ride and a combo in each look, picking and doing goals, replay and saving both kinds of clip, music. Phone sizes 844x390 and 390x844. Two failed on the first run and pass since the test scripts were made steadier: one compared positions while the board was still rolling, the other missed one swipe right after taking a picture, and that miss did not come back in 15 more rides.
 - Frame times: median 16.7 ms, worst 17.0 ms.
 - Every one of the 24 goals can be done, and no goal in the test was ticked by a wrong trick (`goalcheck.mjs`).
-- Replay cameras over 314 combos of random play, 628 films: inside something in 1 frame, board hidden 0.35% of the time, out of the picture 0.04% (`filmcheck.mjs`).
+- Replay cameras over 463 combos of random play, 926 films: inside something 0.01% of the time, board hidden 0.16%, never out of the picture (`filmcheck.mjs`).
+- 42 minutes of random play: the board never got stuck and never fell through anything (`soak.mjs`). 47,112 starting poses round the three repaired pieces: it could ride away from every one (`wedgesweep.mjs`).
 - A 4.5 second combo becomes a 1080p60 clip in about 3 seconds, 11 MB.
+
+## Changes after the first release
+
+- **Rails on stairs.** The handrail on the big stairs, the ledge beside it and the rail on the four stair sloped less than their steps, so their top ends sank into them. They now follow the steps and start above the top one. `source/tools/railclear.py` measures the gap under every rail and ledge in the park.
+- "Grind the stair rail" now counts on an ordinary ride down that rail. Before, the grind was a little shorter than the goal asked for.
 
 ## Known limits
 

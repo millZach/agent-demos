@@ -334,12 +334,11 @@ def towards(a, b):
 
 
 def rail(name, y, a, b, top_a, top_b, surface, ground, radius=0.0022, posts=3, **_):
-    """Round bar from a to b, its top at top_a and top_b above y. Posts go down to whatever ground(x, z) says is there."""
+    """Round bar from a to b, its top at top_a and top_b above y. Posts (how many, or how far along each stands) go down to whatever ground(x, z) says is there."""
     rod(name, (*a, y + top_a - radius), (*b, y + top_b - radius), radius, sides=16, solid=True, surface=surface)
-    turn, _n = towards(a, b)
+    turn, n = towards(a, b)
     side = (math.sin(math.radians(turn)), math.cos(math.radians(turn)))
-    for k in range(posts):
-        t = 0.07 + 0.86 * (k / (posts - 1)) if posts > 1 else 0.5
+    for k, t in enumerate([0.07 + 0.86 * k / (posts - 1) for k in range(posts)] if isinstance(posts, int) else [at / n for at in posts]):
         x, z = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
         floor = min(ground(x + s * side[0] * 0.007, z + s * side[1] * 0.007) for s in (-1, 1))
         top = y + top_a + (top_b - top_a) * t - radius

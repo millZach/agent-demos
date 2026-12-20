@@ -7,15 +7,15 @@ import { earned } from './decks.js';
 // off: something to jump off (x0, x1, z0, z1): the board leaves the ground on it and lands clear of it.
 const SPOTS = {
   stairs: { mark: [-0.03, 0.39], gap: 'Four Stair' },
-  handrail: { mark: [-0.03, 0.39], rail: [-0.029, 0.265] },
+  handrail: { mark: [-0.03, 0.39], rail: [-0.031, 0.265] },
   curb: { mark: [-0.05, 0.505], rail: [-0.05, 0.455] },
   flat: { mark: [0.65, 0.505], rail: [0.65, 0.455] },
   pyramid: { mark: [-0.42, 0.378], gap: 'Over the Pyramid' },
   laptop: { mark: [-0.27, -0.03], off: [-0.43, -0.1, -0.29, -0.06] },
   table: { mark: [1.06, -0.32], gap: 'Desk to Table' },
   set: { mark: [0.64, -0.35], gap: 'Big Set' },
-  setrail: { mark: [0.64, -0.35], rail: [0.42, -0.354] },
-  setledge: { mark: [0.64, -0.35], rail: [0.558, -0.353] },
+  setrail: { mark: [0.64, -0.35], rail: [0.42, -0.333] },
+  setledge: { mark: [0.64, -0.35], rail: [0.558, -0.3335] },
   sill: { mark: [0.275, -0.5], gap: 'Sill Drop' },
   sillledge: { mark: [-0.23, -0.53], rail: [-0.23, -0.468] },
   keyboard: { mark: [-0.18, -0.6], box: [-0.36, 0, -0.78, -0.62] },

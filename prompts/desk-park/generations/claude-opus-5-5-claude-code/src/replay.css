@@ -1,0 +1,51 @@
+/* The replay page of the menu. See replayview.js. */
+#menu .film { display: none; position: absolute; inset: 0; text-shadow: 0 1px 8px rgba(0, 0, 0, .75), 0 1px 2px rgba(0, 0, 0, .6); }
+#menu.filming .film { display: block; }
+#menu.filming :is(h1, .song, .pick, .wall) { display: none; }
+body.menu:has(#menu.filming) #hud .mute { visibility: hidden; }
+#menu .film > *, #menu .film .foot { position: absolute; }
+#menu .film .tap { inset: 0; }
+#menu .film .tap:focus-visible { outline-offset: -6px; }
+#menu .film .back { left: calc(var(--l) - 10px); top: calc(var(--t) - 6px); }
+#menu .film .which { right: var(--r); top: calc(var(--t) - 4px); display: flex; gap: 4px; font-size: 18px; font-weight: 600; }
+#menu .film .which button { padding: 10px 12px; text-shadow: 0 0 6px #15130f, 0 0 3px #15130f, 0 1px 2px #15130f; }
+#menu .film .which b { margin-left: 4px; }
+#menu .film .which [aria-checked=true] { box-shadow: inset 0 -3px 0 var(--accent); }
+#menu .film .which [hidden] { display: none; }
+#menu .film .none { display: none; left: 0; right: 0; top: 45%; text-align: center; font-size: 22px; font-weight: 600; pointer-events: none; }
+#menu .film.empty { background: rgba(13, 15, 20, .55); } #menu .film.empty .none { display: block; } #menu .film.empty :is(.which, .foot, .tap) { display: none; }
+#menu .film .angle { left: 0; right: 0; top: 38%; text-align: center; font-size: 30px; font-weight: 700; pointer-events: none; opacity: 0; }
+#menu .film .angle.on { animation: said 1.3s; }
+@keyframes said { 0%, 60% { opacity: 1; } }
+
+#menu .film .foot { left: var(--l); right: var(--r); bottom: var(--b); pointer-events: none; display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 0 24px; }
+#menu .film .foot > * { pointer-events: auto; }
+#menu .film .names, #menu .film .saves span { text-shadow: 0 0 6px #15130f, 0 0 3px #15130f, 0 1px 2px #15130f; }
+#menu .film .names { font-size: 18px; font-weight: 600; line-height: 1.2; pointer-events: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; align-self: center; }
+#menu .film .saves { display: flex; gap: 10px; align-items: center; font-size: 18px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#menu .film .saves button, #menu .film .ready :is(button, a), #menu .film .stop { padding: 11px 16px 12px; line-height: 1; border-radius: 7px; background: #fdf6e6; color: #1d1a16; font-weight: 700; text-shadow: none; text-decoration: none; }
+/* the film as a strip: one piece for every shot */
+#menu .film .bar { grid-column: 1 / -1; grid-row: 2; display: flex; gap: 4px; padding: 14px 0 0; cursor: pointer; touch-action: none; }
+#menu .film .bar i { height: 6px; border-radius: 3px; background: rgba(253, 246, 230, .38); overflow: hidden; min-width: 4px; box-shadow: 0 1px 4px rgba(0, 0, 0, .4); }
+#menu .film .bar em { display: block; height: 100%; background: var(--accent); transform-origin: 0 0; transform: scaleX(0); }
+
+/* while a clip is being made, and when it is there */
+#menu .film :is(.work, .ready) { display: none; inset: 0; align-content: center; justify-items: center; gap: 16px; background: rgba(13, 15, 20, .62); font-size: 18px; text-align: center; }
+#menu .film.working .work, #menu .film.finished .ready { display: grid; }
+#menu .film.working .work { background: linear-gradient(transparent 55%, rgba(13, 15, 20, .75)); align-content: end; padding-bottom: calc(var(--b) + 4px); }
+#menu .film:is(.working, .finished) :is(.back, .which, .foot, .tap, .angle) { display: none; }
+#menu .film :is(.work, .ready) > b { font-size: 26px; font-weight: 700; }
+#menu .film .work i { width: min(420px, 70vw); height: 8px; border-radius: 4px; background: rgba(253, 246, 230, .3); overflow: hidden; }
+#menu .film .work em { display: block; height: 100%; background: var(--accent); transform-origin: 0 0; }
+#menu .film .ready div { display: flex; gap: 12px; align-items: center; margin-top: 6px; }
+#menu .film .ready :is(button, a) { font-size: 22px; } #menu .film .ready .share { background: var(--accent); color: var(--ink); } #menu .film .ready [hidden] { display: none; }
+#menu .film .ready .done { background: none; color: inherit; }
+/* a clip has a shape of its own: the whole of it shows while it is drawn */
+body.filmed #c { object-fit: contain; background: #0d0f14; }
+
+
+@media (orientation: portrait) {
+  #menu .film .which { left: var(--l); right: auto; top: calc(var(--t) + 40px); margin-left: -12px; }
+  #menu .film .foot { grid-template-columns: 1fr; gap: 12px; } #menu .film .names { white-space: normal; } #menu .film .bar { grid-row: auto; padding-top: 4px; }
+  #menu .film .saves button { flex: 1; }
+}

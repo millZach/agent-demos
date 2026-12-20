@@ -1,0 +1,505 @@
+[
+ {
+  "name": "flat kickflip",
+  "start": [
+   0.3,
+   0.36,
+   90
+  ],
+  "phases": [
+   {
+    "secs": 0.25
+   },
+   {
+    "secs": 0.8,
+    "flick": "kickflip"
+   }
+  ],
+  "expect": [
+   "pop",
+   "land",
+   "Kickflip"
+  ]
+ },
+ {
+  "name": "flat heelflip",
+  "start": [
+   0.3,
+   0.36,
+   90
+  ],
+  "phases": [
+   {
+    "secs": 0.25
+   },
+   {
+    "secs": 0.8,
+    "flick": "heelflip"
+   }
+  ],
+  "expect": [
+   "pop",
+   "land",
+   "Heelflip"
+  ]
+ },
+ {
+  "name": "flat shove-it",
+  "start": [
+   0.3,
+   0.36,
+   90
+  ],
+  "phases": [
+   {
+    "secs": 0.25
+   },
+   {
+    "secs": 0.8,
+    "flick": "shove"
+   }
+  ],
+  "expect": [
+   "pop",
+   "land",
+   "Shove-it"
+  ]
+ },
+ {
+  "name": "flat 360 flip",
+  "start": [
+   0.3,
+   0.36,
+   90
+  ],
+  "phases": [
+   {
+    "secs": 0.25
+   },
+   {
+    "secs": 0.8,
+    "flick": "tre"
+   }
+  ],
+  "expect": [
+   "pop",
+   "land",
+   "360 flip"
+  ]
+ },
+ {
+  "name": "handrail 50-50",
+  "start": [
+   0.15,
+   0.22,
+   90
+  ],
+  "phases": [
+   {
+    "secs": 1.6,
+    "hold": true
+   }
+  ],
+  "expect": [
+   "pop",
+   "Ollie",
+   "50-50",
+   "grindEnd"
+  ]
+ },
+ {
+  "name": "curb boardslide",
+  "start": [
+   -0.12,
+   0.375,
+   90
+  ],
+  "phases": [
+   {
+    "secs": 0.42,
+    "hold": true
+   },
+   {
+    "secs": 0.75,
+    "hold": true,
+    "steer": 0.9
+   },
+   {
+    "secs": 0.8
+   }
+  ],
+  "expect": [
+   "pop",
+   "Ollie",
+   "Boardslide",
+   "grindEnd"
+  ]
+ },
+ {
+  "name": "curb boardslide right",
+  "start": [
+   -0.12,
+   0.375,
+   90
+  ],
+  "phases": [
+   {
+    "secs": 0.42,
+    "hold": true
+   },
+   {
+    "secs": 0.75,
+    "hold": true,
+    "steer": -0.9
+   },
+   {
+    "secs": 0.8
+   }
+  ],
+  "expect": [
+   "pop",
+   "Ollie",
+   "Boardslide",
+   "grindEnd"
+  ]
+ },
+ {
+  "name": "handrail 5-0",
+  "start": [
+   0.15,
+   0.22,
+   90
+  ],
+  "phases": [
+   {
+    "secs": 1.6,
+    "hold": true,
+    "lean": -1,
+    "throttle": 0.6
+   }
+  ],
+  "expect": [
+   "pop",
+   "Ollie",
+   "5-0",
+   "grindEnd"
+  ]
+ },
+ {
+  "name": "handrail nosegrind",
+  "start": [
+   0.15,
+   0.22,
+   90
+  ],
+  "phases": [
+   {
+    "secs": 1.6,
+    "hold": true,
+    "lean": 1
+   }
+  ],
+  "expect": [
+   "pop",
+   "Ollie",
+   "Nosegrind",
+   "grindEnd"
+  ]
+ },
+ {
+  "name": "kickflip onto the flat rail",
+  "start": [
+   0.8,
+   0.375,
+   90
+  ],
+  "phases": [
+   {
+    "secs": 0.36
+   },
+   {
+    "secs": 1.4,
+    "flick": "kickflip"
+   }
+  ],
+  "expect": [
+   "Kickflip",
+   "50-50",
+   "grindEnd"
+  ]
+ },
+ {
+  "name": "curb, pop off, back down",
+  "start": [
+   -0.12,
+   0.375,
+   90
+  ],
+  "phases": [
+   {
+    "secs": 0.9,
+    "hold": true
+   },
+   {
+    "secs": 1.0,
+    "pop": 0.6
+   }
+  ],
+  "expect": [
+   "Ollie",
+   "50-50",
+   "pop",
+   "Ollie"
+  ]
+ },
+ {
+  "name": "ollie to manual, pop out with a shove-it",
+  "start": [
+   0.52,
+   0.3,
+   0
+  ],
+  "phases": [
+   {
+    "secs": 0.4
+   },
+   {
+    "secs": 0.9,
+    "pop": 0.8,
+    "hold": true
+   },
+   {
+    "secs": 0.8,
+    "flick": "shove"
+   }
+  ],
+  "expect": [
+   "Ollie",
+   "manual",
+   "manualEnd",
+   "Shove-it"
+  ]
+ },
+ {
+  "name": "manual held too long drops by itself",
+  "start": [
+   0.8,
+   -0.07,
+   90
+  ],
+  "phases": [
+   {
+    "secs": 0.1
+   },
+   {
+    "secs": 4.2,
+    "pop": 0.5,
+    "hold": true,
+    "throttle": 0.3
+   }
+  ],
+  "expect": [
+   "manual",
+   "manualEnd"
+  ]
+ },
+ {
+  "name": "handrail then manual",
+  "start": [
+   0.15,
+   0.22,
+   90
+  ],
+  "phases": [
+   {
+    "secs": 2.2,
+    "hold": true
+   }
+  ],
+  "expect": [
+   "50-50",
+   "grindEnd",
+   "manual"
+  ]
+ },
+ {
+  "name": "flat rail with no thumb: stops or turns off, never grinds",
+  "start": [
+   0.8,
+   0.375,
+   90
+  ],
+  "phases": [
+   {
+    "secs": 2.0
+   }
+  ],
+  "expect": [],
+  "never": [
+   "50-50",
+   "fall",
+   "bail"
+  ]
+ },
+ {
+  "name": "square into the side of the box: turns itself off it",
+  "start": [
+   0.12,
+   0.4,
+   0
+  ],
+  "phases": [
+   {
+    "secs": 3.0
+   }
+  ],
+  "expect": []
+ },
+ {
+  "name": "from the real start onto the handrail, thumb down at 0.6 s",
+  "start": [
+   0.55,
+   0.21,
+   90
+  ],
+  "phases": [
+   {
+    "secs": 0.6
+   },
+   {
+    "secs": 2.6,
+    "hold": true
+   }
+  ],
+  "expect": [
+   "50-50",
+   "grindEnd"
+  ]
+ },
+ {
+  "name": "from the real start onto the handrail, thumb down at 0.7 s",
+  "start": [
+   0.55,
+   0.21,
+   90
+  ],
+  "phases": [
+   {
+    "secs": 0.7
+   },
+   {
+    "secs": 2.6,
+    "hold": true
+   }
+  ],
+  "expect": [
+   "50-50",
+   "grindEnd"
+  ]
+ },
+ {
+  "name": "from the real start onto the handrail, thumb down at 0.8 s",
+  "start": [
+   0.55,
+   0.21,
+   90
+  ],
+  "phases": [
+   {
+    "secs": 0.8
+   },
+   {
+    "secs": 2.6,
+    "hold": true
+   }
+  ],
+  "expect": [
+   "50-50",
+   "grindEnd"
+  ]
+ },
+ {
+  "name": "curb slide of 0.2 s, off the end into a manual",
+  "start": [
+   -0.12,
+   0.375,
+   90
+  ],
+  "phases": [
+   {
+    "secs": 0.75,
+    "hold": true
+   },
+   {
+    "secs": 0.2,
+    "hold": true,
+    "steer": 0.9
+   },
+   {
+    "secs": 1.0,
+    "hold": true
+   }
+  ],
+  "expect": [
+   "Boardslide",
+   "grindEnd",
+   "manual"
+  ]
+ },
+ {
+  "name": "curb slide of 0.35 s, off the end into a manual",
+  "start": [
+   -0.12,
+   0.375,
+   90
+  ],
+  "phases": [
+   {
+    "secs": 0.75,
+    "hold": true
+   },
+   {
+    "secs": 0.35,
+    "hold": true,
+    "steer": 0.9
+   },
+   {
+    "secs": 1.0,
+    "hold": true
+   }
+  ],
+  "expect": [
+   "Boardslide",
+   "grindEnd",
+   "manual"
+  ]
+ },
+ {
+  "name": "curb slide of 0.5 s, off the end into a manual",
+  "start": [
+   -0.12,
+   0.375,
+   90
+  ],
+  "phases": [
+   {
+    "secs": 0.75,
+    "hold": true
+   },
+   {
+    "secs": 0.5,
+    "hold": true,
+    "steer": 0.9
+   },
+   {
+    "secs": 1.0,
+    "hold": true
+   }
+  ],
+  "expect": [
+   "Boardslide",
+   "grindEnd",
+   "manual"
+  ]
+ }
+]

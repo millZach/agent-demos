@@ -1,0 +1,95 @@
+{
+ "pop": {
+  "files": [
+   "pop_1.mp3",
+   "pop_2.mp3",
+   "pop_3.mp3"
+  ]
+ },
+ "land": {
+  "files": [
+   "land_1.mp3",
+   "land_2.mp3",
+   "land_3.mp3"
+  ]
+ },
+ "land_ply": {
+  "files": [
+   "land_ply_1.mp3",
+   "land_ply_2.mp3"
+  ]
+ },
+ "grind_on": {
+  "files": [
+   "grind_on_1.mp3",
+   "grind_on_2.mp3"
+  ]
+ },
+ "catch": {
+  "files": [
+   "catch_1.mp3"
+  ]
+ },
+ "bail": {
+  "files": [
+   "bail_1.mp3",
+   "bail_2.mp3"
+  ]
+ },
+ "wheels": {
+  "files": [
+   "wheels_1.mp3"
+  ]
+ },
+ "mark": {
+  "files": [
+   "mark_1.mp3",
+   "mark_2.mp3"
+  ]
+ },
+ "roll_wood": {
+  "files": [
+   "roll_wood.mp3"
+  ],
+  "loop": [
+   0.1,
+   3.5
+  ]
+ },
+ "roll_ply": {
+  "files": [
+   "roll_ply.mp3"
+  ],
+  "loop": [
+   0.1,
+   3.5
+  ]
+ },
+ "grind_metal": {
+  "files": [
+   "grind_metal.mp3"
+  ],
+  "loop": [
+   0.1,
+   2.6
+  ]
+ },
+ "grind_concrete": {
+  "files": [
+   "grind_concrete.mp3"
+  ],
+  "loop": [
+   0.1,
+   1.4000000000000001
+  ]
+ },
+ "slide": {
+  "files": [
+   "slide.mp3"
+  ],
+  "loop": [
+   0.1,
+   0.9
+  ]
+ }
+}

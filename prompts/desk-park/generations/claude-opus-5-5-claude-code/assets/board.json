@@ -1,0 +1,27 @@
+{
+ "length": 0.096,
+ "width": 0.029,
+ "thickness": 0.0018,
+ "deckTop": 0.0116,
+ "deckBottom": 0.0098,
+ "truckY": 0.0246,
+ "kickStart": 0.03,
+ "kickAngleDeg": 22.0,
+ "kickRadius": 0.012,
+ "wheelRadius": 0.00375,
+ "wheelX": 0.0118,
+ "axles": {
+  "truck_f": [
+   0.0,
+   0.0258,
+   0.00375
+  ],
+  "truck_r": [
+   0.0,
+   -0.0258,
+   0.00375
+  ]
+ },
+ "concave": 0.0008,
+ "noseTipRise": 0.00629
+}

@@ -1,0 +1,16 @@
+[
+  {"name": "roll_wood", "loop": true, "secs": 4, "takes": 1, "influence": 0.5, "text": "Close-up recording of a small toy skateboard with hard plastic wheels rolling steadily across a smooth wooden desk, continuous even rolling rumble, constant speed, no bumps, no music, no voices"},
+  {"name": "roll_ply", "loop": true, "secs": 4, "takes": 1, "influence": 0.5, "text": "Close-up recording of small hard plastic wheels rolling steadily over a thin hollow plywood ramp, continuous hollow rolling rumble, constant speed, no music, no voices"},
+  {"name": "pop", "loop": false, "secs": 0.6, "takes": 3, "influence": 0.6, "text": "One single sharp snap of the tail of a small wooden toy skateboard hitting a wooden table, short dry crack, close-up, no reverb"},
+  {"name": "land", "loop": false, "secs": 0.7, "takes": 3, "influence": 0.6, "text": "A small wooden toy skateboard with plastic wheels landing flat on a wooden desk, one short solid clack with a tiny rattle of the trucks, close-up, no reverb"},
+  {"name": "land_ply", "loop": false, "secs": 0.7, "takes": 2, "influence": 0.6, "text": "A small wooden toy skateboard landing on a thin hollow plywood ramp, one short hollow knock, close-up, no reverb"},
+  {"name": "grind_metal", "loop": true, "secs": 3, "takes": 1, "influence": 0.55, "text": "Small metal skateboard trucks grinding along a thin steel rail, continuous metallic scraping slide, steady, close-up, no music"},
+  {"name": "grind_concrete", "loop": true, "secs": 3, "takes": 1, "influence": 0.55, "text": "Small metal skateboard trucks grinding along a rough concrete ledge, continuous gritty stone scrape, steady, close-up, no music"},
+  {"name": "slide_board", "loop": true, "secs": 3, "takes": 1, "influence": 0.55, "text": "A wooden skateboard deck sliding sideways along a metal rail, continuous smooth wood on metal scraping, steady, close-up, no music"},
+  {"name": "grind_on", "loop": false, "secs": 0.6, "takes": 2, "influence": 0.6, "text": "Small metal skateboard trucks landing hard onto a steel rail, one short metallic clank, close-up, no reverb"},
+  {"name": "bail", "loop": false, "secs": 1.6, "takes": 2, "influence": 0.55, "text": "A small wooden toy skateboard tumbling and clattering across a wooden desk, a few quick bounces, then it settles, close-up"},
+  {"name": "catch", "loop": false, "secs": 0.5, "takes": 2, "influence": 0.6, "text": "Two fingertips tapping down onto a small wooden board covered in grip tape, soft quick double tap, close-up, very dry"},
+  {"name": "tail_scrape", "loop": true, "secs": 3, "takes": 1, "influence": 0.55, "text": "The wooden tail of a small skateboard dragging lightly along a wooden desk, continuous light wood scrape, steady, close-up"},
+  {"name": "wheel_spin", "loop": false, "secs": 1.0, "takes": 1, "influence": 0.55, "text": "A tiny plastic toy wheel spinning freely on a metal axle and slowing down, faint quick whirr, close-up, very quiet room"},
+  {"name": "room_night", "loop": true, "secs": 10, "takes": 1, "influence": 0.4, "text": "Very quiet bedroom at night, soft room tone, faint computer fan hum, a clock ticking far away, no voices, no music"}
+]

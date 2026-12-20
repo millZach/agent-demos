@@ -1,0 +1,59 @@
+{
+ "fingers": {
+  "thumb": {
+   "lengths": [
+    0.05291,
+    0.02633,
+    0.0264
+   ],
+   "padDepth": 0.00593,
+   "backDepth": 0.00855,
+   "halfWidth": 0.00983,
+   "padAlong": 0.58
+  },
+  "index": {
+   "lengths": [
+    0.04448,
+    0.02736,
+    0.023
+   ],
+   "padDepth": 0.00671,
+   "backDepth": 0.00494,
+   "halfWidth": 0.00837,
+   "padAlong": 0.58
+  },
+  "middle": {
+   "lengths": [
+    0.04721,
+    0.03232,
+    0.02542
+   ],
+   "padDepth": 0.00739,
+   "backDepth": 0.00526,
+   "halfWidth": 0.00796,
+   "padAlong": 0.58
+  },
+  "ring": {
+   "lengths": [
+    0.04511,
+    0.0261,
+    0.02501
+   ],
+   "padDepth": 0.00627,
+   "backDepth": 0.006,
+   "halfWidth": 0.00738,
+   "padAlong": 0.58
+  },
+  "pinky": {
+   "lengths": [
+    0.03564,
+    0.01833,
+    0.02106
+   ],
+   "padDepth": 0.00592,
+   "backDepth": 0.00423,
+   "halfWidth": 0.00721,
+   "padAlong": 0.58
+  }
+ }
+}

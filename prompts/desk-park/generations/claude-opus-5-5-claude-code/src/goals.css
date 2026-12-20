@@ -1,0 +1,43 @@
+/* The goals: the list and the word over the game (goalview.js), and the menu's page to tick them on (menu.js). */
+[data-level="1"] { --paper: #ffe169; } [data-level="2"] { --paper: #ffb0a8; } [data-level="3"] { --paper: #9fd8f2; }
+.box { flex: none; display: block; overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.box rect { fill: var(--paper); stroke: #15130f; stroke-width: 2.4; }
+.box path { stroke: #d8342a; stroke-width: 4; display: none; } .done .box path, #goals .just .box path { display: block; }
+
+#goals { position: fixed; inset: 0; z-index: 4; pointer-events: none; color: #fdf6e6; font-family: "Avenir Next Condensed", "Bahnschrift SemiCondensed", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif; -webkit-text-stroke: 4px #15130f; paint-order: stroke fill; stroke-linejoin: round; }
+body.menu #goals { visibility: hidden; }
+#goals .list { position: absolute; left: max(18px, env(safe-area-inset-left)); top: calc(max(12px, env(safe-area-inset-top)) + 58px); font-size: 16px; font-weight: 600; line-height: 1.2; }
+#goals .list > div { display: flex; gap: 8px; align-items: center; margin-bottom: 4px; }
+#goals .list .box { width: 16px; height: 16px; }
+#goals .list .done { animation: gone 5s forwards; } @keyframes gone { 0%, 85% { opacity: .75; } 100% { opacity: 0; } }
+#goals .just { position: absolute; left: 50%; top: calc(max(12px, env(safe-area-inset-top)) + 84px); transform: translateX(-50%); display: grid; justify-items: center; opacity: 0; text-align: center; white-space: nowrap; }
+#goals .just b { display: flex; gap: 10px; align-items: center; font-size: 26px; } #goals .just .box { width: 24px; height: 24px; }
+#goals .just i { font-style: normal; font-size: 24px; font-weight: 700; color: #ffc53d; }
+#goals .just small { font-size: 17px; font-weight: 600; margin-top: 4px; }
+#goals .just.on { animation: just 2.2s forwards; } #goals .just.long { animation-duration: 4.5s; }
+@keyframes just { 0% { opacity: 0; transform: translateX(-50%) scale(1.3); } 7%, 85% { opacity: 1; transform: translateX(-50%); } 100% { opacity: 0; transform: translate(-50%, -14px); } }
+
+/* the page: three columns, from easy to hard. Ticked to try: a filled row. Done: the red tick */
+#menu .choose { display: none; position: absolute; inset: 0; padding: var(--t) var(--r) 0 var(--l); box-sizing: border-box; background: rgba(13, 15, 20, .66); flex-direction: column; }
+#menu.choosing .choose { display: flex; }
+#menu.choosing :is(h1, .song, .pick, .wall) { display: none; }
+body.menu:has(#menu.choosing) #hud .mute { visibility: hidden; }
+#menu .choose header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: -8px 0 8px -10px; }
+#menu .choose header p { margin: 0; font-weight: 600; text-align: center; line-height: 1.2; } #menu .choose p.full { animation: nudge .3s; color: #ffc53d; }
+@keyframes nudge { 30% { transform: translateX(-6px); } 70% { transform: translateX(6px); } }
+#menu .choose .play { padding: 10px 18px 11px; background: var(--accent); color: var(--ink); font-size: 22px; font-weight: 700; line-height: 1; border-radius: 7px; }
+#menu .choose .cols { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 18px; align-content: start; padding-bottom: 14px; }
+#menu .choose h2 { margin: 0 0 4px 8px; font-size: 17px; font-weight: 700; } #menu .choose h2 span { font-weight: 600; opacity: .8; margin-left: 8px; }
+#menu .choose .cols button { display: flex; gap: 10px; align-items: center; width: 100%; min-height: 32px; margin-bottom: 2px; padding: 3px 8px; border-radius: 6px; font-size: 18px; font-weight: 600; line-height: 1.1; text-align: left; }
+#menu .choose .cols .box { width: 18px; height: 18px; }
+#menu .choose .cols [aria-pressed=true] { background: #fdf6e6; color: #1d1a16; }
+#menu .choose .cols.six [aria-pressed=false] { opacity: .5; }
+
+@media (orientation: portrait) {
+  /* under the combo, which is under the total here; the list steps aside while a goal is called out */
+  #goals .list { top: 186px; transition: opacity .15s; } #goals:has(.just.on) .list { opacity: 0; }
+  #goals .just { top: 190px; white-space: normal; width: 88vw; }
+  #menu .choose header { flex-wrap: wrap; } #menu .choose header p { order: 3; width: 100%; text-align: left; padding-left: 10px; }
+  #menu .choose .cols { grid-template-columns: 1fr; gap: 14px; } #menu .choose .cols button { min-height: 42px; }
+}
+@media (prefers-reduced-motion: reduce) { #goals .just, #goals .list .done, #menu .choose p { animation-timing-function: step-end; } }

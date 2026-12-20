@@ -1,0 +1,5 @@
+[
+  {"name": "mark", "loop": false, "secs": 0.8, "takes": 3, "influence": 0.6, "text": "Felt-tip marker pen drawing one quick check mark on a paper note, two fast squeaky strokes, very close-up, dry room, no voices, no music"},
+  {"name": "clock", "loop": false, "secs": 0.6, "takes": 2, "influence": 0.7, "text": "One single tick of a small mechanical desk alarm clock, short crisp metallic tick, very close-up, dry, no music"},
+  {"name": "bell", "loop": false, "secs": 1.6, "takes": 3, "influence": 0.6, "text": "A small mechanical kitchen timer reaching zero, its little metal bell rings in one short bright burst and fades, close-up on a wooden desk, no voices, no music"}
+]

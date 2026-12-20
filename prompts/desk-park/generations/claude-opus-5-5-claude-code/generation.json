@@ -1,0 +1,36 @@
+{
+  "label": "Claude Opus 5.5 + Claude Fable 5.2 (xhigh sub-agents)",
+  "model": "claude-fable-5-2 + claude-opus-5-5",
+  "harness": "claude-code",
+  "reasoning_effort": "25 (lead), xhigh (sub-agents)",
+  "date": "2026-12-19",
+  "category": "3d-webgl",
+  "build_time_minutes": null,
+  "hardware": "Built and checked on a Windows laptop with its own graphics card, in headless Edge",
+  "entry_html": "index.html",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "stills/day.jpg",
+    "stills/night.jpg",
+    "stills/skate-video.jpg",
+    "stills/goals.jpg",
+    "stills/replay.jpg"
+  ],
+  "media": [
+    {
+      "label": "A clip saved from the game (1080p60, 5 seconds, with sound)",
+      "path": "final.mp4"
+    }
+  ],
+  "source_links": [
+    {
+      "label": "Blender, audio and test scripts",
+      "url": "https://github.com/millZach/agent-demos/tree/main/prompts/desk-park/generations/claude-opus-5-5-claude-code/source"
+    }
+  ],
+  "notes": "Playable on a phone or a desktop: a rigged hand solved from two fingertips, a park on three levels in three baked looks, combos, 24 goals, five original songs, and replays saved as 1080p60 clips from the browser.",
+  "models": [
+    "claude-fable-5-2",
+    "claude-opus-5-5"
+  ]
+}

@@ -1,0 +1,45 @@
+{
+ "skin": {
+  "map": "skin_color.jpg",
+  "normal": "skin_normal.png",
+  "rough": "skin_orm.jpg"
+ },
+ "desk": {
+  "map": "desk_color.jpg",
+  "normal": "desk_normal.jpg",
+  "rough": "desk_orm.jpg",
+  "tile": 0.5
+ },
+ "grip": {
+  "map": "grip_color.jpg",
+  "normal": "grip_normal.jpg",
+  "tile": 0.012
+ },
+ "ply": {
+  "map": "ply_color.png"
+ },
+ "graphic": {
+  "map": "deck_graphic.jpg"
+ },
+ "sleeve": {
+  "color": "knit_color.jpg",
+  "knit": "knit_normal.jpg",
+  "rib": "rib_normal.jpg"
+ },
+ "skinDetail": {
+  "normal": "skin_detail_normal.jpg",
+  "repeat": 22
+ },
+ "env": {
+  "file": "room.hdr",
+  "intensity": 0.42,
+  "background": 0.42,
+  "sunDir": [
+   -0.62,
+   0.7,
+   -0.36
+  ],
+  "sunColor": "#fff0dc",
+  "sunIntensity": 3.4
+ }
+}

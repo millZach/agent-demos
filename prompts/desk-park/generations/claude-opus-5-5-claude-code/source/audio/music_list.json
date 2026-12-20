@@ -1,0 +1,60 @@
+{
+  "base": ["early 2000s pop punk", "skate punk energy", "real live band", "palm-muted power chords opening into big ringing choruses", "tight double-tracked distorted guitars", "fast punchy acoustic drum kit with cracking snare", "driving bass played with a pick", "bright polished radio rock mix", "catchy and funny"],
+  "avoid": ["synthesizer", "electronic drums", "auto-tune", "metal growling", "screamo", "ballad", "country", "crowd noise", "fade in", "fade out", "lo-fi quality", "spoken word"],
+  "songs": [
+    { "name": "out_by_nine", "title": "Out by Nine",
+      "styles": ["186 BPM", "G major", "youthful nasal male lead vocal", "shouted gang backing vocals", "double-time drums"],
+      "parts": [
+        ["Intro", 9000, "guitar riff alone for one bar, then the whole band slams in", ""],
+        ["Verse 1", 20000, "palm-muted guitar, fast drums", "Duct tape shoes and a broken heel\nBorrowed a map and it wasn't real\nMom said home by the time it's dark\nSun went down and we own the park\nI've got a plan and it's pretty bad\nBest bad plan that we ever had"],
+        ["Chorus", 20000, "huge singalong, gang vocals answer", "We're going out, out, out by nine\nDon't wait up, we'll be just fine\nOne more try, then one more try\nWe're going out, out, out by nine\n(Whoa-oh, whoa-oh, out by nine)"],
+        ["Verse 2", 11000, "even faster", "The neighbour's dog knows all our names\nI skinned both knees and I'd do the same"],
+        ["Chorus", 20000, "huge singalong, gang vocals answer", "We're going out, out, out by nine\nDon't wait up, we'll be just fine\nOne more try, then one more try\nWe're going out, out, out by nine"],
+        ["Bridge", 11000, "half-time drums, then a snare build", "And if we fall then we fall out loud\nGet back up and we wave to the crowd\n(There is no crowd!)"],
+        ["Final Chorus", 21000, "biggest chorus, extra harmony, hard stop on the last word", "We're going out, out, out by nine\nDon't wait up, we'll be just fine\nOne more try, then one more try\nWe're going out, out, out by nine!"]
+      ] },
+    { "name": "gravity_owes_me_one", "title": "Gravity Owes Me One",
+      "styles": ["172 BPM", "D major", "snotty playful male lead vocal", "two singers trading lines", "bouncy bass intro"],
+      "parts": [
+        ["Intro", 9000, "bouncy solo bass line, then guitars crash in", ""],
+        ["Verse 1", 21000, "bass and drums carry it, guitar stabs", "I had a talk with the ground today\nIt had a lot of hard things to say\nI left some skin and I left my pride\nIt said see you soon and I said all right\nMy friends all laughed and they helped me stand\nThen they did the same and they bent a hand"],
+        ["Chorus", 21000, "wall of guitars, two voices in harmony", "Hey, gravity owes me one\nI keep on paying and I'm never done\nSo count me in or count me out\nI'm back up before you turn around\nHey, gravity owes me one"],
+        ["Verse 2", 11000, "trading lines", "My left arm's asleep and my right arm's sore\nI've got a bruise shaped like Ecuador"],
+        ["Chorus", 21000, "wall of guitars, two voices in harmony", "Hey, gravity owes me one\nI keep on paying and I'm never done\nSo count me in or count me out\nI'm back up before you turn around\nHey, gravity owes me one"],
+        ["Bridge", 12000, "stripped to bass and tom drums, rising", "Down, down, down, that's the easy part\nUp, up, up takes a stupid heart"],
+        ["Final Chorus", 21000, "full band, octave lead guitar on top, hard stop", "Hey, gravity owes me one\nI keep on paying and I'm never done\nI'm back up before you turn around\nGravity owes me one!"]
+      ] },
+    { "name": "not_your_kind_of_quiet", "title": "Not Your Kind of Quiet",
+      "styles": ["178 BPM", "A major", "confident bratty female lead vocal", "handclaps", "gang vocals"],
+      "parts": [
+        ["Intro", 8000, "drum fill straight into a chugging riff with handclaps", ""],
+        ["Verse 1", 20000, "chugging palm mutes", "You said keep it low, so I turned it to ten\nYou said grow up, and I said tell me when\nI've got a room with a window that sticks\nAnd a list of the things that I'm not gonna fix"],
+        ["Chorus", 21000, "explosive, gang vocals on every last word", "I'm not, not, not your kind of quiet\nI'm a three-chord, two-car, one-girl riot\nLock the door and I'll climb right by it\nI'm not, not, not your kind of quiet"],
+        ["Verse 2", 11000, "chugging palm mutes", "You drew a line and I drew a cat\nI signed it too, what do you think of that"],
+        ["Chorus", 21000, "explosive, gang vocals on every last word", "I'm not, not, not your kind of quiet\nI'm a three-chord, two-car, one-girl riot\nLock the door and I'll climb right by it\nI'm not, not, not your kind of quiet"],
+        ["Guitar Solo", 10000, "short melodic lead guitar solo over fast drums", ""],
+        ["Final Chorus", 21000, "explosive, stacked harmonies, hard stop", "I'm not, not, not your kind of quiet\nI'm a three-chord, two-car, one-girl riot\nShh, shh, go on and try it\nI'm not, not, not your kind of quiet!"]
+      ] },
+    { "name": "saturday_forever", "title": "Saturday Forever",
+      "styles": ["ska punk", "168 BPM", "B flat major", "trumpet and trombone horn section", "offbeat upstroke guitar in the verses", "distorted power chords in the choruses", "energetic male lead vocal"],
+      "parts": [
+        ["Intro", 11000, "bright horn line over fast ska drums", ""],
+        ["Verse 1", 21000, "clean offbeat guitar, walking bass", "Monday's a liar and Tuesday's a cop\nWednesday's a bus that forgets to stop\nThursday's a maybe and Friday's a tease\nBut I know a day with the wind in the trees"],
+        ["Chorus", 21000, "guitars distort, horns soar above", "Make it Saturday forever\nNever gonna get it together\nThrow the clock out in the weather\nSaturday, Saturday forever"],
+        ["Verse 2", 11000, "clean offbeat guitar, horn stabs", "My alarm clock drowned in a glass of milk\nI slept right through in a suit of quilt"],
+        ["Chorus", 21000, "guitars distort, horns soar above", "Make it Saturday forever\nNever gonna get it together\nThrow the clock out in the weather\nSaturday, Saturday forever"],
+        ["Horn Break", 11000, "trombone and trumpet trade short solos over double-time drums", ""],
+        ["Final Chorus", 21000, "everyone at once, horns and gang vocals, hard stop", "Make it Saturday forever\nNever gonna get it together\nThrow the clock out in the weather\nSaturday, Saturday forever!"]
+      ] },
+    { "name": "postcard_from_the_roof", "title": "Postcard from the Roof",
+      "styles": ["melodic pop punk", "156 BPM", "E major", "earnest slightly hoarse male lead vocal", "ringing octave lead guitar", "bittersweet but uplifting"],
+      "parts": [
+        ["Intro", 12000, "ringing octave guitar melody, drums enter hard", ""],
+        ["Verse 1", 23000, "steady eighth-note bass, restrained guitars", "From up here all the streetlights hum\nI can see the street where we both come from\nYou packed a box and I held the door\nNobody lives there any more"],
+        ["Chorus", 24000, "wide open guitars, soaring voice", "So here's a postcard from the roof\nI wrote it down so I'd have proof\nFor one whole night nothing moved\nJust me and you, up on the roof"],
+        ["Verse 2", 12000, "steady and building", "Your number's still on the kitchen wall\nHalf of it's under a basketball"],
+        ["Chorus", 24000, "wide open guitars, soaring voice", "So here's a postcard from the roof\nI wrote it down so I'd have proof\nFor one whole night nothing moved\nJust me and you, up on the roof"],
+        ["Final Chorus", 25000, "one bar of guitar alone, then everything, harmonies, hard stop", "So here's a postcard from the roof\nI wrote it down so I'd have proof\nStay, stay, stay till the sky turns blue\nJust me and you, up on the roof!"]
+      ] }
+  ]
+}

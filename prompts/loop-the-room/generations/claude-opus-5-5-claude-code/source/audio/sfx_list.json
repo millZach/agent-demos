@@ -1,0 +1,274 @@
+[
+ {
+  "name": "roll",
+  "loop": true,
+  "secs": 4,
+  "takes": 1,
+  "influence": 0.5,
+  "text": "Close-up recording of a small die-cast metal toy car rolling fast along a smooth hard plastic toy track, continuous even whirr of tiny plastic wheels and axles, constant speed, no bumps, no engine, no music, no voices"
+ },
+ {
+  "name": "booster",
+  "loop": true,
+  "secs": 3,
+  "takes": 1,
+  "influence": 0.5,
+  "text": "Close-up recording of a battery powered toy race track booster, small electric motor spinning two soft foam wheels, continuous steady whirring buzz, constant speed, no music, no voices"
+ },
+ {
+  "name": "room",
+  "loop": true,
+  "secs": 7,
+  "takes": 1,
+  "influence": 0.4,
+  "text": "Quiet child's bedroom on a sunny afternoon with the window open a little, soft room tone, a few birds far away outside, no voices, no music"
+ },
+ {
+  "name": "purr",
+  "loop": true,
+  "secs": 4,
+  "takes": 1,
+  "influence": 0.5,
+  "text": "Very close recording of a large house cat purring steadily and deeply, continuous, no meow, no music"
+ },
+ {
+  "name": "launch",
+  "loop": false,
+  "secs": 0.8,
+  "takes": 2,
+  "influence": 0.6,
+  "text": "A die-cast toy car is grabbed by a spinning motorised toy track launcher and shot out fast, one quick rising zip of rubber wheels, close-up, dry"
+ },
+ {
+  "name": "bump",
+  "loop": false,
+  "secs": 0.5,
+  "takes": 3,
+  "influence": 0.6,
+  "text": "Two small die-cast metal toy cars knock into each other once, one short solid metal and plastic clack, close-up, no reverb"
+ },
+ {
+  "name": "land",
+  "loop": false,
+  "secs": 0.6,
+  "takes": 3,
+  "influence": 0.6,
+  "text": "A small die-cast metal toy car lands flat on a hollow plastic toy track after a jump, one hard plastic slap with a tiny rattle of the axles, close-up, no reverb"
+ },
+ {
+  "name": "wreck",
+  "loop": false,
+  "secs": 1.4,
+  "takes": 2,
+  "influence": 0.55,
+  "text": "A small die-cast metal toy car flies off a track, hits a wooden desk and tumbles with several quick metal and plastic clatters, then stops, close-up"
+ },
+ {
+  "name": "scrape",
+  "loop": false,
+  "secs": 0.6,
+  "takes": 2,
+  "influence": 0.55,
+  "text": "The side of a small metal toy car scrapes along a hard plastic wall, one short gritty plastic scrape, close-up, dry"
+ },
+ {
+  "name": "skid",
+  "loop": false,
+  "secs": 0.9,
+  "takes": 2,
+  "influence": 0.55,
+  "text": "A small toy car spins round sideways on smooth hard plastic, tiny hard wheels skidding and chattering, short, close-up, dry"
+ },
+ {
+  "name": "rocket",
+  "loop": false,
+  "secs": 1.0,
+  "takes": 2,
+  "influence": 0.55,
+  "text": "A small bottle rocket firework is lit and shoots away, one sharp hissing whoosh going into the distance, real recording, no explosion"
+ },
+ {
+  "name": "boom",
+  "loop": false,
+  "secs": 1.0,
+  "takes": 3,
+  "influence": 0.55,
+  "text": "One firecracker explodes very close to the microphone, one loud sharp punchy bang, then a few bits of plastic scattering, real recording, full volume"
+ },
+ {
+  "name": "marbles",
+  "loop": false,
+  "secs": 1.2,
+  "takes": 2,
+  "influence": 0.6,
+  "text": "Five glass marbles dropped onto a hard plastic track, quick glassy clicks and bounces, then rolling away, close-up, dry"
+ },
+ {
+  "name": "shock",
+  "loop": false,
+  "secs": 1.0,
+  "takes": 2,
+  "influence": 0.55,
+  "text": "One heavy blast of compressed air from an air cannon, a deep short thump with a rush of air spreading outwards, real recording, no music"
+ },
+ {
+  "name": "nitro",
+  "loop": false,
+  "secs": 2.0,
+  "takes": 1,
+  "influence": 0.55,
+  "text": "A gas blow torch ignites with a pop and roars at full power, a steady hard jet of flame, then cuts out, close-up real recording"
+ },
+ {
+  "name": "jaw_wind",
+  "loop": false,
+  "secs": 0.7,
+  "takes": 1,
+  "influence": 0.6,
+  "text": "A wind-up plastic toy ratchet clicking fast, quick rising plastic clicks of a spring being loaded, close-up, dry"
+ },
+ {
+  "name": "jaw_snap",
+  "loop": false,
+  "secs": 0.6,
+  "takes": 5,
+  "influence": 0.6,
+  "text": "Loud close-up recording of a big hard plastic trap snapping shut on a strong spring, one single very loud sharp plastic clack, dry, full volume"
+ },
+ {
+  "name": "chomp",
+  "loop": false,
+  "secs": 0.9,
+  "takes": 1,
+  "influence": 0.55,
+  "text": "Large hard plastic toy jaws crunch down on a small metal toy car, plastic crunch and metal rattle, close-up"
+ },
+ {
+  "name": "hiss",
+  "loop": false,
+  "secs": 0.9,
+  "takes": 2,
+  "influence": 0.6,
+  "text": "An annoyed house cat gives one short sharp hiss, very close, real recording, quiet room"
+ },
+ {
+  "name": "swipe",
+  "loop": false,
+  "secs": 0.5,
+  "takes": 2,
+  "influence": 0.55,
+  "text": "One fast whoosh of a furry cat paw swiping through the air, short soft swish, close-up"
+ },
+ {
+  "name": "swat",
+  "loop": false,
+  "secs": 0.7,
+  "takes": 2,
+  "influence": 0.6,
+  "text": "A cat paw slaps a small metal toy car sideways, one soft heavy thud and a quick metal rattle sliding away, close-up"
+ },
+ {
+  "name": "pickup",
+  "loop": false,
+  "secs": 0.5,
+  "takes": 2,
+  "influence": 0.6,
+  "text": "A small hollow plastic box pops open and something is snatched out, one bright quick plastic click and pop, close-up, dry"
+ },
+ {
+  "name": "sticks",
+  "loop": false,
+  "secs": 0.5,
+  "takes": 2,
+  "influence": 0.65,
+  "text": "A drummer taps two wooden drumsticks together once, one single clear count-in click, dry studio recording"
+ },
+ {
+  "name": "gate",
+  "loop": false,
+  "secs": 0.7,
+  "takes": 2,
+  "influence": 0.6,
+  "text": "A spring loaded plastic starting gate on a toy race track slams open, one loud plastic clack, and several toy cars rush off, close-up"
+ },
+ {
+  "name": "bell",
+  "loop": false,
+  "secs": 1.4,
+  "takes": 2,
+  "influence": 0.6,
+  "text": "One single loud strike of a small brass boxing ring bell, bright clear ring that dies away, close-up real recording, full volume"
+ },
+ {
+  "name": "popper",
+  "loop": false,
+  "secs": 1.0,
+  "takes": 2,
+  "influence": 0.6,
+  "text": "One party popper goes off close by, a sharp pop and paper streamers fluttering down, real recording, no voices"
+ },
+ {
+  "name": "whoosh",
+  "loop": false,
+  "secs": 0.8,
+  "takes": 4,
+  "influence": 0.55,
+  "text": "A thin stick swung very fast right past the microphone, one loud airy swoosh, bright rushing air, real recording, no music, no rumble"
+ },
+ {
+  "name": "vac",
+  "loop": true,
+  "secs": 3,
+  "takes": 1,
+  "influence": 0.5,
+  "text": "Close-up recording of a robot vacuum cleaner driving over a wooden floor, steady electric motor and suction hum, constant speed, no beeps, no music, no voices"
+ },
+ {
+  "name": "vac_hit",
+  "loop": false,
+  "secs": 0.8,
+  "takes": 2,
+  "influence": 0.55,
+  "text": "A robot vacuum cleaner rams a small die-cast metal toy car, one loud hollow plastic knock and the metal car clatters away, close-up, full volume"
+ },
+ {
+  "name": "clang",
+  "loop": false,
+  "secs": 1.0,
+  "takes": 2,
+  "influence": 0.55,
+  "text": "A heavy iron wrecking ball smashes into a small metal toy car, one very loud deep metallic clang with a crunch of plastic, close-up, full volume, no music"
+ },
+ {
+  "name": "tip",
+  "loop": false,
+  "secs": 0.6,
+  "takes": 1,
+  "influence": 0.6,
+  "text": "A metal bucket tips over on a squeaky hinge, one short rusty creak, close-up, full volume, dry"
+ },
+ {
+  "name": "pour",
+  "loop": false,
+  "secs": 1.6,
+  "takes": 2,
+  "influence": 0.6,
+  "text": "A whole bucket of glass marbles is poured out onto a hard plastic track, loud rushing glassy clatter, many quick bounces, then rolling, close-up, full volume"
+ },
+ {
+  "name": "topple",
+  "loop": false,
+  "secs": 0.9,
+  "takes": 1,
+  "influence": 0.55,
+  "text": "A stack of heavy hardback books slides and topples off a pile, dry sliding covers and fluttering pages, close-up, full volume"
+ },
+ {
+  "name": "thud",
+  "loop": false,
+  "secs": 0.8,
+  "takes": 2,
+  "influence": 0.6,
+  "text": "A big heavy hardback book slams flat onto a wooden desk, one loud deep slap, close-up, full volume, dry"
+ }
+]

@@ -1,0 +1,32 @@
+{
+  "label": "Claude Opus 5.5",
+  "model": "claude-opus-5-5",
+  "harness": "claude-code",
+  "reasoning_effort": "25",
+  "date": "2026-12-19",
+  "category": "3d-webgl",
+  "build_time_minutes": null,
+  "hardware": "Built and checked on a Windows laptop with its own graphics card, in headless Edge",
+  "entry_html": "index.html",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "stills/gap.jpg",
+    "stills/loop.jpg",
+    "stills/ball.jpg",
+    "stills/shark.jpg",
+    "stills/pail.jpg"
+  ],
+  "media": [
+    {
+      "label": "The 20 second video (1080p60, with sound)",
+      "path": "final.mp4"
+    }
+  ],
+  "source_links": [
+    {
+      "label": "Blender, audio, film and test scripts",
+      "url": "https://github.com/millZach/agent-demos/tree/main/prompts/loop-the-room/generations/claude-opus-5-5-claude-code/source"
+    }
+  ],
+  "notes": "Playable on a phone or a desktop: three laps against five bots, nine things in the way, three original songs, and a 20 second video filmed inside the game."
+}

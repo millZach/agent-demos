@@ -1,0 +1,210 @@
+{
+ "launch": {
+  "files": [
+   "launch_1.mp3"
+  ]
+ },
+ "bump": {
+  "files": [
+   "bump_1.mp3",
+   "bump_2.mp3",
+   "bump_3.mp3"
+  ]
+ },
+ "land": {
+  "files": [
+   "land_1.mp3",
+   "land_2.mp3",
+   "land_3.mp3"
+  ]
+ },
+ "wreck": {
+  "files": [
+   "wreck_1.mp3",
+   "wreck_2.mp3"
+  ]
+ },
+ "scrape": {
+  "files": [
+   "scrape_1.mp3",
+   "scrape_2.mp3"
+  ]
+ },
+ "skid": {
+  "files": [
+   "skid_1.mp3",
+   "skid_2.mp3"
+  ]
+ },
+ "rocket": {
+  "files": [
+   "rocket_1.mp3",
+   "rocket_2.mp3"
+  ]
+ },
+ "boom": {
+  "files": [
+   "boom_1.mp3"
+  ]
+ },
+ "marbles": {
+  "files": [
+   "marbles_1.mp3",
+   "marbles_2.mp3"
+  ]
+ },
+ "shock": {
+  "files": [
+   "shock_1.mp3",
+   "shock_2.mp3"
+  ]
+ },
+ "nitro": {
+  "files": [
+   "nitro_1.mp3"
+  ]
+ },
+ "jaw_wind": {
+  "files": [
+   "jaw_wind_1.mp3"
+  ]
+ },
+ "jaw_snap": {
+  "files": [
+   "jaw_snap_1.mp3"
+  ]
+ },
+ "chomp": {
+  "files": [
+   "chomp_1.mp3"
+  ]
+ },
+ "hiss": {
+  "files": [
+   "hiss_1.mp3",
+   "hiss_2.mp3"
+  ]
+ },
+ "swipe": {
+  "files": [
+   "swipe_1.mp3"
+  ]
+ },
+ "swat": {
+  "files": [
+   "swat_1.mp3",
+   "swat_2.mp3"
+  ]
+ },
+ "pickup": {
+  "files": [
+   "pickup_1.mp3",
+   "pickup_2.mp3"
+  ]
+ },
+ "sticks": {
+  "files": [
+   "sticks_1.mp3",
+   "sticks_2.mp3"
+  ]
+ },
+ "gate": {
+  "files": [
+   "gate_1.mp3"
+  ]
+ },
+ "bell": {
+  "files": [
+   "bell_1.mp3"
+  ]
+ },
+ "popper": {
+  "files": [
+   "popper_1.mp3",
+   "popper_2.mp3"
+  ]
+ },
+ "whoosh": {
+  "files": [
+   "whoosh_1.mp3"
+  ]
+ },
+ "vac_hit": {
+  "files": [
+   "vac_hit_1.mp3",
+   "vac_hit_2.mp3"
+  ]
+ },
+ "clang": {
+  "files": [
+   "clang_1.mp3",
+   "clang_2.mp3"
+  ]
+ },
+ "tip": {
+  "files": [
+   "tip_1.mp3"
+  ]
+ },
+ "pour": {
+  "files": [
+   "pour_1.mp3",
+   "pour_2.mp3"
+  ]
+ },
+ "topple": {
+  "files": [
+   "topple_1.mp3"
+  ]
+ },
+ "thud": {
+  "files": [
+   "thud_1.mp3"
+  ]
+ },
+ "roll": {
+  "files": [
+   "roll.mp3"
+  ],
+  "loop": [
+   0.1,
+   3.5
+  ]
+ },
+ "booster": {
+  "files": [
+   "booster.mp3"
+  ],
+  "loop": [
+   0.1,
+   2.3000000000000003
+  ]
+ },
+ "purr": {
+  "files": [
+   "purr.mp3"
+  ],
+  "loop": [
+   0.1,
+   3.4
+  ]
+ },
+ "room": {
+  "files": [
+   "room.mp3"
+  ],
+  "loop": [
+   0.1,
+   6.3999999999999995
+  ]
+ },
+ "vac": {
+  "files": [
+   "vac.mp3"
+  ],
+  "loop": [
+   0.1,
+   1.9500000000000002
+  ]
+ }
+}

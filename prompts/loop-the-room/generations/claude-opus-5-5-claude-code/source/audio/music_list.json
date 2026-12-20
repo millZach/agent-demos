@@ -1,0 +1,36 @@
+{
+  "base": ["instrumental surf rock", "1960s hot rod rock energy", "real live band playing together in one room", "twangy electric guitar drenched in spring reverb", "fast tremolo picking", "driving live acoustic drum kit with big tom fills", "picked electric bass", "punchy modern recording", "playful and reckless, like a toy car race"],
+  "avoid": ["synthesizer", "electronic drums", "drum machine", "ballad", "metal", "country", "crowd noise", "fade in", "fade out", "lo-fi quality", "spoken word", "ukulele", "slow"],
+  "songs": [
+    { "name": "shark_on_the_desk", "title": "Shark on the Desk",
+      "styles": ["170 BPM", "E minor", "menacing double-picked lead guitar", "galloping tom drums", "deep whammy bar dips"],
+      "parts": [
+        ["Intro", 9000, "starts at full speed on the first beat: pounding toms and a fast low tremolo-picked guitar run", ""],
+        ["Main Theme", 18000, "a bold catchy lead guitar melody over the whole band", ""],
+        ["Second Theme", 17000, "higher answering melody, brighter chords, crashing cymbals", ""],
+        ["Break", 10000, "only bass and toms prowling, spring reverb splashes, tension rising", ""],
+        ["Main Theme", 17000, "the lead melody returns louder with a second guitar in harmony", ""],
+        ["Final Lap", 19000, "key change up, everything faster and wilder, drum fills everywhere, one hard final chord that stops dead", ""]
+      ] },
+    { "name": "tin_can_drag_strip", "title": "Tin Can Drag Strip",
+      "styles": ["160 BPM", "A major", "hot rod rock and roll", "growling baritone guitar riff", "honking tenor saxophone lead", "handclaps", "stomping backbeat"],
+      "parts": [
+        ["Intro", 9000, "starts at full speed on the first beat: growling low guitar riff with stomping drums and handclaps", ""],
+        ["Main Theme", 18000, "honking tenor saxophone plays a cheeky catchy hook over the riff", ""],
+        ["Guitar Solo", 17000, "twangy lead guitar takes over with fast bends and slides, boogie bass", ""],
+        ["Break", 10000, "handclaps, drums and one saxophone growl, building up", ""],
+        ["Main Theme", 17000, "saxophone and guitar play the hook together", ""],
+        ["Final Lap", 19000, "key change up, saxophone and guitar trade wild licks over double-time drums, one hard final chord that stops dead", ""]
+      ] },
+    { "name": "nine_lives_three_laps", "title": "Nine Lives, Three Laps",
+      "styles": ["178 BPM", "D minor", "sneaky spy surf", "vintage transistor combo organ", "staccato muted guitar", "rattling tambourine"],
+      "parts": [
+        ["Intro", 9000, "starts at full speed on the first beat: sneaky fast bass line, snapping snare, muted guitar", ""],
+        ["Main Theme", 18000, "sly twisting lead guitar melody with organ stabs behind it", ""],
+        ["Organ Theme", 17000, "the combo organ takes the melody, guitar chops on the offbeat, tambourine", ""],
+        ["Break", 10000, "quiet tiptoeing bass and rim clicks, then a fast snare roll", ""],
+        ["Main Theme", 17000, "guitar and organ together, full band crashing in", ""],
+        ["Final Lap", 19000, "key change up, frantic tremolo guitar over pounding drums, one hard final chord that stops dead", ""]
+      ] }
+  ]
+}

@@ -1,0 +1,6 @@
+// Traces every time a bot leaves the track: where, how fast, how it ended. usage: node tools/jumptrace.mjs [seed=5]
+import './three-node.mjs';
+const { Race } = await import('../game/src/sim.js');
+const r = new Race({ seed: +(process.argv[2] || 5), autopilot: true }), tr = r.track, g = tr.tagS, prev = r.cars.map(() => null);
+for (let s = g.gapStart - 30; s < g.gapEnd + 40; s += 5) { const f = tr.frame(s); console.log('s', s.toFixed(0), 'x', f.p.x.toFixed(1), 'y', f.p.y.toFixed(1), 'z', f.p.z.toFixed(1), 'slope', f.t.y.toFixed(2), 'kUp', f.kUp.toFixed(4), 'letgo speed', f.kUp < 0 ? Math.sqrt((30 * f.u.y + 16) / -f.kUp).toFixed(0) : '-', tr.gap[f.i] ? 'GAP' : ''); }
+while (r.clock < 60) { r.step(1 / 120); for (const c of r.cars) { const p = prev[c.id]; if (c.mode === 'air' && p?.mode !== 'air') c._from = { s: c.s, v: c.v, why: c.falling, t: r.clock }; if (p?.mode === 'air' && c.mode !== 'air') console.log(r.clock.toFixed(1), c.name.padEnd(16), 'left', c._from.s.toFixed(0), 'at', c._from.v.toFixed(0), c._from.why, '->', c.mode === 'wreck' ? 'WRECK' : 'landed', 's', c.s.toFixed(0), 'h', (c.h ?? 0).toFixed(1), 'd', c.d.toFixed(1), 'y', c.pos.y.toFixed(1), 'after', (r.clock - c._from.t).toFixed(2)); prev[c.id] = { mode: c.mode }; } }

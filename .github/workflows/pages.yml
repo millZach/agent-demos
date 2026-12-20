@@ -36,6 +36,7 @@ jobs:
             /prompts/motion-silencing/generations/gpt-6.3-astra-codex/final.mp4
             /prompts/motion-silencing/generations/gpt-6.3-astra-codex/silent.mp4
             /prompts/three-visual-illusions/generations/gpt-6.3-astra-codex/*.mp4
+            /prompts/loop-the-room/generations/claude-opus-5-5-claude-code/final.mp4
 
       - name: Set up Python
         uses: actions/setup-python@v7
@@ -75,6 +76,13 @@ jobs:
           demo=prompts/desk-park/generations/claude-opus-5-5-claude-code
           cp -R "_site/$demo" _site/desk-park
           cp "$demo/thumbnail.jpg" _site/desk-park/cover.jpg
+
+      - name: Publish the Loop the Room short link and its 20-second video
+        run: |
+          demo=prompts/loop-the-room/generations/claude-opus-5-5-claude-code
+          cp -R "_site/$demo" _site/loop-the-room
+          cp "$demo/thumbnail.jpg" _site/loop-the-room/cover.jpg
+          cp "$demo/final.mp4" _site/loop-the-room/
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v6

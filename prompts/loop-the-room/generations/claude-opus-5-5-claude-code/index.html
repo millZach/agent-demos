@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Loop the Room</title>
+<meta name="description" content="A toy car racing game in the browser: six cars, one open track round a bedroom, rockets, marbles, a hungry shark and a cat.">
+<meta name="theme-color" content="#0e1526">
+<meta name="file-list" content="assets.json">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Loop the Room">
+<meta property="og:description" content="Race toy cars round a bedroom. Mind the shark. Plays in the browser, phone or desktop.">
+<meta property="og:url" content="https://millzach.github.io/agent-demos/loop-the-room/">
+<meta property="og:image" content="https://millzach.github.io/agent-demos/loop-the-room/cover.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23101c4c'/%3E%3Ccircle cx='16' cy='15' r='8.5' fill='none' stroke='%23ff6a10' stroke-width='5'/%3E%3Cpath d='M3 25.5h26' stroke='%23ff6a10' stroke-width='5'/%3E%3C/svg%3E">
+<style>
+  :root { --ink: #0e1526; --panel: rgba(14, 21, 38, .82); --orange: #ff6a10; --line: rgba(255, 255, 255, .18); --l: env(safe-area-inset-left, 0px); --r: env(safe-area-inset-right, 0px); --t: env(safe-area-inset-top, 0px); --b: env(safe-area-inset-bottom, 0px); }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #a9cfe0; color: #fff; font: 500 16px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; user-select: none; -webkit-user-select: none; touch-action: none; }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  [hidden] { display: none !important; }
+  button { font: inherit; color: inherit; cursor: pointer; border: 0; }
+  button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  .play { display: none; } body[data-mode=race] .play, body[data-mode=done] .play { display: block; }
+
+  #place { position: fixed; left: calc(18px + var(--l)); top: calc(8px + var(--t)); font: italic 900 62px/1 system-ui, sans-serif; text-shadow: 0 3px 0 var(--ink), 0 0 14px rgba(14, 21, 38, .55); }
+  #lap { position: fixed; left: calc(22px + var(--l)); top: calc(74px + var(--t)); font-weight: 800; font-size: 19px; text-shadow: 0 2px 4px var(--ink); }
+  #order { position: fixed; left: calc(18px + var(--l)); top: calc(106px + var(--t)); margin: 0; padding: 0; list-style: none; font-size: 14px; font-weight: 600; text-shadow: 0 1px 3px var(--ink); }
+  #order li { display: flex; align-items: center; gap: 7px; opacity: .85; } #order li.me { opacity: 1; font-weight: 800; }
+  #order s, #rlist s { width: 11px; height: 11px; border-radius: 3px; border: 1.5px solid #fff; flex: none; }
+  #map { position: fixed; right: calc(14px + var(--r)); top: calc(10px + var(--t)); width: 176px; height: 120px; }
+  #gauge { position: fixed; left: 50%; bottom: calc(12px + var(--b)); transform: translateX(-50%); font-weight: 600; font-size: 14px; text-shadow: 0 2px 4px var(--ink); } #speed { font: italic 900 34px/1 system-ui, sans-serif; font-variant-numeric: tabular-nums; margin-right: 5px; }
+  #msg { position: fixed; left: 50%; top: 23%; transform: translate(-50%, -50%) scale(.9); font: italic 900 30px/1.1 system-ui, sans-serif; text-align: center; text-shadow: 0 3px 0 var(--ink), 0 0 18px rgba(14, 21, 38, .6); opacity: 0; transition: opacity .15s, transform .15s; pointer-events: none; width: max-content; max-width: 88vw; }
+  #msg.on { opacity: 1; transform: translate(-50%, -50%); } #msg.big { font-size: 68px; }
+  #song { position: fixed; left: 50%; bottom: calc(64px + var(--b)); transform: translateX(-50%); font: italic 700 17px/1.2 system-ui, sans-serif; text-shadow: 0 2px 4px var(--ink); opacity: 0; transition: opacity .3s; pointer-events: none; white-space: nowrap; } #song.on { opacity: 1; }
+  #top { position: fixed; left: 50%; top: calc(8px + var(--t)); transform: translateX(-50%); } body[data-mode=race] #top { display: flex; gap: 8px; }
+  #top button { min-height: 40px; padding: 0 14px; border-radius: 20px; background: var(--panel); font-size: 14px; font-weight: 600; }
+  #use { position: fixed; right: calc(22px + var(--r)); bottom: calc(20px + var(--b)); width: 108px; height: 108px; border-radius: 50%; background: var(--panel); border: 3px solid var(--line); padding: 0; z-index: 3; }
+  #use svg { width: 58px; height: 58px; display: block; margin: 0 auto -2px; pointer-events: none; } #use b { font-size: 13px; pointer-events: none; } #use i { font-style: normal; font-size: 13px; opacity: .65; pointer-events: none; }
+  #use.has { border-color: #fff; background: var(--orange); } #use:active { transform: scale(.94); }
+  #brake { position: fixed; right: calc(146px + var(--r)); bottom: calc(22px + var(--b)); width: 78px; height: 78px; border-radius: 50%; background: var(--panel); border: 3px solid var(--line); font-size: 14px; font-weight: 700; z-index: 3; } #brake:active { background: #b3261e; }
+  #steer { position: fixed; left: 0; top: 0; bottom: 0; width: 50%; z-index: 2; touch-action: none; }
+  #knob { position: fixed; width: 168px; height: 60px; margin: -30px 0 0 -84px; border-radius: 30px; background: rgba(14, 21, 38, .42); border: 2px solid var(--line); opacity: 0; transition: opacity .12s; pointer-events: none; z-index: 2; } #knob span { position: absolute; left: 56px; top: 2px; width: 52px; height: 52px; border-radius: 50%; background: #fff; opacity: .9; }
+  body:not(.touch) #steer, body:not(.touch) #brake, body:not(.touch) #knob { display: none !important; }
+
+  .sheet { position: fixed; inset: 0; z-index: 5; display: flex; padding: calc(16px + var(--t)) calc(28px + var(--r)) calc(16px + var(--b)) calc(28px + var(--l)); overflow: auto; touch-action: pan-y; }
+  #menu { align-items: center; background: linear-gradient(90deg, rgba(14, 21, 38, .9), rgba(14, 21, 38, .62) 42%, rgba(14, 21, 38, 0) 72%); } body:not([data-mode=menu]) #menu { display: none; }
+  #menu > div { width: min(430px, 100%); margin: auto 0; } h1 { font: italic 900 clamp(38px, 9vh, 62px)/.95 system-ui, sans-serif; margin: 0 0 8px; text-wrap: balance; } p { margin: 0 0 14px; }
+  .go { min-height: 54px; padding: 0 34px; border-radius: 14px; background: var(--orange); color: #1b0d00; font-weight: 800; font-size: 20px; } .go:hover { background: #ff8234; } .go:disabled { opacity: .6; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0 10px; align-items: center; } .row button { min-height: 44px; padding: 0 15px; border-radius: 12px; background: rgba(255, 255, 255, .12); border: 2px solid transparent; font-weight: 600; } .row button.on { border-color: #fff; background: rgba(255, 255, 255, .22); }
+  label { display: inline-flex; gap: 8px; align-items: center; min-height: 40px; margin-right: 18px; } input { width: 20px; height: 20px; accent-color: var(--orange); }
+  .how { font-size: 15px; color: #dfe6f2; margin: 8px 0 0; } kbd { font: 700 13px system-ui; background: rgba(255, 255, 255, .16); border-radius: 5px; padding: 2px 7px; }
+  body.touch .desk { display: none; } body:not(.touch) .thumb { display: none; }
+  .card { margin: auto; background: rgba(14, 21, 38, .93); border-radius: 18px; padding: 22px 26px; width: min(420px, 100%); } .card h2 { font: italic 900 34px/1 system-ui, sans-serif; margin: 0 0 12px; }
+  #rlist { list-style: none; margin: 0 0 16px; padding: 0; } #rlist li { display: flex; gap: 10px; align-items: center; padding: 5px 8px; border-radius: 8px; } #rlist li.me { background: rgba(255, 106, 16, .32); font-weight: 800; } #rlist em { font: italic 900 18px system-ui; width: 20px; } #rlist span { flex: 1; } #rlist b { font-variant-numeric: tabular-nums; font-weight: 600; }
+  @media (max-height: 430px) { #place { font-size: 46px; } #lap { top: calc(56px + var(--t)); font-size: 16px; } #order { top: calc(82px + var(--t)); font-size: 12px; line-height: 1.3; } #map { width: 132px; height: 90px; } #msg.big { font-size: 52px; } #msg { font-size: 24px; } p { margin-bottom: 8px; } .row { margin: 8px 0 4px; } .go { min-height: 48px; } .card { padding: 14px 20px; } #rlist li { padding: 2px 8px; } #rlist { margin-bottom: 10px; } }
+  @media (max-aspect-ratio: 1/1) { #menu { background: linear-gradient(0deg, rgba(14, 21, 38, .94), rgba(14, 21, 38, .72) 55%, rgba(14, 21, 38, 0) 85%); } #menu > div { margin: auto 0 0; } #top { top: calc(136px + var(--t)); left: auto; right: calc(14px + var(--r)); transform: none; } #gauge { left: calc(22px + var(--l)); transform: none; } }
+  #logo { display: block; max-width: min(430px, 100%); max-height: 27vh; filter: drop-shadow(0 8px 14px rgba(0, 0, 0, .45)); }
+  @media (max-height: 430px) { #menu > div { width: min(680px, 100%); } #menu > div > p:not(.how) { display: none; } #logo { max-height: 25vh; } } /* a phone held sideways: everything on one screen */
+</style>
+<script type="importmap">{ "imports": { "three": "./lib/three.module.js" } }</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div class="play">
+  <div id="place">6th</div><div id="lap">Lap 1/3</div><ol id="order"></ol><canvas id="map"></canvas>
+  <div id="gauge"><span id="speed">0</span>km/h</div>
+  <div id="steer"></div><div id="knob"><span></span></div><button id="brake">Brake</button><button id="use" aria-label="Use item"></button>
+</div>
+<div id="top" class="play"><button id="camname"></button><button id="mute"></button><button id="pausebtn">Pause</button></div>
+<div id="song" class="play"></div>
+<div id="msg" role="status"></div>
+<section id="menu" class="sheet"><div>
+  <h1><img id="logo" src="./assets/logo.webp" alt="Loop the Room"></h1>
+  <p>Six toy cars, one orange track round a bedroom, three laps.</p>
+  <button class="go" id="go" disabled>Loading</button>
+  <div class="row"><span>Camera</span><button data-cam="A">A Chase</button><button data-cam="B">B Commercial</button><button data-cam="C">C High</button></div>
+  <label><input type="checkbox" id="slowmo" checked>Slow motion moments</label><label><input type="checkbox" id="autogas">Automatic gas</label><label><input type="checkbox" id="soundon">Sound</label><label><input type="checkbox" id="musicon">Music</label>
+  <div class="row"><span id="songname"></span><button id="skip">Next song</button></div>
+  <p class="how desk"><kbd>W</kbd> gas, <kbd>A</kbd> <kbd>D</kbd> steer, <kbd>S</kbd> brake, <kbd>Space</kbd> use item, <kbd>C</kbd> camera, <kbd>M</kbd> sound, <kbd>R</kbd> restart</p>
+  <p class="how thumb">Left thumb: slide to steer. Right thumb: use your item, or brake. The car drives itself forward.</p>
+</div></section>
+<section id="pause" class="sheet" hidden><div class="card"><h2>Paused</h2><button class="go" id="resume">Keep racing</button></div></section>
+<section id="results" class="sheet" hidden><div class="card"><h2 id="rtitle"></h2><ol id="rlist"></ol><p id="rsong"></p><button class="go" id="again">Race again</button></div></section>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

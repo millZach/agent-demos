@@ -6,7 +6,7 @@
 - **Reasoning Effort:** `high`
 - **Date:** `2026-12-18`
 - **Deliverable:** Self-contained zero-dependency WebGL2 application in [`app/index.html`](app/index.html) (no external libraries, CDNs, or network requests).
-- **Showcase Video:** [`final.mp4`](final.mp4) (`1280×720`, `30.0 s`, `30 fps`, H.264 `yuv420p` `bt709` `+faststart`, AAC `48 kHz` stereo, `27.61 MB`).
+- **Showcase Video:** [`final.mp4`](https://github.com/millZach/agent-demos/blob/main/prompts/voxel-nyc-overworld-swarm/generations/gemini-helium-swarm-antigravity-swarm/final.mp4) (`1280×720`, `30.0 s`, `30 fps`, H.264 `yuv420p` `bt709` `+faststart`, AAC `48 kHz` stereo, `27.61 MB`).
 
 ## World Scale & Architecture
 

@@ -19,10 +19,6 @@
   ],
   "media": [
     {
-      "label": "Highlight film (1080p60, 20 seconds, with sound)",
-      "path": "highlight.mp4"
-    },
-    {
       "label": "A clip saved from the game (1080p60, 5 seconds, with sound)",
       "path": "final.mp4"
     }

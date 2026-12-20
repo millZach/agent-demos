@@ -75,7 +75,7 @@ for kind, a in L.PIECES:
         with kit.placed(y, a["at"], 0):
             kit.slab(a["name"], a["low"], a["high"], a["h"])
     elif kind == "rail":
-        kit.rail(y=y, ground=ground, **{"posts": 2 if a["name"] == "flat_rail" else 3, **a})
+        kit.rail(y=y, ground=ground, posts=2 if a["name"] == "flat_rail" else 4 if a["name"] == "big_handrail" else 3, **a)
     elif kind == "hubba":  # beside the big stairs: its first centimetres lie on the sill
         kit.hubba(y=y, deck=Y["sill"] - y, deck_at=-a["a"][1] - 0.46, **a)
     elif kind == "curb":

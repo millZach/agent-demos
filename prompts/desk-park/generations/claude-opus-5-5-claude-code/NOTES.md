@@ -28,7 +28,6 @@ A fingerboard game in the browser. One realistic hand rides a small board round 
 - **Riding.** `src/skate.js`: free roaming over the height map with help built in (low kerbs are hopped, a held thumb pops at the right distance, near misses of a rail are lined up).
 - **Replay and clips.** The game records the board and every bone of the hand, plays rows back through new cameras with slow motion, and renders the film again at 1080p60 with WebCodecs and a small MP4 writer. Browsers without it film the canvas.
 - **Sound.** Effects from ElevenLabs, five original songs from ElevenLabs Music with words written for the game. The prompts and words are in `source/audio/`. No band was named in a prompt.
-- **Highlight film.** `highlight.mp4`, 20 seconds: ten scripted rides in the real game, rendered frame by frame through its replay cameras and cut on the beats of the last chorus of "Gravity Owes Me One". The board sounds are the game's own. `source/tools/highlight.mjs` films it, `highlight_sound.mjs` mixes it, `highlight_assemble.sh` joins them.
 - The page is plain ES modules with no build step. `assets.json` only lists the files, so a static-site tool can find them all.
 
 ## Checks
@@ -40,11 +39,6 @@ All in headless Edge on a Windows laptop, with scripted touches on the built sho
 - Every one of the 24 goals can be done, and no goal in the test was ticked by a wrong trick (`goalcheck.mjs`).
 - Replay cameras over 314 combos of random play, 628 films: inside something in 1 frame, board hidden 0.35% of the time, out of the picture 0.04% (`filmcheck.mjs`).
 - A 4.5 second combo becomes a 1080p60 clip in about 3 seconds, 11 MB.
-
-## Changes after the first release
-
-- **Rails on stairs.** The handrail on the big stairs, the ledge beside it and the rail on the four stair sloped less than their steps, so their top ends sank into them. They now follow the steps and start above the top one. `source/tools/railclear.py` measures the gap under every rail and ledge in the park.
-- "Grind the stair rail" now counts on an ordinary ride down that rail. Before, the grind was a little shorter than the goal asked for.
 
 ## Known limits
 

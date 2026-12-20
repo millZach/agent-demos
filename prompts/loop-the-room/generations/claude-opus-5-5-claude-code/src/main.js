@@ -204,4 +204,4 @@ window.__g = { THREE, post, room, S, sound, music, CAMS, cars, cam, camera, rend
   const hid = []; scene.traverse((o) => { if (o.isMesh || o.isPoints) { hid.push([o, o.frustumCulled, o.visible]); o.frustumCulled = false; o.visible = true; } });
   draw(); for (const [o, f, v] of hid) { o.frustumCulled = f; o.visible = v; }
 }
-draw(); $('go').disabled = false; $('go').textContent = 'Race'; window.__ready = true; requestAnimationFrame(loop);
+draw(); $('go').disabled = false; $('go').textContent = 'Race'; delete document.body.dataset.loading; window.__ready = true; requestAnimationFrame(loop);

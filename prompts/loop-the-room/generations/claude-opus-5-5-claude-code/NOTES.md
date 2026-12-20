@@ -40,6 +40,7 @@ All on a Windows laptop with its own graphics card, in headless Edge (2026-12-19
 - Whole races through the real controls, by keyboard and by scripted touch, from menu to results and "race again": no errors.
 - Frame times steady at 16.7 ms at 1280x720, 1920x1080 and 844x390 at double sharpness. The first 0.4 seconds of the countdown have a few slow frames.
 - Sound: the song starts on Go, every switch works and is remembered.
+- Bad connections: a file that fails, never comes or comes very late. The button offers "Try again" and the game starts after it.
 
 ## Known limits
 

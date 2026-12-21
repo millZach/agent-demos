@@ -1,0 +1,32 @@
+{
+  "label": "GPT-6.3 Astra (Codex)",
+  "model": "gpt-6.3-astra",
+  "harness": "codex",
+  "reasoning_effort": "xhigh",
+  "date": "2026-12-21",
+  "category": "video-blender",
+  "build_time_minutes": null,
+  "hardware": "NVIDIA GeForce RTX 5070 Laptop GPU, ModernGL, OpenGL 4.3 and FFmpeg",
+  "entry_html": "",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "stills/harbor.jpg",
+    "stills/crossing.jpg",
+    "stills/pagoda.jpg",
+    "stills/terraces.jpg"
+  ],
+  "media": [
+    {
+      "label": "Watch Hanagasumi with sound (1080p, 20 seconds)",
+      "path": "final.mp4",
+      "url": "https://raw.githubusercontent.com/millZach/agent-demos/main/prompts/hanagasumi/generations/gpt-6.3-astra-codex/final.mp4"
+    }
+  ],
+  "source_links": [
+    {
+      "label": "Scene, shaders, camera and original score",
+      "url": "https://github.com/millZach/agent-demos/tree/main/prompts/hanagasumi/generations/gpt-6.3-astra-codex/src"
+    }
+  ],
+  "notes": "Five shots travel from the cloud sea to a fishing boat and a lantern-lit bridge, circle a five-story pagoda and pull back above the island. Rendered in a custom OpenGL engine with original synthesized fingerstyle guitar."
+}

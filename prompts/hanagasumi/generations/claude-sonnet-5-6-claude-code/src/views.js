@@ -1,0 +1,21 @@
+// Named viewpoints. pos and target in metres, fov = vertical degrees. Buttons appear for those with a label.
+export const VIEWS = {
+  hero: { label: 'The floating city', pos: [318, 178, 452], target: [-6, -4, -12], fov: 37 },
+  'city-street': { label: 'Grand street', pos: [110.5, 5.2, 128], target: [105, 12, -30], fov: 52 },
+  pagoda: { label: 'Great pagoda', pos: [26, 17, 8], target: [78, 31, -68], fov: 52 },
+  'shrine-path': { label: 'Torii path', pos: [2, 9, -68], target: [-44, 30, -124], fov: 55 },
+  village: { label: 'Village', pos: [-146, 24, 62], target: [-220, 6, -18], fov: 50 },
+  harbour: { label: 'Harbour', pos: [-52, 11, 130], target: [14, 4, 68], fov: 50 },
+  lake: { label: 'Lake mirror', pos: [-146, 12, 104], target: [40, 20, -24], fov: 52 },
+  paddies: { label: 'Rice terraces', pos: [-148, 30, 178], target: [-232, 4, 100], fov: 48 },
+  'sakura-close': { label: 'Ancient sakura', pos: [-58, 17, 243], target: [-97, 23, 205], fov: 50 },
+  waterfall: { label: 'Waterfalls', pos: [150, -6, 430], target: [42, -22, 292], fov: 44 },
+  temple: { label: 'Temple garden', pos: [-64, 30, -46], target: [-104, 9, -96], fov: 50 },
+  castle: { label: 'Castle', pos: [122, 30, 2], target: [172, 32, -86], fov: 46 },
+  aerial: { label: 'From above', pos: [46, 610, 420], target: [0, -20, 12], fov: 40 },
+  'people-close': { pos: [112, 5.4, 67], target: [130, 3.2, 52], fov: 42 },
+  sunward: { pos: [214, 34, -10], target: [-60, 24, 62], fov: 55 },
+  mountain: { pos: [150, 70, -60], target: [-20, 70, -210], fov: 48 },
+  islet: { pos: [262, 26, 18], target: [384, 8, -46], fov: 45 },
+  underside: { pos: [-420, -90, 420], target: [0, -40, 0], fov: 45 },
+};

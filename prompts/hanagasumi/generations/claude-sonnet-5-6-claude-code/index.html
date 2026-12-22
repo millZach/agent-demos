@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>花の浮島 · Floating Sakura City</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌸</text></svg>">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #2a1c2e; color: #fbeee4; font: max(16px, 1.8vh)/1.45 ui-sans-serif, system-ui, "Segoe UI", sans-serif; }
+  canvas#view { display: block; width: 100vw; height: 100vh; touch-action: none; }
+  @font-face { font-family: 'Yuji Syuku'; src: url(./vendor/fonts/yuji-syuku/yuji-syuku-japanese-400-normal.woff2) format('woff2'); }
+  #loading { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; background: radial-gradient(120% 90% at 50% 100%, #e99a6a 0%, #8c4f70 45%, #2a1c2e 100%); transition: opacity .8s; z-index: 3; }
+  #loading h1 { font: 400 max(44px, 5.4vh)/1.1 'Yuji Syuku', serif; margin: 0 0 6px; letter-spacing: .08em; }
+  #loading p { margin: 0 auto; opacity: .85; max-width: min(36em, 86vw); }
+  #loading .sub { opacity: .65; letter-spacing: .18em; text-transform: uppercase; margin-bottom: 22px; }
+  #bar { width: min(280px, 70vw); height: 3px; margin: 0 auto 12px; border-radius: 3px; background: rgba(255, 236, 220, .18); overflow: hidden; }
+  #bar i { display: block; height: 100%; width: 4%; background: #f3b58f; transition: width .5s ease; }
+  #loading.failed #bar { display: none; }
+  #loading button { font: inherit; color: #2a1520; background: #f3b58f; border: 0; border-radius: 999px; padding: 6px 18px; margin-top: 16px; cursor: pointer; }
+  #loading:not(.failed) button { display: none; }
+  #loading.done { opacity: 0; pointer-events: none; }
+  #ui { position: fixed; left: 14px; bottom: 14px; max-width: min(38em, calc(100vw - 28px)); background: rgba(30, 18, 30, .55); border: 1px solid rgba(255, 220, 190, .18); border-radius: 12px; padding: .7em .85em; backdrop-filter: blur(10px); z-index: 2; }
+  #ui h2 { font: 400 1.35em/1.2 'Yuji Syuku', serif; margin: 0 0 8px; letter-spacing: .06em; }
+  #ui .row { display: flex; flex-wrap: wrap; gap: .35em; align-items: center; }
+  #ui button, #ui select { font: inherit; color: inherit; background: rgba(255, 236, 220, .1); border: 1px solid rgba(255, 220, 190, .22); border-radius: 999px; padding: .25em .8em; cursor: pointer; }
+  #ui button:hover { background: rgba(255, 196, 150, .26); }
+  #ui button.on { background: #f3b58f; color: #2a1520; border-color: #f3b58f; }
+  #ui select option { color: #111; }
+  #ui .hint { opacity: .75; margin-top: 7px; }
+  #ui.min { padding: 6px 8px; }
+  #ui.min > :not(#toggle) { display: none; }
+  #toggle { float: right; margin-left: 10px; }
+  @media (max-width: 600px) { html, body { font-size: 13px; } }
+</style>
+<!-- The page loads its modules by name, so the site builder reads this list: "./files.json" -->
+<script type="importmap">
+{ "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }
+</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="loading"><div><h1>花の浮島</h1><p class="sub">Floating Sakura City</p><div id="bar"><i></i></div><p id="progress">Raising the island…</p><button type="button" onclick="location.reload()">Reload</button></div></div>
+<div id="ui" hidden></div>
+<script>
+  // Runs before the page's own code, so that a page that cannot even start still says why.
+  (function () {
+    function fail(text) {
+      var box = document.getElementById('loading'), line = document.getElementById('progress');
+      if (!box) { box = document.body.appendChild(document.createElement('div')); box.id = 'loading'; box.innerHTML = '<div><p id="progress"></p><button type="button" onclick="location.reload()">Reload</button></div>'; line = box.querySelector('p'); }
+      box.classList.remove('done');
+      box.classList.add('failed');
+      line.textContent = text;
+    }
+    window.__fail = fail;
+    if (location.protocol === 'file:') fail('Open this page through a web server: browsers will not load it straight from a file.');
+    else if (!(window.WebGL2RenderingContext && window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports('importmap'))) fail('This browser is too old for the island. Please use a current Chrome, Edge, Firefox or Safari.');
+    addEventListener('error', function (e) { if (e.target && e.target.tagName === 'SCRIPT') fail('Part of the page did not download. Check the connection, then reload.'); }, true);
+  })();
+</script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

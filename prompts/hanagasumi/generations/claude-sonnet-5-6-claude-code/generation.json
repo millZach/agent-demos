@@ -1,0 +1,35 @@
+{
+  "label": "Claude Sonnet 5.6 (Claude Code)",
+  "model": "claude-sonnet-5-6",
+  "harness": "claude-code",
+  "reasoning_effort": "xhigh (lead), xhigh (sub-agents)",
+  "date": "2026-12-21",
+  "category": "3d-webgl",
+  "build_time_minutes": 370,
+  "hardware": "NVIDIA RTX 4060 (film render) and RTX 5070 Laptop GPU (live checks)",
+  "entry_html": "index.html",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "stills/whole-island.jpg",
+    "stills/lake-fishing.jpg",
+    "stills/festival.jpg",
+    "stills/rice-terraces.jpg",
+    "stills/water-wheel.jpg",
+    "stills/giant-cherry.jpg",
+    "stills/pagoda.jpg"
+  ],
+  "media": [
+    {
+      "label": "Watch the film with sound (1080p60, 20 seconds)",
+      "path": "final.mp4",
+      "url": "https://raw.githubusercontent.com/millZach/agent-demos/main/prompts/hanagasumi/generations/claude-sonnet-5-6-claude-code/final.mp4"
+    }
+  ],
+  "source_links": [
+    {
+      "label": "World, film and render code",
+      "url": "https://github.com/millZach/agent-demos/tree/main/prompts/hanagasumi/generations/claude-sonnet-5-6-claude-code/src"
+    }
+  ],
+  "notes": "A floating city you can fly around in the browser, with a seven-shot film drawn by the same Three.js code and cut to koto and guitar. Built by Sonnet 5.6 sub-agents."
+}

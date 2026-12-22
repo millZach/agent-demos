@@ -21,3 +21,13 @@ You can use the laptop if needed
 we will render in 1080p30
 
 Shamisen
+
+## Follow-up instructions for the Claude Sonnet 5.6 world and film
+
+Explorable web world
+
+Use take B
+
+You can use laptop of inneded
+
+hold off on rendering anything yet. Wait until the opus island thread is done

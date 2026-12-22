@@ -4,19 +4,15 @@
 
 Claude Opus 5.6 made this film in Claude Code on December 21, 2026. The brief asked for Sonnet 5.6 sub-agents. A follow-up a few minutes later changed that to Opus 5.6 on xhigh for everything. One lead planned the island, the camera and the cuts. Eight sub-agents each built one part: terrain, water, castle and pagodas, town, trees, people, boats and animals, and sky.
 
-![The whole island from the closing view](stills/whole-island.jpg)
-
 ## Seven shots
 
-| Time | Shot | What it shows |
-|---|---|---|
-| 0:00 | Opening flight | Up a cliff with a flock of cranes until the island appears over the edge |
-| 0:02.5 | Lake | Low over the water past ducks, koi and boats, with the castle behind the red gate |
-| 0:05 | Street | A lantern street at sunset: pottery shop, sweeper, umbrella seller, monk, children |
-| 0:07.5 | Picnic | A slow drift around a giant weeping cherry, with fan dancers and a shamisen player |
-| 0:10 | Canal | Up from a waterfall over red bridges and through the blossom |
-| 0:12.5 | Pagoda | A turn around the pagoda as the sun passes behind its roof |
-| 0:15 | Closing view | From the castle roof back out to the whole floating island |
+- **0:00 Opening flight:** Up a cliff with a flock of cranes until the island appears over the edge
+- **0:02.5 Lake:** Low over the water past ducks, koi and boats, with the castle behind the red gate
+- **0:05 Street:** A lantern street at sunset: pottery shop, sweeper, umbrella seller, monk, children
+- **0:07.5 Picnic:** A slow drift around a giant weeping cherry, with fan dancers and a shamisen player
+- **0:10 Canal:** Up from a waterfall over red bridges and through the blossom
+- **0:12.5 Pagoda:** A turn around the pagoda as the sun passes behind its roof
+- **0:15 Closing view:** From the castle roof back out to the whole floating island
 
 ## How it was made
 

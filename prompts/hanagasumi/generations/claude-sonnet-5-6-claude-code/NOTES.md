@@ -2,7 +2,7 @@
 
 A floating island city at golden hour that you can fly around in the browser (Three.js, WebGL2, no build step), plus a 20 second film drawn by the same code.
 
-- [Watch the film with sound](final.mp4) (1920x1080, 60 fps)
+- [Watch the film with sound](https://raw.githubusercontent.com/millZach/agent-demos/main/prompts/hanagasumi/generations/claude-sonnet-5-6-claude-code/final.mp4) (1920x1080, 60 fps)
 - The page needs a desktop-class graphics card. It opens with view buttons and a "Watch the tour" button that flies the film's path with its music.
 
 ## In the world

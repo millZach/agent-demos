@@ -1,0 +1,35 @@
+{
+  "label": "Claude Opus 5.6 (Claude Code)",
+  "model": "claude-opus-5-6",
+  "harness": "claude-code",
+  "reasoning_effort": "25 (lead), xhigh (sub-agents)",
+  "date": "2026-12-21",
+  "category": "video-blender",
+  "build_time_minutes": 416,
+  "hardware": "NVIDIA GeForce RTX 5070 Laptop GPU and RTX 4060, Blender 5.2 Cycles",
+  "entry_html": "",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "stills/whole-island.jpg",
+    "stills/opening-flight.jpg",
+    "stills/lake.jpg",
+    "stills/street.jpg",
+    "stills/picnic.jpg",
+    "stills/canal.jpg",
+    "stills/pagoda.jpg"
+  ],
+  "media": [
+    {
+      "label": "Watch the film with sound (1080p, 20 seconds)",
+      "path": "final.mp4",
+      "url": "https://raw.githubusercontent.com/millZach/agent-demos/main/prompts/hanagasumi/generations/claude-opus-5-6-claude-code/final.mp4"
+    }
+  ],
+  "source_links": [
+    {
+      "label": "Island, people, light, camera and render code",
+      "url": "https://github.com/millZach/agent-demos/tree/main/prompts/hanagasumi/generations/claude-opus-5-6-claude-code/src"
+    }
+  ],
+  "notes": "Seven shots cut to a shamisen track: up a cliff with cranes, across the lake, down a lantern street, past a blossom picnic, up a canal, around the pagoda and out over the whole island. Modeled in code by eight sub-agents and rendered in Blender Cycles."
+}

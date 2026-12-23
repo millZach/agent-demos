@@ -40,6 +40,7 @@ jobs:
             /prompts/pelican-asylum/generations/claude-opus-5-6-claude-code/final.mp4
             /prompts/down-the-rabbit-hole/generations/claude-opus-5-6-claude-code/final.mp4
             /prompts/grass-stains/generations/claude-opus-5-6-claude-code/final.mp4
+            /prompts/endless-worlds/generations/claude-opus-5-5-claude-code/final.mp4
 
       - name: Set up Python
         uses: actions/setup-python@v7
@@ -95,6 +96,9 @@ jobs:
 
       - name: Publish a direct link for the Grass Stains film
         run: cp prompts/grass-stains/generations/claude-opus-5-6-claude-code/final.mp4 _site/grass-stains.mp4
+
+      - name: Publish a direct link for the Endless Worlds film
+        run: cp prompts/endless-worlds/generations/claude-opus-5-5-claude-code/final.mp4 _site/endless-worlds.mp4
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v6

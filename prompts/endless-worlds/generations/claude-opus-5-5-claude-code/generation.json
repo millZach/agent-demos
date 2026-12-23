@@ -1,0 +1,41 @@
+{
+  "label": "Claude Opus 5.5 (Claude Code)",
+  "model": "claude-opus-5-5",
+  "harness": "claude-code",
+  "reasoning_effort": "xhigh",
+  "date": "2026-12-22",
+  "category": "video-blender",
+  "hardware": "Rented Linux machine with eight NVIDIA GeForce RTX 5090 cards, shared with other projects, Blender 5.2.1 Cycles",
+  "entry_html": "",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "stills/canyon-city.jpg",
+    "stills/clock-face.jpg",
+    "stills/oil-drop.jpg",
+    "stills/coral-kingdom.jpg",
+    "stills/monasteries.jpg",
+    "stills/lantern-flame.jpg",
+    "stills/desert-mandala.jpg",
+    "stills/treetop-cities.jpg",
+    "stills/queen-bee.jpg",
+    "stills/galaxy.jpg"
+  ],
+  "media": [
+    {
+      "label": "Watch the film with sound (1080p60, 60-second loop)",
+      "path": "final.mp4",
+      "url": "https://millzach.github.io/agent-demos/endless-worlds.mp4"
+    },
+    {
+      "label": "Download the 1440p60 master (395 MB)",
+      "url": "https://github.com/millZach/agent-demos/releases/download/endless-worlds-opus-5-5-v1/endless-worlds-opus-5-5-1440p60.mp4"
+    }
+  ],
+  "source_links": [
+    {
+      "label": "World, camera, light and music-edit code",
+      "url": "https://github.com/millZach/agent-demos/tree/main/prompts/endless-worlds/generations/claude-opus-5-5-claude-code/src"
+    }
+  ],
+  "notes": "One steady zoom falls through eight worlds in 60 seconds: a canyon city, a town inside a clock, a coral kingdom, ice monasteries, a desert city, treetop towns, a hive and a galaxy that holds the canyon city again. Opus 5.5 built all eight worlds in Blender code. Opus 5.6 took over for the wide 60 fps version, a smoother pass through the lantern and the final render."
+}

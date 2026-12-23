@@ -1,0 +1,274 @@
+{
+ "model_id": "music_v2_5",
+ "composition_plan": {
+  "chunks": [
+   {
+    "text": "[Opening]",
+    "duration_ms": 7500,
+    "positive_styles": [
+     "instrumental",
+     "128 BPM",
+     "4/4",
+     "steady tempo",
+     "studio quality production",
+     "cinematic orchestral electronic hybrid",
+     "epic",
+     "live strings and choir",
+     "deep taiko and punchy kick",
+     "memorable soaring melody",
+     "awe and wonder",
+     "D minor",
+     "starts at full presence on the very first beat",
+     "main melody stated clearly",
+     "wide and grand",
+     "no fade in"
+    ],
+    "negative_styles": [
+     "vocals",
+     "lyrics",
+     "spoken word",
+     "fade in",
+     "fade out",
+     "cheap synth presets",
+     "tempo changes",
+     "lo-fi quality"
+    ],
+    "context_adherence": "high"
+   },
+   {
+    "text": "[Clockwork]",
+    "duration_ms": 7500,
+    "positive_styles": [
+     "instrumental",
+     "128 BPM",
+     "4/4",
+     "steady tempo",
+     "studio quality production",
+     "cinematic orchestral electronic hybrid",
+     "epic",
+     "live strings and choir",
+     "deep taiko and punchy kick",
+     "memorable soaring melody",
+     "awe and wonder",
+     "D minor",
+     "ticking clock percussion",
+     "plucked clockwork counter-melody",
+     "mechanical groove",
+     "same melody continues"
+    ],
+    "negative_styles": [
+     "vocals",
+     "lyrics",
+     "spoken word",
+     "fade in",
+     "fade out",
+     "cheap synth presets",
+     "tempo changes",
+     "lo-fi quality"
+    ],
+    "context_adherence": "high"
+   },
+   {
+    "text": "[Undersea]",
+    "duration_ms": 7500,
+    "positive_styles": [
+     "instrumental",
+     "128 BPM",
+     "4/4",
+     "steady tempo",
+     "studio quality production",
+     "cinematic orchestral electronic hybrid",
+     "epic",
+     "live strings and choir",
+     "deep taiko and punchy kick",
+     "memorable soaring melody",
+     "awe and wonder",
+     "D minor",
+     "drums muffled as if underwater",
+     "harp and soft bells carry the melody",
+     "deep warm bass",
+     "floating"
+    ],
+    "negative_styles": [
+     "vocals",
+     "lyrics",
+     "spoken word",
+     "fade in",
+     "fade out",
+     "cheap synth presets",
+     "tempo changes",
+     "lo-fi quality"
+    ],
+    "context_adherence": "high"
+   },
+   {
+    "text": "[Ice]",
+    "duration_ms": 7500,
+    "positive_styles": [
+     "instrumental",
+     "128 BPM",
+     "4/4",
+     "steady tempo",
+     "studio quality production",
+     "cinematic orchestral electronic hybrid",
+     "epic",
+     "live strings and choir",
+     "deep taiko and punchy kick",
+     "memorable soaring melody",
+     "awe and wonder",
+     "D minor",
+     "glassy bells and high choir carry the melody",
+     "rising tension",
+     "snare build",
+     "drums stop for the last beat",
+     "sudden breath of silence before the drop"
+    ],
+    "negative_styles": [
+     "vocals",
+     "lyrics",
+     "spoken word",
+     "fade in",
+     "fade out",
+     "cheap synth presets",
+     "tempo changes",
+     "lo-fi quality"
+    ],
+    "context_adherence": "high"
+   },
+   {
+    "text": "[Drop]",
+    "duration_ms": 7500,
+    "positive_styles": [
+     "instrumental",
+     "128 BPM",
+     "4/4",
+     "steady tempo",
+     "studio quality production",
+     "cinematic orchestral electronic hybrid",
+     "epic",
+     "live strings and choir",
+     "deep taiko and punchy kick",
+     "memorable soaring melody",
+     "awe and wonder",
+     "D minor",
+     "huge drop on the first beat",
+     "full drums and bass at maximum energy",
+     "main melody at its biggest",
+     "desert strings and frame drums"
+    ],
+    "negative_styles": [
+     "vocals",
+     "lyrics",
+     "spoken word",
+     "fade in",
+     "fade out",
+     "cheap synth presets",
+     "tempo changes",
+     "lo-fi quality"
+    ],
+    "context_adherence": "high"
+   },
+   {
+    "text": "[Jungle]",
+    "duration_ms": 7500,
+    "positive_styles": [
+     "instrumental",
+     "128 BPM",
+     "4/4",
+     "steady tempo",
+     "studio quality production",
+     "cinematic orchestral electronic hybrid",
+     "epic",
+     "live strings and choir",
+     "deep taiko and punchy kick",
+     "memorable soaring melody",
+     "awe and wonder",
+     "D minor",
+     "full groove continues",
+     "wooden percussion and marimba",
+     "layered hand drums",
+     "melody answered by flute"
+    ],
+    "negative_styles": [
+     "vocals",
+     "lyrics",
+     "spoken word",
+     "fade in",
+     "fade out",
+     "cheap synth presets",
+     "tempo changes",
+     "lo-fi quality"
+    ],
+    "context_adherence": "high"
+   },
+   {
+    "text": "[Hive]",
+    "duration_ms": 7500,
+    "positive_styles": [
+     "instrumental",
+     "128 BPM",
+     "4/4",
+     "steady tempo",
+     "studio quality production",
+     "cinematic orchestral electronic hybrid",
+     "epic",
+     "live strings and choir",
+     "deep taiko and punchy kick",
+     "memorable soaring melody",
+     "awe and wonder",
+     "D minor",
+     "buzzing tremolo cellos",
+     "driving bass",
+     "tension rises again",
+     "energy stays high"
+    ],
+    "negative_styles": [
+     "vocals",
+     "lyrics",
+     "spoken word",
+     "fade in",
+     "fade out",
+     "cheap synth presets",
+     "tempo changes",
+     "lo-fi quality"
+    ],
+    "context_adherence": "high"
+   },
+   {
+    "text": "[Cosmos]",
+    "duration_ms": 7500,
+    "positive_styles": [
+     "instrumental",
+     "128 BPM",
+     "4/4",
+     "steady tempo",
+     "studio quality production",
+     "cinematic orchestral electronic hybrid",
+     "epic",
+     "live strings and choir",
+     "deep taiko and punchy kick",
+     "memorable soaring melody",
+     "awe and wonder",
+     "D minor",
+     "widest and most beautiful moment",
+     "choir and soaring strings carry the main melody",
+     "full drums keep going to the last beat",
+     "no fade out",
+     "no ending chord",
+     "ready to loop back to the start"
+    ],
+    "negative_styles": [
+     "vocals",
+     "lyrics",
+     "spoken word",
+     "fade in",
+     "fade out",
+     "cheap synth presets",
+     "tempo changes",
+     "lo-fi quality"
+    ],
+    "context_adherence": "high"
+   }
+  ]
+ }
+}

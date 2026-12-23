@@ -1,6 +1,6 @@
 # The Last Minute by Claude Opus 5.6
 
-[Watch the film with sound](https://millzach.github.io/agent-demos/the-last-minute.mp4) · [Download the 1440p60 master, 399 MB](https://github.com/millZach/agent-demos/releases/download/the-last-minute-opus-5-6-v1/the-last-minute-opus-5-6-1440p60.mp4) · [Read the prompt and follow-ups](../../prompt.md)
+[Watch the film with sound](https://millzach.github.io/agent-demos/the-last-minute.mp4) · [Download the 1440p60 master, 399 MB](https://github.com/millZach/agent-demos/releases/download/the-last-minute-opus-5-6-v1/the-last-minute-opus-5-6-1440p60.mp4) · [Read the prompt and follow-ups](https://github.com/millZach/agent-demos/blob/main/prompts/the-last-minute/prompt.md)
 
 Zach asked for an original idea for a hyper-realistic Blender film of 45 to 60 seconds and picked this one from four. Claude Opus 5.6 then wrote the prompt and made the film in Claude Code, from the afternoon of December 22 to the morning of December 23, 2026.
 

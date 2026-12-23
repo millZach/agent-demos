@@ -1,0 +1,13 @@
+#!/bin/bash
+# b [light] script.py -- args      Blender on a graphics card, through the machine's queue (tools/gpu_alone where there is none).
+# light = the job stays under 2 GB of memory; it has slots of its own. Only one light job of ours at a time, keep them short.
+# Without light: under 8 GB, better under 5. All of us together may hold 25 GB.
+export WHO=beats          # the queue counts places by exactly this name, whatever the builders' own scripts say
+L=; [ "$1" = light ] && { L=1; shift; }
+s=$1; shift; [ "$1" = -- ] && shift
+cd /root/work/beats || exit 2
+P=; [ "${BUNDLE:-0}" = 1 ] && [ -f /root/share/bundle.so ] && P="env LD_PRELOAD=/root/share/bundle.so"          # BUNDLE=1: joins the tiny copies Cycles sends for every moving object (a helper library of the shared machine, not in this archive), same picture
+F='^(Fra:|Saved:|Read blend|$)|Sample [0-9]+/|Synchronizing|Updating|Compositing'
+if [ $L ]; then exec 9>/tmp/beats-light.lock; flock -n 9 || { echo "another light job of ours is running, waiting for our turn"; flock 9; }; LIGHT=1 gpu $P blender -b --factory-startup -t 8 --python-exit-code 3 -P "$s" -- "$@" 2>&1 | grep --line-buffered -v -E "$F"
+else gpu $P blender -b --factory-startup -t 12 --python-exit-code 3 -P "$s" -- "$@" 2>&1 | grep --line-buffered -v -E "$F"; fi
+exit ${PIPESTATUS[0]}

@@ -1,0 +1,20 @@
+// shared by atom and core. The fields are written so that both OSL (Cycles) and C++ (tools for looking, atom/peek.cpp) can read them
+#ifndef PEEK
+#define OUT(T) output T
+#define OUTA(T) output T
+#define snoise(x) noise("snoise", x)
+vector hash3(float a, float b, float c) { return noise("hash", point(a + .5, b + .5, c + .5)); }
+#endif
+#define KEY vector(-.79929, .41963, .42962)
+float sm(float a, float b, float x) { float u = clamp((x - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); }
+// how bright the window is in direction r: a tall soft window with one faint bar, and the dim room round it
+color room(vector r) {
+  vector k = KEY; vector sx = normalize(cross(vector(0, 1, 0), k)); vector sy = cross(k, sx); float z = dot(r, k); color c = color(.030, .032, .036) * (1 + .7 * r[1]);
+  if (z > .02) { float u = dot(r, sx) / z, v = dot(r, sy) / z; float w = sm(.62, .42, fabs(u)) * sm(.80, .58, fabs(v)) * (1 - .55 * sm(.05, .02, fabs(u + .05))); c += w * color(.90, .96, 1.02) * (1 + .25 * v); }
+  return c; }
+// the dark behind everything from the empty atom down to the storm: never flat, faint drifting veils, paler towards the window
+color deep(vector d, float t) {
+  float n[4]; int i; vector q = d * 1.3; for (i = 0; i < 4; i += 1) { n[i] = snoise(q * (i == 0 ? 1.0 : i == 1 ? 2.1 : i == 2 ? 3.0 : 7.0) + vector(i * 3.7, t * .10 * (1 + i), i * 9.2 - t * .07)); if (i == 1) q += .45 * vector(n[0], n[1], -n[0]); }
+  float side = .5 + .5 * clamp(dot(d, vector(-.85, .45, 0)) * 1.7, -1, 1), v = exp(-n[2] * n[2] * 26) * (.5 + .5 * n[0]) * .8 + .25 * (n[3] + 1) * sm(-.3, .5, n[1]);
+  return color(.80, .90, 1.0) * (.012 + .040 * side * side + .050 * v * (.18 + side)); }
+float jit(float rn, int i) { float x = rn * 61.7 + i * .61803; return x - floor(x); }

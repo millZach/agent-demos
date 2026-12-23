@@ -1,0 +1,11 @@
+numpy
+scipy
+numba
+scikit-image
+opencv-python-headless
+gemmi
+OpenEXR
+opencolorio
+Pillow
+matplotlib
+soundfile

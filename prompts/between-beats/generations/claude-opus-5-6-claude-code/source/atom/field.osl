@@ -1,0 +1,40 @@
+// The electron cloud: silk-thin veils in a mist, the same at every scale (each size of veil lives where the distance to the centre is of that size).
+// OSL writes every function out in full wherever it is called: the noise is called from one place only, inside loops. Keep it that way.
+float veils(point p, float r, float t, OUT(float) soft) {
+  float j = log2(r), a = floor(j), f = j - a, n[6]; f = f * f * (3 - 2 * f); int k, m;
+  for (m = 0; m < 2; m += 1) {
+    float e = a + m; point q = p * pow(2, -e) * .62 + vector(e * 7.31, e * -3.77 + t * .16, e * 5.13);
+    for (k = 0; k < 3; k += 1) { point x = k == 0 ? q * .8 + 31.7 : k == 1 ? q * 1.9 : q * 4.7 + 9.1; n[m * 3 + k] = snoise(x); if (k == 0) q += .5 * n[m * 3]; } }
+  soft = mix(n[0], n[3], f); return mix(n[1] + .30 * n[2], n[4] + .30 * n[5], f); }
+
+void shade(point o, vector d, float t, float dist, float rn, OUT(color) c, OUT(float) T) {
+  T = 1; c = 0; float gone = sm(35.5, 37.05, t), pix = .00044, b = -dot(vector(o), d), s = dist * .03 * (.4 + rn), empty = sm(230, 32, dist), was = -99, bare = sm(60, 5, dist); int i, k;          // empty: how far the mist has spread apart
+  float fw = 0, F0 = 0, s0 = s; int had = 0;
+  for (i = 0; i < 150; i += 1) {
+    point p = o + d * s; float r = length(p), st = .062 * max(r, .03 * dist); if (s > 30 * dist || T < .012) break; st = min(st, .20 * s + .02 * dist);
+    // fog between the shells, and the shells themselves: every time the smooth field F passes a whole number the ray has gone through one. The place and the slope are found exactly, so the folds stay sharp
+    int hit = 0; float w = 0, w3 = 0, F = 0, sc = s, lev = 0, e = .035 * r; vector G = 0, h = vector(p) / r; float lr = 0;
+    for (k = 0; k < 5; k += 1) {
+      point x = k == 0 ? p : o + d * sc; if (k > 1) x[k - 2] += e; if (k == 1 && hit == 0) x = p + KEY * (.30 * r); float rx = length(x), so, v = veils(x, rx, t, so), g = 2.2 * log2(rx) + 1.65 * so - .10 * t + .45, f = g + .52 * v * (1 - .85 * exp(-(g - 7) * (g - 7) / .3));          // shell 7 has no small folds: edge-on in the middle of the picture (32.6 to 33.9 s) they looked like two eyes and a nose
+     
+      if (k == 0) { F = f; w = so; int go = had && floor(f) != floor(F0); lev = max(floor(f), floor(F0)); if (go) { hit = 1; sc = s0 + (s - s0) * clamp((lev - F0) / (f - F0), 0, 1); e = .035 * length(o + d * sc); } F0 = f; s0 = s; had = 1; }
+      else if (k == 1 && hit == 0) { w3 = so; break; } else if (k == 1) { lr = f; w = so; h = vector(x) / rx; } else G[k - 2] = (f - lr) / e; }
+    float ax = sqrt(max(1 - h[2] * h[2], 0)), clear = h[2] > 0 ? sm(.03, .34, ax + .1 * w) : mix(1, sm(.02, .30, ax + .12 * w), bare), side = dot(h, KEY), near_ = sm(-.09, .80, r / dist);
+    color silver = mix(color(.56, .70, .88), color(.50, .63, .80), empty), honey = mix(color(1.0, .55, .22), color(.95, .54, .26), empty);
+    if (hit) {                                                                                      // a shell: thin where we look straight through it, dense along its folds
+      vector hl = hash3(lev, 3, 7); float gl = length(G), order = hl[0]; vector N = G / max(gl, 1e-9); float co = fabs(dot(N, d)), face = dot(N, KEY); N = dot(N, d) > 0 ? -N : N;
+      float here = sm(mix(-.75, -.12, empty), mix(.05, .36, empty), w * (order > .5 ? 1 : -1) + .35 * (order - .5) - .16 * bare), tau = mix(.34, .085, empty) * (.35 + 1.1 * order) * here * mix(1, clear, .3 + .7 * empty) * near_ * (1 - .3 * bare) * sm(.02, .20, sc / dist);          // last factor: a shell thins out before the lens goes through it, else the light steps each time
+      float al = 1 - exp(-tau / max(co, .035)), rim = sm(.45, .05, co), shine = pow(max(dot(N, normalize(KEY - d)), 0), 24), l1 = clamp(.5 + .5 * face, 0, 1), away = clamp(.5 - .5 * face, 0, 1);
+      c += T * al * (silver * (.02 + 1.05 * l1 * l1 * l1) * (.70 + .6 * rim) + honey * (.03 + .80 * away * away) * (.55 + .9 * rim) * mix(1, .45, empty) + color(.9, .95, 1) * .35 * shine); T *= 1 - al; }
+    if (hit == 0) {                                                                                 // clouds of mist: silver where the light reaches them, honey where it has come through, dark in the folds
+      float body = sm(-.02, .42, w), here = mix(body, sm(mix(-.60, -.10, empty), mix(.10, .38, empty), w), empty), lit = clamp(mix(.58, .50, empty) + 2.1 * (w - w3) + .36 * side, 0, 1), through = sm(.62, .18, lit) * sm(-.55, .35, w3 + .35 * F - .35 * floor(F) - .1);
+      float den = (.014 * (1 - .75 * empty) + mix(.62, .07, empty) * here * (1 - .8 * bare)) * mix(1, clear, .3 + .7 * empty) * mix(2.6, 1.1, empty) * near_ * exp(-.10 * max(s / dist - 1.6, 0)), al = 1 - exp(-den * st / r * 1.6);
+      c += T * al * ((silver * (.03 + .72 * lit * lit * lit) + honey * .52 * through) * mix(1, .75, empty) + color(1, .86, .72) * .10 * exp(-r / (.16 * dist)) * empty); T *= 1 - al; }
+    // single grains: one in every cell, met exactly by the ray
+    float lv = floor(log2(r)), cs = pow(2, lv) * .30; point cl = p / cs; float id = floor(cl[0]) + 57 * floor(cl[1]) + 113 * floor(cl[2]) + 991 * lv;
+    if (id != was) { was = id; vector j = hash3(floor(cl[0]), floor(cl[1]) + 31 * lv, floor(cl[2])); point g = point(floor(cl[0]) + .1 + .8 * j[0], floor(cl[1]) + .1 + .8 * j[1], floor(cl[2]) + .1 + .8 * j[2]) * cs; float u = dot(vector(g - o), d);
+      if (u > 0) { float off = length(vector(g - o) - d * u), sz = max(.0011 * r * (.5 + j[1]), 1.1 * pix * u), dim = pow(min(.0011 * r * (.5 + j[1]) / (1.1 * pix * u), 1), 2); c += T * color(.80, .88, .95) * exp(-pow(off / sz, 2)) * dim * (.06 + .55 * pow(j[2], 5)) * (.25 + .75 * clamp(.5 + dot(vector(g), KEY) / length(g), 0, 1)); } }
+    s += st * (.7 + .6 * jit(rn, i)); }
+  float off = length(vector(o) + d * b) / max(b, 1e-9), size = max(2.4 * pix, .0024 / dist), pt = exp(-pow(off / size, 2)) * 14 + .22 / (1 + pow(off / (size * 4), 2)) + .010 * exp(-off / .06), here2 = 1 - sm(35.5, 35.75, t);
+  c += (.35 + .65 * T) * color(1, .84, .64) * pt * here2 * sm(330, 120, dist); c += T * mix(mix(color(.24, .15, .08), color(.24, .30, .37), .5 + .5 * dot(d, KEY)), deep(d, t), sm(420, 90, dist)) * here2; T *= 1 - here2;
+  c *= 1 - gone; T = 1 - (1 - T) * (1 - gone); }

@@ -1,0 +1,11 @@
+#!/bin/bash
+# b [light] script.py -- args      Blender on a graphics card, through the machine's queue.
+# light = the job stays under 2 GB of memory. It has slots of its own, but our whole project runs only ONE light job at a time (managing session, 22 December 18:08): this script waits for its turn. Keep them short.
+# Without light: up to 8 GB. All of us together may hold 30 GB, so load only what the picture needs.
+L=; [ "$1" = light ] && { L=1; shift; }
+s=$1; shift; [ "$1" = -- ] && shift
+cd /root/work/wideopen || exit 2
+[ -e tools/bundle/bundle.so ] && [ "$BUNDLE" != 0 ] && export LD_PRELOAD=$PWD/tools/bundle/bundle.so          # sends the thousands of tiny copies for moving things as one (tools/bundle/bundle.c): the same picture, up to three times faster on a card that others use too
+if [ $L ]; then exec 9>/tmp/wideopen-light.lock; flock -n 9 || { echo "another light job of ours is running, waiting for our turn"; flock 9; }; LIGHT=1 gpu blender -b --factory-startup -t 8 --python-exit-code 3 -P "$s" -- "$@" 2>&1 | grep --line-buffered -v -E '^(Fra:|Saved:|Read blend|$)|Sample [0-9]+/|Synchronizing|Updating|Compositing'
+else gpu blender -b --factory-startup -t 12 --python-exit-code 3 -P "$s" -- "$@" 2>&1 | grep --line-buffered -v -E '^(Fra:|Saved:|Read blend|$)|Sample [0-9]+/|Synchronizing|Updating|Compositing'; fi
+exit ${PIPESTATUS[0]}

@@ -1,0 +1,4 @@
+#!/bin/bash
+# all three stretches of the stranger, without a picture and without a graphics card, about 12 s. After EVERY change of manbody.py, folds.py, palm.py, api.py or acting.py: the film loads them live
+cd /root/work/wideopen
+for r in 222,290 3512,3540 3790,3990; do (bash face/try $r 40 > /tmp/face_try_$r 2>&1; grep -q "TRY FINE" /tmp/face_try_$r && echo "$r fine" || { echo "$r BROKEN"; tail -n 6 /tmp/face_try_$r; }) & done; wait

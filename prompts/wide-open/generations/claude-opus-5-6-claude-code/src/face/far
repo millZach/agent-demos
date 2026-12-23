@@ -1,0 +1,5 @@
+#!/bin/bash
+# far stranger      the light version of an asset for 1.6 m away: assets/face_<who>_far.blend. After "face/all <who>", which makes the maps
+cd /root/work/wideopen
+OUT_AS=_far py/bin/python face/make.py $1 ${2:-.9} 2048 form 2>&1 | grep -E "grid|saved|rror|line "
+CUDA_VISIBLE_DEVICES= blender -b --factory-startup -t 4 --python-exit-code 3 -P face/build.py -- $1 far 2>&1 | grep -E "points|rror|line |saved"; date

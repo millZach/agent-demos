@@ -1,0 +1,5 @@
+#!/bin/bash
+# go "us stranger" front,q34 [size] [fine] [faces]   sculpt and look, all heads at the same time
+cd /root/work/wideopen
+one(){ py/bin/python face/clay.py $1 ${4:-.9} ${5:-calm} && tools/b light face/clay.py -- $1 $2 ${3:-640} | grep -E "Error|error|line " | cut -c1-200; }
+for w in $1; do one $w "$2" $3 $4 $5 & done; wait

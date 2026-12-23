@@ -1,0 +1,3 @@
+#!/bin/bash
+# see who views faces size spp tag      pictures only
+cd /root/work/wideopen; tools/b light face/shots.py -- "$@" 2>&1 | grep -E "PICT|rror|line |wait" | cut -c 1-130

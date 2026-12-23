@@ -1,0 +1,7 @@
+#!/bin/bash
+# all who fine mapsize views faces [size spp tag]     mapsize 0 = keep the maps. Only the pictures wait for a graphics card.
+cd /root/work/wideopen
+[ $3 != 0 ] && { py/bin/python face/make.py $1 $2 $3 maps 2>&1 | grep -E "maps|rror" & }
+py/bin/python face/make.py $1 $2 2048 form > out/face/form_$1.log 2>&1; ok=$?; grep -E "grid|saved|rror|line " out/face/form_$1.log | tail -5; wait; [ $ok = 0 ] || exit 1
+CUDA_VISIBLE_DEVICES= blender -b --factory-startup -t 4 --python-exit-code 3 -P face/build.py -- $1 2>&1 | grep -E "points|rror|line "; date
+[ "$4" ] && LIGHT=1 bash face/see $1 $4 $5 ${6:-960x540} ${7:-32} $8

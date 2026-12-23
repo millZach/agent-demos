@@ -1,0 +1,3 @@
+"""The healer's hum for the room: solo voice from take B2 (made for version B), bar 24 on, slowed from 137 to 102.75 (exactly three quarters). Writes sfx/hum.wav"""
+import os, sys, numpy as np; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from dsp import *
+f = os.path.join(HERE, 'takes', 'B2.mp3'); a = 24 * BAR + .030; x = split(f, 'harm'); i, j = int((a - .5) * SR), int((a + 7) * SR); y = moving(bend(x[i:j], .75, 0, 'formant=preserved:pitchq=quality:channels=together'), 170, 2600); y = y[int(.5 / .75 * SR):]; save(os.path.join(HERE, 'sfx', 'hum.wav'), y / np.abs(y).max() * .5); print(len(y) / SR)

@@ -1,0 +1,4 @@
+#!/bin/bash
+# joy us 55.36,55.7,55.9 [tag] [fine]     sculpt roughly and look at the expression from the cup and from the front, on the processor
+cd /root/work/wideopen; export OUT_AS=_rough; [ "${4:-.8}" != 0 ] && py/bin/python face/make.py $1 ${4:-.8} 2048 form | grep -E "rror|saved|line "
+py/bin/python face/quick.py $1 cup $2 1280 _cup$3 & py/bin/python face/quick.py $1 front,mouth $2 800 _fr$3 & wait

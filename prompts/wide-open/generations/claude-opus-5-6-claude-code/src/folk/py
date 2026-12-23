@@ -1,0 +1,3 @@
+#!/bin/bash
+# folk/py script.py args ...    processor work, nice, few threads (T=)
+cd /root/work/wideopen; export PYTHONPATH=folk NUMBA_NUM_THREADS=${T:-4} OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2; mkdir -p folk/cache look/folk; exec nice -n 10 py/bin/python folk/"$@"

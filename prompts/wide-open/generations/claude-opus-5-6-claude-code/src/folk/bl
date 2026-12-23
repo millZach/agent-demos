@@ -1,0 +1,4 @@
+#!/bin/bash
+# folk/bl script.py -- args    Blender without a graphics card (building only, no pictures)
+cd /root/work/wideopen; B=$(command -v blender || ls -d /root/work/blender*/blender /opt/blender*/blender 2>/dev/null | head -1); s=$1; shift; [ "$1" = -- ] && shift
+exec nice -n 10 "$B" -b --factory-startup -t 4 --python-exit-code 3 -P folk/$s -- "$@"

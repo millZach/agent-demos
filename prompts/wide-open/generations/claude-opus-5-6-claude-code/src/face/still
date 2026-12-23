@@ -1,0 +1,7 @@
+#!/bin/bash
+# still _t [maps]     our face under a try-out name, in the cup scene at full size: look/face/s4/<name>.jpg. The asset the film uses stays as it is until "still ok _t"
+cd /root/work/wideopen
+[ $1 = ok ] && { mv assets/face_us$2.blend assets/face_us.blend; exit; }
+export FACE_TRY=$1; [ "$2" ] && bash face/all us .5 ${2/keep/0}
+f=${3:-3354}; tools/b src/render.py -- eye $f --final --force --out out/face/s4$1/eye 2>&1 | grep -E "rror|FRAME|NOT REAL|line "
+py/bin/python src/finish.py $f --raw out/face/s4$1 --out look/face/s4$1 2>&1 | tail -2; ls look/face/s4$1

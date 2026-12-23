@@ -1,0 +1,16 @@
+FACES.update(
+ P=dict(joy=.50, smile_r=1.00, smile_l=.96, teeth=.52, jaw=.36, cover=.45, brow_r=.42, brow_l=.40, worry=.55, squint=.30),
+ Q=dict(joy=.55, smile_r=1.06, smile_l=1.0, teeth=.62, jaw=.62, cover=.55, brow_r=.50, brow_l=.47, worry=.55, squint=.36),
+ R=dict(joy=.40, smile_r=.98, smile_l=.94, teeth=.48, jaw=.24, cover=.45, brow_r=.38, brow_l=.36, worry=.50, squint=.28),
+ S=dict(joy=.20, close=1, seal=.96, smile_r=.98, smile_l=.94, brow_r=.38, brow_l=.36, worry=.45, squint=.32),
+ J=dict(joy=.90, smile_r=.98, smile_l=.94, teeth=.50, jaw=.26, cover=.55, brow_r=.42, brow_l=.40, worry=.30, squint=.46, down=.10),
+ K=dict(joy=1.0, smile_r=1.02, smile_l=.98, teeth=.56, jaw=.52, cover=.60, brow_r=.46, brow_l=.44, worry=.32, squint=.55, down=.10),
+ M=dict(joy=.70, smile_r=.92, smile_l=.88, teeth=.42, jaw=.14, cover=.50, brow_r=.38, brow_l=.36, worry=.28, squint=.42, down=.10),
+ N=dict(joy=.6, close=1, smile_r=.98, smile_l=.94, brow_r=.38, brow_l=.36, worry=.25, squint=.40, down=.05),
+ A=dict(worry=.14, smile_r=.86, smile_l=.82, teeth=.54, jaw=.06, cover=1.0, brow_r=.40, brow_l=.37, squint=.22, wide=.10),
+ B=dict(smile_r=1.05, smile_l=.97, teeth=.68, jaw=.55, cover=.75, brow_r=.50, brow_l=.46, squint=.12),
+ C=dict(smile_r=1.12, smile_l=1.06, teeth=.60, jaw=.30, cover=.75, brow_r=.40, brow_l=.37, squint=.35, worry=.05),
+ D=dict(smile_r=1.22, smile_l=1.16, teeth=.55, jaw=.42, cover=.60, brow_r=.42, brow_l=.39, squint=.45, worry=.05),
+ E=dict(smile_r=1.20, smile_l=1.14, teeth=.45, jaw=.22, cover=.50, brow_r=.36, brow_l=.34, squint=.40, down=.10),
+ G=dict(close=1, smile_r=1.15, smile_l=1.08, seal=1.1, brow_r=.36, brow_l=.34, squint=.38, worry=.08),
+)

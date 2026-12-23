@@ -1,0 +1,3 @@
+#!/bin/bash
+# two or three small jobs one after the other: _w.sh suffix tag:frames[:spp[:scale]] ...
+cd /root/work/wideopen; x=$1; shift; for j in "$@"; do IFS=: read t f s k <<< "$j"; bash face/_shots.sh $t $x $f ${s:-40} ${k:-1}; done

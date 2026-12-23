@@ -1,0 +1,7 @@
+#!/bin/bash
+# people/look.sh      the checks that wait for a card, one after the other (one light job at a time); results in logs/people_look.log and look/people
+cd /root/work/wideopen; L=logs/people_look.log; : > $L
+ZOOM=2 AT=26,12 SEATS=2,3,4 tools/b light people/placetest.py -- out/people/d.jpg 1100x700 32 60.6 63.3 >> $L 2>&1; py/bin/python people/sheet.py look/people/two_b.jpg 1 out/people/d_60.6.jpg out/people/d_63.3.jpg; echo ONE >> $L
+for f in 1000 3512; do ONLY=people LOOSE=1 tools/b src/render.py -- room $f --res 480x270 --spp 4 --out out/mem/people --force >> $L 2>&1; done; echo TWO >> $L
+ZOOM=2.2 AT=0,-3 SEATS=4,5,6 tools/b light people/placetest.py -- out/people/h.jpg 1500x640 48 5.4 17.1 >> $L 2>&1; ZOOM=2.2 AT=55,-3 SEATS=2,3 tools/b light people/placetest.py -- out/people/i.jpg 1500x640 48 4.3 17.1 >> $L 2>&1; py/bin/python people/sheet.py look/people/seated_b.jpg 1 out/people/h_5.4.jpg out/people/h_17.1.jpg out/people/i_4.3.jpg out/people/i_17.1.jpg; echo THREE >> $L
+tools/b light people/placetest.py -- out/people/m.jpg 480x270 10 58.4 58.6 58.8 59 59.2 59.4 59.6 59.8 60 60.2 60.4 60.6 60.8 61 61.2 61.4 61.6 61.8 62 62.2 62.4 62.6 62.8 63 63.2 63.4 63.6 63.8 64 64.2 64.4 64.6 >> $L 2>&1; py/bin/python people/sheet.py look/people/strip_a.jpg 4 $(for t in 58.4 58.6 58.8 59 59.2 59.4 59.6 59.8 60 60.2 60.4 60.6 60.8 61 61.2 61.4 61.6 61.8 62 62.2 62.4 62.6 62.8 63 63.2 63.4 63.6 63.8 64 64.2 64.4 64.6; do echo out/people/m_$t.jpg; done); echo FOUR >> $L

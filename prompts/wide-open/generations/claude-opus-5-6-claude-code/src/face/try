@@ -1,0 +1,2 @@
+#!/bin/bash
+cd /root/work/wideopen; CUDA_VISIBLE_DEVICES= blender -b --factory-startup -t 4 --python-exit-code 3 -P face/try.py -- $1 2>&1 | grep -vE "^(Blender|Read|$)" | tail -${2:-22} | cut -c1-900

@@ -1,0 +1,50 @@
+{
+  "label": "Claude Opus 5.6 (Claude Code)",
+  "model": "claude-opus-5-6",
+  "harness": "claude-code",
+  "reasoning_effort": "max",
+  "date": "2026-12-22",
+  "category": "3d-webgl",
+  "build_time_minutes": 781,
+  "hardware": "NVIDIA GeForce RTX 4060 on Linux (building and 4K recording), GeForce RTX 5070 Laptop (live speed)",
+  "entry_html": "film/index.html",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "stills/01-the-drop.jpg",
+    "stills/02-the-burst.jpg",
+    "stills/03-the-god-forms.jpg",
+    "stills/04-the-face.jpg",
+    "stills/05-rising.jpg",
+    "stills/06-inside-the-wave.jpg",
+    "stills/07-the-torn-wave.jpg",
+    "stills/08-the-whale.jpg",
+    "stills/09-waterfalls-turned-round.jpg",
+    "stills/10-impossible-shape.jpg",
+    "stills/11-the-planet.jpg",
+    "stills/12-drinking-the-ocean.jpg",
+    "stills/13-the-vortex.jpg",
+    "stills/14-into-the-vortex.jpg"
+  ],
+  "media": [
+    {
+      "label": "Watch the recorded film with sound (2 min 34 s)",
+      "path": "final.mp4",
+      "url": "https://millzach.github.io/agent-demos/let-there-be-water.mp4"
+    },
+    {
+      "label": "Play it live with orchestra and choir",
+      "url": "https://millzach.github.io/agent-demos/prompts/let-there-be-water/generations/claude-opus-5-6-claude-code/film/?music=choir"
+    },
+    {
+      "label": "Download in 4K60, two scores (906 MB each)",
+      "url": "https://github.com/millZach/agent-demos/releases/tag/let-there-be-water-opus-5-6-v1"
+    }
+  ],
+  "source_links": [
+    {
+      "label": "Three.js and WebGPU source, no build step",
+      "url": "https://github.com/millZach/agent-demos/tree/main/prompts/let-there-be-water/generations/claude-opus-5-6-claude-code/film"
+    }
+  ],
+  "notes": "A god made of water, simulated live in the browser. Up to two million particles become a body, an ocean, a torn wave, a parted sea and a vortex in space, in one film of 2 minutes 34 seconds. Click to stop time and drag to look around. The live version needs Chrome or Edge on a computer with a graphics card. Phones get the recorded film on the same page."
+}

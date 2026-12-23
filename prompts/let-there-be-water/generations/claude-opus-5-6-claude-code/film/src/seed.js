@@ -1,0 +1,23 @@
+// Starting positions for water: an even, slightly jittered lattice clipped to a shape.
+import { FREE } from './sim.js';
+let s = 1; const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+/** inside(x,y,z) in grid cells; box [x0,y0,z0,x1,y1,z1]; vel(x,y,z,out) optional */
+export function fill(box, inside, { rest = 6, role = FREE, vel, foam = 0, max = 4e6 } = {}) {
+  const h = rest ** (-1 / 3), p = [], v = [], o = [0, 0, 0]; let n = 0;
+  for (let z = box[2] + h / 2; z < box[5]; z += h) for (let y = box[1] + h / 2; y < box[4]; y += h) for (let x = box[0] + h / 2; x < box[3]; x += h) {
+    if (!inside(x, y, z)) continue; if (n++ >= max) break; p.push(x + (rnd() - .5) * h * .55, y + (rnd() - .5) * h * .55, z + (rnd() - .5) * h * .55, foam); if (vel) vel(x, y, z, o); v.push(o[0], o[1], o[2], role + (Math.floor(rnd() * 65535) << 4)); }
+  return { p: new Float32Array(p), v: new Float32Array(v) };
+}
+export const ball = (c, r, o) => fill([c[0] - r, c[1] - r, c[2] - r, c[0] + r, c[1] + r, c[2] + r], (x, y, z) => (x - c[0]) ** 2 + (y - c[1]) ** 2 + (z - c[2]) ** 2 < r * r, o);
+export function join(...a) { const n = a.reduce((k, b) => k + b.p.length, 0), p = new Float32Array(n), v = new Float32Array(n); let at = 0; for (const b of a) { p.set(b.p, at); v.set(b.v, at); at += b.p.length; } return { p, v }; }
+
+/** Fill the union of a PrimList's shapes evenly. first/count pick a range of primitives. Returns { p, v, volume }. */
+export function fillForm(L, { first = 0, count = L.n - first, rest = 6, role = 1, max = 4e6, foam = 0, last = 0 } = {}) {
+  const f = L.f, P = []; let tot = 0; for (let i = first; i < first + count; i++) { const o = i * 24, k = f[o + 19], a = [f[o], f[o + 1], f[o + 2]], b = [f[o + 4], f[o + 5], f[o + 6]], ra = f[o + 3], rb = f[o + 7], q = [f[o + 8], f[o + 9], f[o + 10], f[o + 11]]; let vol, r; if (k === 0) { r = Math.max(ra, rb); const h = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); vol = Math.PI * r * r * (h + r * 4 / 3); } else { r = k === 3 ? [ra * .86, ra * 1.28, ra * 1.12] : b; vol = (k === 2 ? 8 : 4.18879) * r[0] * r[1] * r[2]; } P.push({ k, a, b, ra, rb, q, r, vol }); tot += vol; } if (last) P.push(...P.splice(0, last));
+  const qrot = (q, x, y, z, s) => { const qx = q[0] * s, qy = q[1] * s, qz = q[2] * s, w = q[3], cx = qy * z - qz * y + w * x, cy = qz * x - qx * z + w * y, cz = qx * y - qy * x + w * z; return [x + 2 * (qy * cz - qz * cy), y + 2 * (qz * cx - qx * cz), z + 2 * (qx * cy - qy * cx)]; };
+  const has = (A, x, y, z) => { const dx = x - A.a[0], dy = y - A.a[1], dz = z - A.a[2]; if (A.k === 0) { const bx = A.b[0] - A.a[0], by = A.b[1] - A.a[1], bz = A.b[2] - A.a[2], h = Math.max(0, Math.min(1, (dx * bx + dy * by + dz * bz) / Math.max(bx * bx + by * by + bz * bz, 1e-6))), r = A.ra + (A.rb - A.ra) * h; return (dx - bx * h) ** 2 + (dy - by * h) ** 2 + (dz - bz * h) ** 2 < r * r; } const l = qrot(A.q, dx, dy, dz, -1); return A.k === 2 ? Math.abs(l[0]) < A.r[0] && Math.abs(l[1]) < A.r[1] && Math.abs(l[2]) < A.r[2] : (l[0] / A.r[0]) ** 2 + (l[1] / A.r[1]) ** 2 + (l[2] / A.r[2]) ** 2 < 1; };
+  const p = [], w = []; let volume = 0; for (let i = 0; i < P.length; i++) { const A = P[i], want = Math.round(A.vol * rest); let in_ = 0; for (let j = 0; j < want && p.length < max * 4; j++) { let x, y, z; if (A.k === 0) { const R = A.r, bx = A.b[0] - A.a[0], by = A.b[1] - A.a[1], bz = A.b[2] - A.a[2]; const lo = [Math.min(A.a[0], A.b[0]) - R, Math.min(A.a[1], A.b[1]) - R, Math.min(A.a[2], A.b[2]) - R]; const h = Math.hypot(bx, by, bz) || 1, u = -R / h + rnd() * (1 + 2 * R / h), t1 = [by / h, bz / h, bx / h], d = (t1[0] * bx + t1[1] * by + t1[2] * bz) / h; let n = [t1[0] - bx / h * d, t1[1] - by / h * d, t1[2] - bz / h * d]; const nl = Math.hypot(...n) || 1; n = n.map(e => e / nl); const m = [(by * n[2] - bz * n[1]) / h, (bz * n[0] - bx * n[2]) / h, (bx * n[1] - by * n[0]) / h], an = rnd() * 6.2832, rr = R * Math.sqrt(rnd()), c = Math.cos(an) * rr, s_ = Math.sin(an) * rr; x = A.a[0] + bx * u + n[0] * c + m[0] * s_; y = A.a[1] + by * u + n[1] * c + m[1] * s_; z = A.a[2] + bz * u + n[2] * c + m[2] * s_; }
+      else { const l = [(rnd() * 2 - 1) * A.r[0], (rnd() * 2 - 1) * A.r[1], (rnd() * 2 - 1) * A.r[2]], g = qrot(A.q, ...l, 1); x = A.a[0] + g[0]; y = A.a[1] + g[1]; z = A.a[2] + g[2]; }
+      if (!has(A, x, y, z)) continue; let dup = false; for (let k = 0; k < i; k++) if (has(P[k], x, y, z)) { dup = true; break; } if (dup) continue; in_++; p.push(x, y, z, foam); w.push(0, 0, 0, role + (Math.floor(rnd() * 65535) << 4)); } volume += in_ / rest; }
+  return { p: new Float32Array(p), v: new Float32Array(w), volume };
+}

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Let There Be Water</title>
+<meta name="description" content="A film made of water that is simulated live on your graphics card: a drop becomes a god, an ocean and a world.">
+<meta name="theme-color" content="#000000">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Let There Be Water">
+<meta property="og:description" content="A film made of water that is simulated live on your graphics card: a drop becomes a god, an ocean and a world.">
+<meta property="og:url" content="https://millzach.github.io/agent-demos/prompts/let-there-be-water/generations/claude-opus-5-6-claude-code/film/">
+<meta property="og:image" content="https://millzach.github.io/agent-demos/prompts/let-there-be-water/generations/claude-opus-5-6-claude-code/film/poster.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%236fa3ad' d='M16 2c5 8 9 12.5 9 18a9 9 0 0 1-18 0C7 14.5 11 10 16 2z'/%3E%3C/svg%3E">
+<style>
+  :root { --foam: #e6edea; --mist: #9db0b1; --deep: #18323a; --shelf: #4f7d87; --ember: #f2b47a; --u: clamp(15px, min(1.8vh, 1.5vw), 44px); --bar: calc(var(--u) * 4.3); }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; background: #000; overflow: hidden; }
+  body { color: var(--foam); font: 400 var(--u)/1.4 Optima, Candara, "Segoe UI", "Noto Sans", sans-serif; display: grid; grid-template-rows: minmax(0, 1fr) auto minmax(var(--bar), 1fr); user-select: none; -webkit-user-select: none; }
+  #stage { width: min(100vw, calc((100vh - var(--bar)) * 2.2)); aspect-ratio: 2.2; justify-self: center; display: grid; }
+  #stage > * { grid-area: 1 / 1; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; opacity: 0; transition: opacity 1.6s ease-out; }
+  body:is([data-state="waiting"], [data-state="film"], [data-state="paused"], [data-state="dev"]) canvas { opacity: 1; }
+  [data-state="waiting"] canvas { cursor: pointer; }
+  body:is([data-state="film"], [data-state="paused"]) canvas { cursor: grab; }
+  body:is([data-state="film"], [data-state="paused"]) canvas:active { cursor: grabbing; }
+
+  /* while the shaders are built a drop fills up; the real one takes its place */
+  #loading { place-self: center; width: calc(var(--u) * 5); opacity: 0; transition: opacity .8s; pointer-events: none; }
+  [data-state="loading"] #loading { opacity: 1; }
+  #loading path { fill: none; stroke: var(--shelf); stroke-width: .5; }
+  #loading rect { fill: var(--shelf); transform: translateY(calc((1 - var(--p, 0)) * 24px)); transition: transform .4s; }
+
+  #numbers { align-self: end; padding: 0 calc(var(--u) * 1.6) .8em; color: var(--mist); display: flex; gap: 2.6em; font-variant-numeric: lining-nums tabular-nums; white-space: nowrap; }
+  #numbers[hidden] { display: none; }
+  #numbers b { font-weight: 400; color: var(--foam); }
+
+  #bar { grid-row: 3; padding-inline: calc(var(--u) * 1.1); display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; column-gap: .6em; align-items: center; opacity: 0; visibility: hidden; transition: opacity .35s, visibility .35s; }
+  body:is([data-state="waiting"], [data-state="film"], [data-state="paused"]) #bar { opacity: 1; visibility: visible; }
+  body.quiet:not([data-state="waiting"], [data-state="paused"]) #bar { opacity: 0; }
+  .quiet, .quiet canvas { cursor: none !important; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  button:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; border-radius: 3px; }
+  button[hidden] { display: none; }
+  .icon { width: max(44px, 2.6em); height: max(44px, 2.6em); display: grid; place-items: center; color: var(--mist); }
+  .icon:hover { color: var(--foam); }
+  .icon svg { width: 1.55em; height: 1.55em; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .icon .solid { fill: currentColor; stroke-width: 1; }
+  #play { color: var(--foam); }
+  #play svg { width: 1.9em; height: 1.9em; }
+  #play .hold, [data-state="film"] #play .go { display: none; }
+  [data-state="film"] #play .hold { display: inline; }
+  .icon[aria-pressed="true"] .off, .icon[aria-pressed="false"] .on { display: none; }
+  #chapters { list-style: none; padding: 0; display: flex; gap: .45em; min-width: 0; }
+  #chapters li { flex: 1 1 0; min-width: 0; }
+  #chapters button { display: block; width: 100%; padding: max(20px, 1.2em) 0; }
+  #chapters i { display: block; height: 3px; border-radius: 2px; background: var(--deep); transition: transform .15s; }
+  #chapters i::after { content: ''; display: block; height: 100%; width: calc(var(--p, 0) * 100%); border-radius: inherit; background: var(--foam); } /* a plain strip: the first sliver of a gradient held the film up for a tenth of a second */
+  #chapters button:hover i { background: var(--shelf); transform: scaleY(2); }
+
+  #message { display: none; grid-area: 1 / 1 / -1 / -1; place-content: center; justify-items: center; overflow: auto; padding: 1.6em 0; text-align: center; }
+  [data-state="message"] #message { display: grid; }
+  body[data-state="message"] :is(#stage, #bar, #numbers) { display: none; }
+  #message video { display: block; width: min(100vw, calc((100vh - 11em) * 2.2)); aspect-ratio: 2.2; background: #000; margin-bottom: 1.4em; }
+  #message h1 { font-size: 1.35em; font-weight: 400; line-height: 1.25; margin-bottom: .4em; padding-inline: 1em; text-wrap: balance; }
+  #message p { color: var(--mist); max-width: 38em; padding-inline: 1.4em; text-wrap: pretty; }
+  @media (max-width: 760px) { #numbers { gap: 1.2em; font-size: .8em; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before { transition: none !important; } }
+</style>
+<script type="importmap">{"imports":{"three/webgpu":"./vendor/three.webgpu.js","three/tsl":"./vendor/three.tsl.js","three/addons/":"./vendor/addons/"}}</script>
+</head>
+<body data-state="loading">
+<p id="numbers" hidden></p>
+<main id="stage" style="grid-row:2"><canvas id="c" aria-label="Let There Be Water, a film made of simulated water"></canvas>
+  <svg id="loading" viewBox="0 0 18 24" role="progressbar" aria-label="Preparing the water" aria-valuemin="0" aria-valuemax="100"><clipPath id="drop"><path d="M9 1.2c4.2 6.6 7.4 10.2 7.4 14.6a7.4 7.4 0 0 1-14.8 0C1.600 11.400 4.800 7.800 9 1.200z"/></clipPath><g clip-path="url(#drop)"><rect width="18" height="24"/></g><path d="M9 1.2c4.2 6.6 7.4 10.2 7.4 14.6a7.4 7.4 0 0 1-14.8 0C1.600 11.400 4.800 7.800 9 1.200z"/></svg>
+</main>
+<footer id="bar">
+  <button id="play" class="icon" type="button" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="solid go" d="M7 4.500v15l12.500-7.500z"/><path class="solid hold" d="M7 5h3.200v14H7zM13.800 5H17v14h-3.200z"/></svg></button>
+  <ol id="chapters" aria-label="Chapters"></ol>
+  <button id="mute" class="icon" type="button" aria-label="Mute" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path class="solid" d="M4 9.500h3.500L12 5.500v13l-4.500-4H4z"/><path class="off" d="M15.500 9.200a4 4 0 0 1 0 5.600M18 6.700a7.500 7.500 0 0 1 0 10.600"/><path class="on" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button>
+  <button id="full" class="icon" type="button" aria-label="Full screen" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="off" d="M4.500 9V4.500H9M15 4.500h4.500V9M19.500 15v4.500H15M9 19.500H4.500V15"/><path class="on" d="M9 4.500V9H4.500M19.500 9H15V4.500M15 19.500V15h4.500M4.500 15H9v4.500"/></svg></button>
+</footer>
+<section id="message" role="alert"><video id="film" controls playsinline preload="metadata"></video><h1 id="head"></h1><p id="text"></p></section>
+<script type="module" src="./src/main.js"></script>
+<!-- Some files are loaded by names the site builder can't follow, so it reads them from this list: "./files.json" -->
+</body>
+</html>

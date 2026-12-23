@@ -1,0 +1,83 @@
+// The film's machinery: a clock, scenes that set up and steer the water, camera splines, and the tables of
+// zones, rules and springs the GPU reads. What happens is in acts/.
+import * as T from 'three/webgpu'; import { PrimList } from './forms.js'; import { God, rest, lights } from './god.js'; import { homesOf, SHARES } from './homes.js';
+export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t, smooth = (x, a = 0, b = 1) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, soft = (x, a, b) => { const t = clamp((x - a) / (b - a)); return t * t * t * (t * (6 * t - 15) + 10); };
+/** A flash of light whose peak hides a cut at `at`: how long it rises, how fast it dies (per second), how bright. */
+export const flash = (t, at, up = .25, down = 8, peak = 40) => { const u = t - at; return u < -up ? 0 : u < -.05 ? peak * Math.pow((u + up) / (up - .05), 3) : u < .07 ? peak : peak * Math.exp(-(u - .07) * down); };
+/** Value over time through keys [[t, v], ...]; v is a number or an array. Smooth and without overshoot. */
+export function track(keys, t) {
+  const n = keys.length; if (t <= keys[0][0]) return keys[0][1]; if (t >= keys[n - 1][0]) return keys[n - 1][1]; let i = 0; while (t > keys[i + 1][0]) i++;
+  const [t0, a] = keys[i], [t1, b] = keys[i + 1], h = t1 - t0, u = (t - t0) / h, one = (g) => { const s = (j) => (g(keys[j + 1][1]) - g(keys[j][1])) / (keys[j + 1][0] - keys[j][0]), d = s(i), m = (l, r) => l * r <= 0 ? 0 : 2 * l * r / (l + r), m0 = i > 0 ? m(s(i - 1), d) : 0, m1 = i < n - 2 ? m(d, s(i + 1)) : 0, u2 = u * u, u3 = u2 * u; return g(a) * (2 * u3 - 3 * u2 + 1) + g(b) * (3 * u2 - 2 * u3) + h * (m0 * (u3 - 2 * u2 + u) + m1 * (u3 - u2)); };
+  return Array.isArray(a) ? a.map((_, k) => one(x => x[k])) : one(x => x);
+}
+/** Camera path: keys [[t, px, py, pz, lx, ly, lz, fov, roll]]; runs through its keys without stopping. */
+function spline(keys, t) {
+  const n = keys.length; if (t <= keys[0][0]) t = keys[0][0]; if (t >= keys[n - 1][0]) t = keys[n - 1][0]; let i = 0; while (i < n - 2 && t > keys[i + 1][0]) i++;
+  const a = keys[i], b = keys[i + 1] ?? a, h = Math.max(b[0] - a[0], 1e-4), u = (t - a[0]) / h, p = keys[i - 1], q = keys[i + 2], u2 = u * u, u3 = u2 * u, out = [];
+  for (let k = 1; k < 9; k++) { const A = a[k] ?? 0, B = b[k] ?? 0, m0 = p ? (B - (p[k] ?? 0)) / (b[0] - p[0]) : 0, m1 = q ? ((q[k] ?? 0) - A) / (q[0] - a[0]) : 0; out.push(A * (2 * u3 - 3 * u2 + 1) + h * m0 * (u3 - 2 * u2 + u) + B * (3 * u2 - 2 * u3) + h * m1 * (u3 - u2)); } return out;
+}
+const GLIDE = .6;
+/** Where the camera is and looks at t. It glides: the path through the keys is averaged over GLIDE seconds to both sides, so that no key is felt as a kink. */
+export function path(keys, t) { const out = [0, 0, 0, 0, 0, 0, 0, 0]; for (let i = -3; i < 4; i++) { const w = .125 * (1 + Math.cos(Math.PI * i / 4)), p = spline(keys, t + i / 4 * GLIDE); for (let k = 0; k < 8; k++) out[k] += w * p[k]; } return out; }
+/** Two scenes in one shot. A place x in the new scene is (x - to) * s + from in the old one, in cells. before: the camera keys of the old scene's last
+    seconds in its own terms, counted from the cut; keys: the new scene's path. Gives the new scene's whole path, and the keys the old one ends with. */
+const WIDE = [[.6, .200], [.88, .186], [.94, .172], [1, .150], [1.12, .108], [1.25, .148], [1.345, .172], [1.46, .205], [1.51, .235], [1.57, .065], [1.73, .088], [1.85, .03]], DEEP_ = [[.6, .150], [.88, .146], [.94, .138], [1, .122], [1.12, .088], [1.25, .102], [1.345, .115], [1.46, .110], [1.51, .090], [1.57, .065], [1.73, .105], [1.85, .03]];
+/** The sea climbs to the god's waist. h: how far, in the god's own units; wake: the highest the sea around it gets. */
+export const collar = (f, sea, h, turn = 0, wake = 18) => { const { at, scale: S } = f.god, y = (sea - at.y) / S, w = track(WIDE, y); f.U.assign({ girth: [at.x, at.z, w * S * .95, h * S], girthK: [Math.cos(turn), Math.sin(turn), w / track(DEEP_, y), Math.min(1, h / .05)], wake: Math.max(wake, 5 + 1.6 * h * S) }); };
+export function join(link, before, keys) { const { s, from, to } = link, O = [256, 160, 256], map = (k, f) => [k[0], ...[0, 1, 2, 3, 4, 5].map(i => f(k[1 + i] + O[i % 3], i % 3) - O[i % 3]), k[7], k[8] ?? 0], back = k => map(k, (x, i) => (x - to[i]) * s + from[i]), fore = k => map(k, (x, i) => (x - from[i]) / s + to[i]); return { path: [...before.map(fore), ...keys], lead: [...before, ...keys.slice(0, 3).map(back)], back, fore }; }
+// what the light depends on, and how each part changes when the same thing is measured in cells of another size
+const LOOK = { absorb: 1, scatter: 1, glow: 1, scatCol: 0, key: 0, studio: 0, rim: 0, glass: 0, milk: 0, calm: 0, ripple: 0, amb: 0, sunCol: 0, sunDir: 0, fill: 0, deepCol: 0, air: 0, nebAmt: 0, lens: 0, spray: 0, haze: 1, seaR: 1, ember: -2, emberR: -1, eyes: 0 }, LAST = { ember: 1, eyes: 1 }, SIZE = { f32: 1, vec2f: 2, vec3f: 3, vec4f: 4 };
+/** Blend god poses: keys [[t, {..}], ...], each pose only needs what differs from rest. */
+export function pose(keys, t) { const all = keys.map(([a, p]) => [a, { ...rest(), ...p }]), o = {}; for (const k in all[0][1]) o[k] = track(all.map(([a, p]) => [a, p[k]]), t); return o; }
+export const Z = { radial: (x, y, z, r, s, mask = 1) => [x, y, z, r, 0, 0, 0, s, 0, 0, 0, 0, 1, mask, 0, 0], push: (p, r, d, s, mask = 1, tube = 0) => [...p, r, ...d, s, 0, 0, 0, tube, 2, mask, 0, 0], vortex: (p, r, ax, s, { power = -.5, inflow = 0, flat = 0, core = 4, reach = 1.5, high = 200, mask = 1 } = {}) => [...p, r, ...ax, s, power, inflow, flat, core, 3, mask, reach, high], part: (p, w, d, s, y0, y1, r, mask = 1) => [...p, w, ...d, s, y0, y1, 0, r, 4, mask, 0, 0], drag: (p, r, v, s, mask = 1) => [...p, r, 0, 0, 0, s, ...v, 0, 5, mask, 0, 0], noise: (p, r, s, scale, speed, mask = 1) => [...p, r, 0, 0, 0, s, scale, speed, 0, 0, 6, mask, 0, 0] };
+export const R = { all: (a, b, rate) => [a, b, 0, rate, 0, 0, 0, 0, 0, 0, 0, 0], ball: (a, b, rate, x, y, z, r, first = 0, many = 0) => [a, b, 1, rate, x, y, z, r, 0, 0, first, many], below: (a, b, rate, y) => [a, b, 3, rate, 0, y, 0, 0, 0, 0, 0, 0], above: (a, b, rate, y) => [a, b, 4, rate, 0, y, 0, 0, 0, 0, 0, 0], some: (a, b, rate, lo, hi) => [a, b, 8, rate, lo, hi, 0, 0, 0, 0, 0, 0], share: (a, b, rate, part) => [a, b, 12, rate, part, 0, 0, 0, 0, 0, 0, 0], outside: (a, b, rate, x, y, z, r) => [a, b, 11, rate, x, y, z, r, 0, 0, 0, 0], near: (a, b, rate, d) => [a, b, 7, rate, d, -1e4, 0, 0, 0, 0, 0, 0], offBody: (a, b, rate, d) => [a, b, 6, rate, 1e4, d, 0, 0, 0, 0, 0, 0], offShape: (a, b, rate, d) => [a, b, 7, rate, 1e4, d, 0, 0, 0, 0, 0, 0] };
+export const P = { ball: (p, r, v, spread, rate, role, foam = 0) => [...p, r, 0, 0, 0, 0, ...v, spread, rate, role, foam, 0], ring: (p, r, thick, high, v, spread, rate, role, foam = 0, spin = 0, out = 0) => [...p, r, thick, high, out, 1, ...v, spread, rate, role, foam, spin], box: (p, half, v, spread, rate, role, foam = 0) => [...p, 0, ...half, 2, ...v, spread, rate, role, foam, 0], rim: (y, thick, high, inn, v, spread, rate, role, foam = 0, falls = 0) => [0, y, 0, 0, thick, high, inn, 4, ...v, spread, rate, role, foam, falls], disc: (p, r, high, v, spread, rate, role, foam = 0) => [...p, r, 0, high, 0, 3, ...v, spread, rate, role, foam, 0], line: (a, b, thick, v, spread, rate, role = 0, foam = 0, gap = 9) => [...a, thick, b[0] - a[0], b[1] - a[1], b[2] - a[2], 5, ...v, spread, rate, role, foam, gap] };
+/** Water that runs off both arms in curtains. rate: share of the waiting water per second and arm. */
+export const curtains = (god, rate, { foam = .25, down = 10, gap = 8 } = {}) => rate <= 0 ? [] : ['R', 'L'].map(k => { const S = god.scale, e = god.points[k + 'e'], w = god.points[k + 'w'], s = god.points[k + 's'], a = s.clone().lerp(e, .25), y = .030 * S; return [P.line([a.x, a.y - y * 1.2, a.z], [e.x, e.y - y, e.z], S * .022, [0, -down, 0], 2.5, rate * .8, 0, foam, gap), P.line([e.x, e.y - y, e.z], [w.x, w.y - y * .7, w.z], S * .018, [0, -down, 0], 2.5, rate, 0, foam, gap)]; }).flat();
+/** Water at the scale of a sea: thick enough that depth has a colour. */
+export const DEEP = { absorb: [.062, .0185, .0125], scatter: .0036, scatCol: [.05, .13, .17] };
+const O = new T.Vector3(256, 160, 256);
+export class Film {
+  constructor(app, acts, { lazy = false } = {}) { this.app = app; this.U = app.gpu.U; this.sim = app.sim; this.acts = acts; this.L = new PrimList(); this.M = new PrimList(); this.god = new God(); this.act = null; this.cam = app.camera; this.len = Math.max(...acts.map(a => a.at + a.len)); this.shake = 0; this.opts = {}; this.orbit = [0, 0, 1]; if (!lazy) for (const a of acts) this.load(a); }
+  load(a) { a.kept ??= {}; if (!a.kept.done) { a.load?.(a.kept); a.kept.done = true; } }
+  /** How many of the steps that let fresh water settle one picture may do in a running shot. */
+  static ease = 2;
+  /** Compass heading (0 looks down -z) and height of the sun, both in degrees. */
+  sun(az, el) { const a = az * Math.PI / 180, e = el * Math.PI / 180, d = [Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)]; this.U.set('sunDir', d); return d; }
+  zones(z) { this.U.set('nZones', z.length); if (z.length) this.app.gpu.write('zones', new Float32Array(z.flat())); }
+  rules(r) { this.U.set('nRules', r.length); if (r.length) this.app.gpu.write('rules', new Float32Array(r.flat())); }
+  springs(s) { this.U.set('nSpawn', s.length); if (s.length) this.U.set('spawn', s.flat()); }
+  prims() { const a = this.L.n, b = this.M.n, g = this.app.gpu; if (a) g.write('prims', this.L.data()); if (b) g.write('prims', this.M.data(), a * 96); this.U.assign({ nA: a, nB: b }); }
+  /** Cut a list into shares and put them on the GPU: k 'A' for the god, 'B' for sculptures. Pass a table made earlier to skip the work. */
+  homes(k, table) { this.app.gpu.write('homes', table ?? homesOf(k === 'A' ? this.L : this.M), k === 'A' ? 0 : SHARES * 16); }
+  view(k, t) { this.eye = k; this.eyeT = t; t += (this.act?.at ?? 0) + (this.late ?? 0); const [x, y, z, a, b, c, f, roll] = k, C = this.cam, s = this.shake, n = (i, w) => Math.sin(t * w + i * 1.7) + .6 * Math.sin(t * w * 2.17 + i * 4.1) + .35 * Math.sin(t * w * 4.9 + i * 2.3); C.up.set(0, 1, 0); C.position.set(x, y, z); C.lookAt(a, b, c); C.fov = f; const h = (i, slow, fast) => n(i, slow) * .0011 + n(i, fast) * s * .010; C.rotateX(h(1, .9, 8) * .8); C.rotateY(h(2, .8, 7.2)); C.rotateZ((roll ?? 0) * Math.PI / 180 + h(3, .7, 6.4) * .7); }
+  /** Turn the camera round what it looks at by `orbit`: yaw and pitch in radians, zoom as a factor. */
+  turn() { const [yaw, pitch, zoom] = this.orbit; if (!yaw && !pitch && zoom === 1) return; const e = this.eye, [x, y, z, a, b, c, f, roll] = e, s = new T.Spherical().setFromVector3(new T.Vector3(x - a, y - b, z - c)), u = this.U, sea = u.f[u.at.seaIn.i] > 0 ? u.f[u.at.seaY.i] - 160 : -1e9; s.theta += yaw; s.phi = clamp(s.phi + pitch, .08, 3.06); s.radius *= zoom; const p = new T.Vector3().setFromSpherical(s).add(new T.Vector3(a, b, c)); if (y > sea) p.y = Math.max(p.y, sea + 5); this.view([p.x, p.y, p.z, a, b, c, f, roll ?? 0], this.eyeT); this.eye = e; }
+  /** The same instant once more, through the turned camera. */
+  hold() { this.view(this.eye, this.eyeT); this.turn(); this.app.tick(0, { ...this.opts, cut: false }); }
+  /** Spread the water so that it exactly fills its shape: k 'A' for the god, 'B' for sculptures. Returns particles per cell. */
+  fit(k, dt, { lo = 2.6, hi = 9, over = 1, speed = 2.5 } = {}) { const c = this.app.count; if (c) { const n = k === 'A' ? c.body : c.shape, v = k === 'A' ? c.vA : c.vB; if (v > 4000 && n > 4000) { const want = clamp(n / v / over, lo, hi); this.rho = lerp(this.rho ?? want, want, 1 - Math.exp(-dt * speed)); } } return this.rho ?? 5; }
+  /** Has a list (k 'A' the god, 'B' sculptures) less water than it needs? */
+  short(k) { const c = this.app.count; return !!c && (k === 'A' ? c.body : c.shape) < (k === 'A' ? c.vA : c.vB) * (this.rho ?? 4) * .95; }
+  /** Let new water well up inside a list's shapes, more where they are bigger. rate in particles per second; first/last pick shapes. */
+  feed(list, dt, rate, role, { first = 0, last = list.n, max = this.sim.maxN, foam = 0 } = {}) {
+    this.owed = Math.min((this.owed ?? 0) + rate * dt, 60000); const e = Math.min(Math.floor(this.owed), max - this.sim.n); if (e < 64 || last <= first) return; this.owed -= e; const f = list.f, w = []; let tot = 0; for (let i = first; i < last; i++) { const o = i * 24, k = f[o + 19], r = k === 0 ? Math.max(f[o + 3], f[o + 7]) : k === 3 ? f[o + 3] : Math.min(f[o + 4], f[o + 5], f[o + 6]), h = k === 0 ? Math.hypot(f[o + 4] - f[o], f[o + 5] - f[o + 1], f[o + 6] - f[o + 2]) : 0; tot += r * r * (h + 1.4 * r); w.push(tot); }
+    this.dice = (Math.imul(this.dice ?? 7, 1103515245) + 12345) >>> 0; let u = this.dice / 4294967296 * tot, i = 0; while (w[i] < u) i++; const o = (first + i) * 24, k = f[o + 19], s = k === 0 ? ((this.dice >>> 7) % 1000) / 1000 : 0, r = k === 0 ? lerp(f[o + 3], f[o + 7], s) : k === 3 ? f[o + 3] * .8 : Math.min(f[o + 4], f[o + 5], f[o + 6]) * .8;
+    this.sim.n += e; this.sim.emitN = e; this.U.assign({ emitA: [k === 0 ? lerp(f[o], f[o + 4], s) : f[o], k === 0 ? lerp(f[o + 1], f[o + 5], s) : f[o + 1], k === 0 ? lerp(f[o + 2], f[o + 6], s) : f[o + 2], Math.max(r * .85, 1.5)], emitB: [0, 0, 0, 0], emitC: [role, foam, 0, 0] });
+  }
+  seed(w) { this.sim.seed(w.p, w.v); this.app.spray.still(); this.app.sea.still(); this.app.prepared = false; }
+  /** Let the sea's pattern grow round a place (x, z in cells): size 2 makes its waves twice as long. */
+  grow(size, x, z) { const k = 1 / size, o = this.off; this.U.set('seaAt', [x * (1 - k) + o[0], z * (1 - k) + o[1], k, 0]); }
+  /** The light as it is, told in the cells of a scene where one cell is s of these. */
+  lit(s) { const U = this.U, o = { exposure: this.opts.exposure ?? 1 }; for (const n in LOOK) { const a = U.at[n]; o[n] = Array.from(U.f.subarray(a.i, a.i + SIZE[a.type]), x => x * s ** LOOK[n]); } return o; }
+  /** Start a scene in the light the last one ended in, and let its own come up. k: 0 the old light, 1 the new. */
+  ease(k) { const U = this.U, o = this.old; for (const n in LOOK) { const a = U.at[n]; for (let i = LAST[n] ? 3 : 0; i < o[n].length; i++) U.f[a.i + i] = lerp(o[n][i], U.f[a.i + i], k); } { const i = U.at.sunDir.i, l = Math.hypot(U.f[i], U.f[i + 1], U.f[i + 2]); for (let j = 0; j < 3; j++) U.f[i + j] /= l; } this.opts.exposure = lerp(o.exposure, this.opts.exposure, k); }
+  enter(a, link) { const old = link ? this.lit(link.s) : null, at = link ? [...this.U.f.subarray(this.U.at.seaAt.i, this.U.at.seaAt.i + 3)] : null; this.act = a; this.rho = null; this.app.count = null; this.app.defaults(); this.L = new PrimList(); this.M = new PrimList(); this.zones([]); this.rules([]); this.springs([]); this.opts = {}; this.shake = 0; this.app.surface.blur = 2; this.app.surface.soften = 1; this.state = { ...a.kept }; this.relax = this.veil = 0; this.per = link ? Film.ease : 99; this.off = [0, 0];
+    // one shot over two scenes: the last picture, the waves and the wake move into the new scene's space
+    this.old = old; this.own = null; if (link) { const { s, from: f, to: o } = link, d = [0, 1, 2].map(i => f[i] - o[i] * s); this.app.link = new T.Matrix4().set(s, 0, 0, d[0], 0, s, 0, d[1], 0, 0, s, d[2], 0, 0, 0, 1); this.off = [d[0] * at[2] + at[0], d[2] * at[2] + at[1]]; this.U.assign({ warp2: [d[0], d[2], s, 0], seaAt: [...this.off, 1, 0] }); this.app.sea.moved = true; } else if (a.kinds.includes('sea')) this.app.sea.still();
+    a.enter(this, this.state); this.cut = true; if (!link) this.veil = 0; }
+  /** Move the film to second T; dt is how much real time passed. */
+  step(T, dt) { let a = this.acts[0]; for (const b of this.acts) if (T >= b.at) a = b; if (a !== this.act) { const i = this.acts.indexOf(a); this.enter(a, i > 0 && this.acts[i - 1] === this.act && T - a.at < .5 ? a.link : null); } const t = T - a.at; this.opts = { exposure: 1, fade: 1, slow: 1, ...this.opts }; if (this.own) for (const n in LOOK) this.U.f.set(this.own[n], this.U.at[n].i); a.tick(this, t, dt, this.state); if (this.old) { const k = smooth(t, 0, 1.8); this.own = k < 1 ? this.lit(1) : null; if (k < 1) this.ease(k); else this.old = null; } this.turn(); for (let i = 0; i < this.per && this.relax > 0; i++, this.relax--) this.sim.settle(1 / 60, this.opts);
+    const veil = this.veil; if (this.relax <= 0) this.veil = veil < .03 ? 0 : veil * Math.exp(-dt * 12); this.app.tick(dt * (this.opts.slow ?? 1), { ...this.opts, cut: this.cut, veil }); this.cut = false; }
+}
+export { rest, lights, T, O };

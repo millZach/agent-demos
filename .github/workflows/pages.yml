@@ -48,6 +48,7 @@ jobs:
             /prompts/let-there-be-water/generations/claude-opus-5-6-claude-code/final.mp4
             /prompts/the-last-minute/generations/claude-opus-5-6-claude-code/final.mp4
             /prompts/wide-open/generations/claude-opus-5-6-claude-code/final.mp4
+            /prompts/ball-8192/generations/claude-opus-5-6-claude-code/final.mp4
 
       - name: Set up Python
         uses: actions/setup-python@v7
@@ -127,6 +128,9 @@ jobs:
 
       - name: Publish a direct link for the Wide Open film
         run: cp prompts/wide-open/generations/claude-opus-5-6-claude-code/final.mp4 _site/wide-open.mp4
+
+      - name: Publish a direct link for the Ball 8,192 film
+        run: cp prompts/ball-8192/generations/claude-opus-5-6-claude-code/final.mp4 _site/ball-8192.mp4
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v6

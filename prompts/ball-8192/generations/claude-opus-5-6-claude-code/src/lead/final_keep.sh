@@ -1,0 +1,8 @@
+#!/bin/bash
+# final_keep.sh [folder in shots] [pictures in a piece] [from] [to] : every complete stretch of 120 final pictures becomes a nearly lossless piece of film (every picture counted) and a tar of its PNGs in /root/done/ball/<folder>, because the machine can vanish. Run as often as you like, what is there is skipped.
+N=${1:-final}; K=${2:-120}; A=${3:-0}; Z=${4:-3720}; D=/root/done/ball/$N; T=/root/work/ball/shots/keep_$N; mkdir -p $D $T; cd /root/work/ball/shots/$N || exit 1
+one(){ a=$1; n=$(printf %05d $a); [ -e $D/piece_$n.mp4 ] && [ -e $D/piece_$n.tar ] && return; L=(); for ((f=a; f<a+K && f<Z; f++)); do p=$(printf %05d $f).png; [ -s $p ] || return; L+=($p); done
+  ffmpeg -v error -y -xerror -framerate 60 -start_number $a -i %05d.png -frames:v ${#L[@]} -vf "scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv444p" -colorspace bt709 -color_primaries bt709 -color_trc bt709 -c:v libx264 -preset fast -crf 6 -threads 8 $T/$n.mp4 || { echo "piece $n: a picture is broken"; for p in "${L[@]}"; do ffmpeg -v error -xerror -i $p -f null - 2>/dev/null || { echo "BROKEN $p, drawn again"; mv $p broken_$p; }; done; return; }
+  c=$(ffprobe -v error -count_packets -show_entries stream=nb_read_packets -of csv=p=0 $T/$n.mp4); [ "$c" = ${#L[@]} ] || { echo "piece $n: $c pictures instead of ${#L[@]}"; return; }
+  tar cf $T/$n.tar "${L[@]}" && mv $T/$n.mp4 $D/piece_$n.mp4 && mv $T/$n.tar $D/piece_$n.tar && echo "piece $n: $c pictures, film $(du -m $D/piece_$n.mp4 | cut -f1) MB, pictures $(du -m $D/piece_$n.tar | cut -f1) MB"; }
+for ((a=A; a<Z; a+=K)); do one $a & while [ $(jobs -rp | wc -l) -ge 4 ]; do sleep .3; done; done; wait; echo "pieces safe: $(ls $D/piece_*.mp4 2>/dev/null | wc -l) of $(( (Z - A + K - 1) / K ))"

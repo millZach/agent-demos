@@ -1,0 +1,48 @@
+{
+  "label": "Claude Opus 5.6 (Claude Code)",
+  "model": "claude-opus-5-6",
+  "harness": "claude-code",
+  "reasoning_effort": "max (lead), high (sub-agents)",
+  "date": "2026-12-23",
+  "category": "video-blender",
+  "build_time_minutes": 953,
+  "hardware": "Rented Linux machine with eight NVIDIA GeForce RTX 5090 cards, shared with other projects, Blender 5.2.1 Cycles",
+  "entry_html": "",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "stills/one-ball.jpg",
+    "stills/whole-machine.jpg",
+    "stills/underneath.jpg",
+    "stills/rolling-to-512.jpg",
+    "stills/against-the-lid.jpg",
+    "stills/burst-begins.jpg",
+    "stills/frozen-burst.jpg",
+    "stills/one-more.jpg"
+  ],
+  "media": [
+    {
+      "label": "Watch the film with sound (small copy, 60 fps, 62 seconds)",
+      "path": "final.mp4",
+      "url": "https://millzach.github.io/agent-demos/ball-8192.mp4"
+    },
+    {
+      "label": "Download the 1440p60 master (468 MB)",
+      "url": "https://github.com/millZach/agent-demos/releases/download/ball-8192-opus-5-6-v1/ball-8192-opus-5-6-1440p60.mp4"
+    },
+    {
+      "label": "Download the film in 1080p60 (210 MB)",
+      "url": "https://github.com/millZach/agent-demos/releases/download/ball-8192-opus-5-6-v1/ball-8192-opus-5-6-1080p60.mp4"
+    }
+  ],
+  "source_links": [
+    {
+      "label": "Machine, simulation, burst, camera and sound code",
+      "url": "https://github.com/millZach/agent-demos/tree/main/prompts/ball-8192/generations/claude-opus-5-6-claude-code/src"
+    },
+    {
+      "label": "Sound recordings and credits",
+      "url": "src/sound/SOURCES.md"
+    }
+  ],
+  "notes": "One unbroken shot of 62 seconds. A ball in a ring machine meets a dead end and doubles, thirteen times, until 8,192 balls burst the glass and brass open. Time slows to a hundredth while the camera goes round the cloud, under it and up through its middle. Balls, glass, brass and bolts are simulated together, every object is modelled in code, and the film is rendered in Blender Cycles at 60 frames a second."
+}

@@ -1,0 +1,3 @@
+RUN=L12
+BURST="force=300 hitV=10 stoolM=2.6 clearP=.050 fricArm=15"
+FRAMES=1381

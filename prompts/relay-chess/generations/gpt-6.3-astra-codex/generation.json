@@ -1,0 +1,74 @@
+{
+  "label": "GPT-6.3 Astra (Codex)",
+  "model": "gpt-6.3-astra",
+  "harness": "codex",
+  "reasoning_effort": "persistent",
+  "date": "2026-12-23",
+  "category": "coding-reasoning",
+  "notes": "Relay learned from random weights. The film follows a bishop mistake through training and a complete game against Stockfish 19. A separate replay shows its only win in 100 games against Stockfish 13 at the stated limit.",
+  "build_time_minutes": null,
+  "hardware": "Shared NVIDIA RTX 5090 for training. CPU and GPU chess search. Single CPU lane for local replay assembly and UCI verification.",
+  "entry_html": "",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [],
+  "media": [
+    {
+      "label": "Relay learns chess · 5:22",
+      "path": "final.mp4"
+    },
+    {
+      "label": "Three pawns, one square · 2:56",
+      "path": "Relay-win.mp4"
+    },
+    {
+      "label": "Feature captions · English",
+      "path": "final.vtt"
+    },
+    {
+      "label": "Bonus captions · English",
+      "path": "Relay-win.vtt"
+    },
+    {
+      "label": "Stockfish 19 · all seven game records",
+      "path": "Relay-Stockfish19-all-seven.pgn"
+    },
+    {
+      "label": "Stockfish 13 · all 300 benchmark games",
+      "path": "Relay-rating-103M.pgn"
+    },
+    {
+      "label": "Relay against its earlier versions · 256 games",
+      "path": "Relay-learning-256.pgn"
+    },
+    {
+      "label": "Search settings · 128 games",
+      "path": "Relay-temperature.pgn"
+    }
+  ],
+  "source_links": [
+    {
+      "label": "Leela Chess Zero v0.33.0-rc0 · search and network format",
+      "url": "https://github.com/LeelaChessZero/lc0/releases/tag/v0.33.0-rc0"
+    },
+    {
+      "label": "Leela Chess Zero · clean-visits training data",
+      "url": "https://storage.lczero.org/files/training_data/cleanvisits-bt4tf13g-v7op1/"
+    },
+    {
+      "label": "Lichess · open puzzle database",
+      "url": "https://database.lichess.org/#puzzles"
+    },
+    {
+      "label": "Stockfish 19 · development opponent",
+      "url": "https://github.com/official-stockfish/Stockfish/releases/tag/sf_19"
+    },
+    {
+      "label": "Stockfish 13 · older fixed-node benchmark",
+      "url": "https://github.com/official-stockfish/Stockfish/releases/tag/sf_13"
+    },
+    {
+      "label": "Stockfish opening books · recorded revision",
+      "url": "https://github.com/official-stockfish/books/tree/37751b08db745aa02babfa74056dd1168b9da803"
+    }
+  ]
+}

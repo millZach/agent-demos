@@ -1,0 +1,43 @@
+Relay at 103.36M examples  —  Stockfish 13
+Fixed-node benchmark against Stockfish 13  ·  Game 4  ·  2026.12.23
+Search requests per move   Relay 256 nodes, Stockfish 13 20,000 nodes.
+The first 16 half-moves came from the opening book. The players took over from there.
+
+1. e4 e5  2. Nf3 Nc6  3. Bc4 Nf6  4. d3 Be7  5. O-O O-O  6. Bb3 d6  7. c3 Bg4
+8. Nbd2 Nd7  9. h3 Bh5  10. Re1 Nc5  11. Bc2 Ne6  12. Nf1 Bg5  13. Ng3 Bxf3
+14. Qxf3 g6  15. Be3 Bxe3  16. Qxe3 Nf4  17. Ne2 Nxe2+  18. Rxe2 Qf6  19. Rf1 Qe7
+20. f4 exf4  21. Rxf4 Kh8  22. d4 Rad8  23. Ref2 Nb8  24. Qf3 f6  25. Rxf6 Rxf6
+26. Qxf6+ Qxf6  27. Rxf6 Kg7  28. Re6 Nc6  29. Kf2 Kf7  30. Bb3 Rf8  31. Ke3 Na5
+32. e5 Nxb3  33. Rf6+ Kg8  34. Rxf8+ Kxf8  35. axb3 dxe5  36. dxe5 a5  37. Kd4 Ke7
+38. Kd5 h6  39. b4 axb4  40. cxb4 h5  41. b5 h4  42. e6 c5  43. bxc6 bxc6+
+44. Kxc6 Kxe6  45. b4 Ke7  46. b5 Kd8  47. b6 Kc8  48. b7+ Kd8  49. b8=Q+ Ke7
+50. Qd6+ Ke8  51. Qf6 g5  52. Kd6 g4  53. Qe7#  1-0
+
+Checkmate  ·  1-0
+
+Key moments in the game replay  ·  hours, minutes, seconds, frames at 30 fps
+
+00:00:17:08   9. h3   The book ends after eight moves. Relay attacks the bishop.
+00:00:30:07   13... Bxf3   The bishop takes a knight and attacks the queen.
+00:00:47:23   20. f4   Relay opens the f-file. Watch the two rooks.
+00:00:56:27   23. Ref2   Both rooks line up in front of the black rook.
+00:01:01:09   24. Qf3   Now the queen is between them.
+00:01:05:14   25. Rxf6   The first rook takes on f6.
+00:01:09:25   26. Qxf6+   The queen follows with check.
+00:01:13:18   27. Rxf6   Then the second rook. Both queens are gone.
+00:01:25:28   31... Na5   The knight attacks b3.
+00:01:30:06   32... Nxb3   The bishop falls. Relay waits before taking the knight.
+00:01:36:02   34. Rxf8+   Two checks clear the rooks. The knight is still on b3.
+00:01:40:17   35. axb3   The a-pawn takes the knight. It now stands on b3.
+00:01:50:08   38. Kd5   White brings the king to d5.
+00:01:53:22   39. b4   The first pawn on b4 came from a2.
+00:01:58:10   40. cxb4   The second came from c2.
+00:02:06:11   42... c5   Black jumps two squares. White has one turn to take on c6.
+00:02:09:25   43. bxc6   En passant. White lands on c6 and removes the pawn on c5.
+00:02:15:13   44. Kxc6   Black’s last queenside pawn is gone.
+00:02:17:29   44... Kxe6   The b-pawn is still on b2.
+00:02:20:16   45. b4   The third came from b2. Now it has a clear path.
+00:02:29:02   47... Kc8   White’s king protects b7.
+00:02:34:13   49. b8=Q+   The third pawn becomes a queen.
+00:02:43:02   52. Kd6   The king protects e7.
+00:02:47:06   53. Qe7#   The pawn from b2 is now the queen that delivers mate.

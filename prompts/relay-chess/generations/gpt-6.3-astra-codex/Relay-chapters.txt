@@ -1,0 +1,11 @@
+Relay   |   30 fps   |   HH:MM:SS:FF
+
+00:00:00:00   Before training
+00:00:23:21   The bishop test
+00:00:49:02   Choosing a move
+00:01:05:11   Playing earlier versions
+00:01:21:17   Relay vs. Stockfish 19
+00:04:57:19   Seven games from the starting position
+00:05:10:24   Back to move four
+
+00:05:21:28   End

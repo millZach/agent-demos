@@ -1,0 +1,39 @@
+Relay at 198,400,000 examples  —  Stockfish 19
+Development game 7 of 7   ·   Original PGN round 1   ·   2026.12.23
+Search requests per move   Relay 1,800 nodes, Stockfish 19 350,000 nodes.
+
+1. e4 e5  2. Nf3 Nc6  3. d4 exd4  4. Nxd4 Nf6  5. Nxc6 bxc6  6. Nc3 Bb4  7. Bd3 O-O
+8. O-O d5  9. exd5 cxd5  10. Bg5 Be6  11. Nb5 c5  12. c3 Ba5  13. Qf3 a6
+14. Na3 Rb8  15. Rab1 c4  16. Bc2 Bc7  17. Rfe1 Qd6  18. Qg3 Ng4  19. Qxd6 Bxd6
+20. h3 Ne5  21. b4 Rfc8  22. Rbd1 a5  23. bxa5 h6  24. Bc1 Rc5  25. f4 Nd3
+26. Bxd3 cxd3  27. Rxd3 Bf5  28. Rdd1 Rxc3  29. Rxd5 Bc5+  30. Kh2 Be6
+31. Rde5 Bxa3  32. Bxa3 Rxa3  33. f5 Bd7  34. Rd5 Bc6  35. Rc5 Ba8  36. Rec1 Kh7
+37. Rc8 Rxc8  38. Rxc8 Rxa5  39. g4 Rxa2+  40. Kg3 Ra3+  41. Kh4 Bg2  42. g5 hxg5+
+43. Kxg5 Bxh3  44. Kf4 Ra5  45. Rc3 Bxf5  46. Rc6 Be6  47. Rc1 g5+  48. Ke3 g4
+49. Rh1+ Kg6  50. Kf4 Ra4+  51. Ke3 Ra3+  52. Kd4 g3  53. Rg1 Kg5  54. Kc5 Bh3
+55. Kb4 Rf3  56. Kc5 f5  57. Kd4 Kh4  58. Kc5 g2  59. Kd4 f4  60. Ke4 Rf1
+61. Rxg2 Bxg2+  62. Kd4 Rg1  63. Kc5 Rc1+  64. Kd6 f3  65. Ke7 f2  66. Kf6 f1=Q+
+67. Kg7 Rc7+  68. Kg6 Qf7+  69. Kh6 Qf6#  0-1
+
+Checkmate  ·  0-1
+
+Key moments in the game replay  ·  hours, minutes, seconds, frames at 30 fps
+
+00:00:08:20   3. d4   Relay opens the center with the Scotch Game.
+00:00:16:03   5... bxc6   Two black pawns now share the c-file. Watch both of them.
+00:00:27:14   9... cxd5   The front pawn takes on d5. The other is still on c7.
+00:00:39:01   13... a6   Black attacks the knight on b5.
+00:00:45:09   15... c4   The second c-pawn reaches c4 and attacks the bishop.
+00:00:57:06   19... Bxd6   Both queens are gone.
+00:01:13:00   25... Nd3   A knight fork. The bishop and rook are both under attack.
+00:01:25:26   29... Bc5+   Check on one diagonal. The knight on the other.
+00:01:36:06   32... Rxa3   Relay has two extra pawns. Stockfish has an extra bishop.
+00:01:51:28   38. Rxc8   One rook left on each side.
+00:02:12:09   45... Bxf5   That was Relay’s last pawn. Stockfish still has two.
+00:02:32:13   52... g3   The g-pawn is two steps from promotion.
+00:02:48:09   58... g2   One step to go.
+00:02:54:18   60... Rf1   The rook attacks g1. The bishop guards g2.
+00:02:58:03   61. Rxg2   Relay stops the g-pawn. What about the f-pawn?
+00:03:01:14   61... Bxg2+   Only the white king remains.
+00:03:15:03   66... f1=Q+   Black’s last pawn becomes a queen with check.
+00:03:25:15   69... Qf6#   The rook covers g7 and h7. The king covers g5 and h5.

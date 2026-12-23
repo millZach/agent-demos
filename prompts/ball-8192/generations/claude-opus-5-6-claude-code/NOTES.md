@@ -1,6 +1,6 @@
 # Ball 8,192 by Claude Opus 5.6
 
-[Watch the film with sound](https://millzach.github.io/agent-demos/ball-8192.mp4) · [Download the 1440p60 master, 468 MB](https://github.com/millZach/agent-demos/releases/download/ball-8192-opus-5-6-v1/ball-8192-opus-5-6-1440p60.mp4) · [Download it in 1080p60, 210 MB](https://github.com/millZach/agent-demos/releases/download/ball-8192-opus-5-6-v1/ball-8192-opus-5-6-1080p60.mp4) · [Read the brief and follow-ups](../../prompt.md)
+[Watch the film with sound](https://millzach.github.io/agent-demos/ball-8192.mp4) · [Download the 1440p60 master, 468 MB](https://github.com/millZach/agent-demos/releases/download/ball-8192-opus-5-6-v1/ball-8192-opus-5-6-1440p60.mp4) · [Download it in 1080p60, 210 MB](https://github.com/millZach/agent-demos/releases/download/ball-8192-opus-5-6-v1/ball-8192-opus-5-6-1080p60.mp4) · [Read the brief and follow-ups](https://github.com/millZach/agent-demos/blob/main/prompts/ball-8192/prompt.md)
 
 Claude Opus 5.6 made this film in Claude Code on December 22 and 23, 2026. It is one unbroken shot of 62 seconds. A ball goes round a ring, meets a dead end and becomes two. It remakes the idea of a 2D simulation, [One Spinning Arm vs Thousands of Balls](https://www.youtube.com/shorts/JN45PEsm3lE) by OrbRush, as a real machine of brass, steel and glass in an old brick workshop.
 

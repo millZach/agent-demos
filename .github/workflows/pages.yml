@@ -37,6 +37,9 @@ jobs:
             /prompts/motion-silencing/generations/gpt-6.3-astra-codex/silent.mp4
             /prompts/three-visual-illusions/generations/gpt-6.3-astra-codex/*.mp4
             /prompts/loop-the-room/generations/claude-opus-5-5-claude-code/final.mp4
+            /prompts/the-bloom/generations/claude-opus-5-6-claude-code/final.mp4
+            /prompts/into-the-ink/generations/claude-opus-5-6-claude-code/final.mp4
+            /prompts/movie-in-the-block/generations/claude-opus-5-6-claude-code/final.mp4
             /prompts/pelican-asylum/generations/claude-opus-5-6-claude-code/final.mp4
             /prompts/down-the-rabbit-hole/generations/claude-opus-5-6-claude-code/final.mp4
             /prompts/grass-stains/generations/claude-opus-5-6-claude-code/final.mp4
@@ -88,6 +91,15 @@ jobs:
           cp -R "_site/$demo" _site/loop-the-room
           cp "$demo/thumbnail.jpg" _site/loop-the-room/cover.jpg
           cp "$demo/final.mp4" _site/loop-the-room/
+
+      - name: Publish three looping films, each on a page that repeats it
+        run: |
+          for slug in the-bloom into-the-ink movie-in-the-block; do
+            film=prompts/$slug/generations/claude-opus-5-6-claude-code
+            mkdir "_site/$slug"
+            cp "$film/final.mp4" "$film/src/page/index.html" "$film/src/page/poster.jpg" "_site/$slug/"
+            cp "$film/thumbnail.jpg" "_site/$slug/cover.jpg"
+          done
 
       - name: Publish a direct link for the St. Pelagia's Asylum film
         run: cp prompts/pelican-asylum/generations/claude-opus-5-6-claude-code/final.mp4 _site/st-pelagias.mp4

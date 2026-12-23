@@ -1,0 +1,4 @@
+"""When every blade enters the block, how far that is from the beat, and how many blades are on the picture. python tools/beats.py"""
+import sys, numpy as np; sys.path.insert(0, 'src'); import scene as M
+c = np.array([M.cut(k) for k in range(M.NC)]); a = np.array([float(M.when(M.way(x) - M.HB)) for x in c]); q = (a + M.BEAT / 2) / (M.BEAT / 4); print(f'{M.NC} cuts, furthest from the beat {1000 * np.abs(q - np.round(q)).max() * M.BEAT / 4:.1f} ms, in order: {bool((np.diff(c) > 0).all())}, time between cuts {np.diff(c).min():.3f} to {np.diff(c).max():.3f} s')
+print('time between cuts:', ' '.join(f'{x:.2f}' for x in np.diff(c))); T = np.arange(0, M.DUR, .05); n = [sum(abs(M.way(M.cut(k)) - M.way(t)) < M.HB for k in range(-4, M.NC + 5)) for t in T]; print('blades on the picture, every quarter second:', ' '.join(str(x) for x in n[::5]))

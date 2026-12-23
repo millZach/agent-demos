@@ -1,0 +1,42 @@
+{
+  "label": "Claude Opus 5.6 (Claude Code)",
+  "model": "claude-opus-5-6",
+  "harness": "claude-code",
+  "reasoning_effort": "max",
+  "date": "2026-12-23",
+  "category": "video-blender",
+  "build_time_minutes": 222,
+  "hardware": "Linux desktop with one NVIDIA GeForce RTX 4060, own CUDA path tracer through CuPy",
+  "entry_html": "",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "stills/flower.jpg",
+    "stills/rings.jpg",
+    "stills/turning.jpg",
+    "stills/unfolding.jpg",
+    "stills/bird.jpg",
+    "stills/folding.jpg",
+    "stills/eye.jpg",
+    "stills/glint.jpg",
+    "stills/wax-picture.jpg",
+    "stills/last-blade.jpg"
+  ],
+  "media": [
+    {
+      "label": "Watch the film in a loop, with sound (24 seconds)",
+      "path": "final.mp4",
+      "url": "https://millzach.github.io/agent-demos/movie-in-the-block/"
+    },
+    {
+      "label": "Download the full-quality film (1080x1920, 60 fps, 86 MB)",
+      "url": "https://github.com/millZach/agent-demos/releases/download/movie-in-the-block-opus-5-6-v1/movie-in-the-block-opus-5-6-1080x1920-60fps.mp4"
+    }
+  ],
+  "source_links": [
+    {
+      "label": "Film, renderer, score and check scripts",
+      "url": "https://github.com/millZach/agent-demos/tree/main/prompts/movie-in-the-block/generations/claude-opus-5-6-claude-code"
+    }
+  ],
+  "notes": "The block is a stack of pictures, and all 76 cuts land on the beat. Made with a small path tracer written for this film, real plane strokes, and an original score for handpan and strings. 1080x1920 at 60 frames a second, rendered on one RTX 4060."
+}

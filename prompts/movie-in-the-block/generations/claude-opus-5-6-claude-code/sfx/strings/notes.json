@@ -1,0 +1,352 @@
+{
+"bass_A1.wav": {
+"midi": 45.01,
+"name": "A2",
+"on": 0.06,
+"dur": 12.08,
+"rms": -27.6
+},
+"bass_As0.wav": {
+"midi": 34.0,
+"name": "A#1",
+"on": 0.036,
+"dur": 7.58,
+"rms": -32.7
+},
+"bass_C1.wav": {
+"midi": 35.99,
+"name": "C2",
+"on": 0.009,
+"dur": 10.41,
+"rms": -35.5
+},
+"bass_Cs2.wav": {
+"midi": 49.01,
+"name": "C#3",
+"on": 0.03,
+"dur": 7.65,
+"rms": -38.9
+},
+"bass_D1.wav": {
+"midi": 38.0,
+"name": "D2",
+"on": 0.027,
+"dur": 17.33,
+"rms": -43.1
+},
+"bass_E1.wav": {
+"midi": 40.0,
+"name": "E2",
+"on": 0.011,
+"dur": 13.77,
+"rms": -49.2
+},
+"bass_Fs1.wav": {
+"midi": 41.99,
+"name": "F#2",
+"on": 0.049,
+"dur": 6.54,
+"rms": -42.6
+},
+"bass_G0.wav": {
+"midi": 30.93,
+"name": "G1",
+"on": 0.0,
+"dur": 8.98,
+"rms": -48.6
+},
+"bass_Gs1.wav": {
+"midi": 44.01,
+"name": "G#2",
+"on": 0.102,
+"dur": 7.12,
+"rms": -34.0
+},
+"cello_susvib_A2_v1_1.wav": {
+"midi": 57.0,
+"name": "A3",
+"on": 0.14,
+"dur": 8.83,
+"rms": -31.9
+},
+"cello_susvib_B1_v1_1.wav": {
+"midi": 47.03,
+"name": "B2",
+"on": 0.221,
+"dur": 8.97,
+"rms": -26.4
+},
+"cello_susvib_B3_v1_1.wav": {
+"midi": 70.94,
+"name": "B4",
+"on": 0.058,
+"dur": 6.39,
+"rms": -36.8
+},
+"cello_susvib_C1_v1_1.wav": {
+"midi": 47.98,
+"name": "C3",
+"on": 0.195,
+"dur": 8.87,
+"rms": -31.0
+},
+"cello_susvib_C3_v1_1.wav": {
+"midi": 60.03,
+"name": "C4",
+"on": 0.093,
+"dur": 9.24,
+"rms": -32.2
+},
+"cello_susvib_D2_v1_1.wav": {
+"midi": 50.05,
+"name": "D3",
+"on": 0.147,
+"dur": 9.64,
+"rms": -32.1
+},
+"cello_susvib_D4_v1_1.wav": {
+"midi": 73.96,
+"name": "D5",
+"on": 0.171,
+"dur": 8.14,
+"rms": -37.8
+},
+"cello_susvib_E1_v1_1.wav": {
+"midi": 51.89,
+"name": "E3",
+"on": 0.068,
+"dur": 9.33,
+"rms": -36.3
+},
+"cello_susvib_E3_v1_1.wav": {
+"midi": 64.02,
+"name": "E4",
+"on": 0.034,
+"dur": 9.28,
+"rms": -32.2
+},
+"cello_susvib_F2_v1_1.wav": {
+"midi": 53.0,
+"name": "F3",
+"on": 0.203,
+"dur": 8.26,
+"rms": -33.4
+},
+"cello_susvib_F4_v1_1.wav": {
+"midi": 77.07,
+"name": "F5",
+"on": 0.159,
+"dur": 7.27,
+"rms": -36.0
+},
+"cello_susvib_G1_v1_1.wav": {
+"midi": 42.99,
+"name": "G2",
+"on": 0.167,
+"dur": 8.17,
+"rms": -26.9
+},
+"cello_susvib_G3_v1_1.wav": {
+"midi": 67.01,
+"name": "G4",
+"on": 0.037,
+"dur": 9.19,
+"rms": -32.9
+},
+"harp_A2.wav": {
+"midi": 44.94,
+"name": "A2",
+"on": 0.03,
+"dur": 11.38,
+"rms": -41.3
+},
+"harp_A4.wav": {
+"midi": 68.88,
+"name": "A4",
+"on": 0.014,
+"dur": 12.15,
+"rms": -37.5
+},
+"harp_A6.wav": {
+"midi": 92.81,
+"name": "A6",
+"on": 0.029,
+"dur": 3.61,
+"rms": -47.6
+},
+"harp_B3.wav": {
+"midi": 58.87,
+"name": "B3",
+"on": 0.026,
+"dur": 11.23,
+"rms": -36.6
+},
+"harp_B5.wav": {
+"midi": 82.91,
+"name": "B5",
+"on": 0.013,
+"dur": 4.42,
+"rms": -41.7
+},
+"harp_C3.wav": {
+"midi": 47.97,
+"name": "C3",
+"on": 0.0,
+"dur": 8.96,
+"rms": -47.1
+},
+"harp_C5.wav": {
+"midi": 71.89,
+"name": "C5",
+"on": 0.018,
+"dur": 7.01,
+"rms": -38.0
+},
+"harp_D2.wav": {
+"midi": 37.93,
+"name": "D2",
+"on": 0.037,
+"dur": 9.87,
+"rms": -47.9
+},
+"harp_D4.wav": {
+"midi": 61.87,
+"name": "D4",
+"on": 0.018,
+"dur": 10.89,
+"rms": -37.0
+},
+"harp_D6.wav": {
+"midi": 85.93,
+"name": "D6",
+"on": 0.012,
+"dur": 3.9,
+"rms": -42.0
+},
+"harp_E3.wav": {
+"midi": 51.95,
+"name": "E3",
+"on": 0.045,
+"dur": 13.95,
+"rms": -43.4
+},
+"harp_E5.wav": {
+"midi": 75.87,
+"name": "E5",
+"on": 0.016,
+"dur": 6.64,
+"rms": -34.6
+},
+"harp_F2.wav": {
+"midi": 40.92,
+"name": "F2",
+"on": 0.027,
+"dur": 17.5,
+"rms": -47.9
+},
+"harp_F4.wav": {
+"midi": 64.99,
+"name": "F4",
+"on": 0.007,
+"dur": 10.85,
+"rms": -33.0
+},
+"harp_F6.wav": {
+"midi": 88.94,
+"name": "F6",
+"on": 0.02,
+"dur": 2.34,
+"rms": -48.7
+},
+"harp_G3.wav": {
+"midi": 54.91,
+"name": "G3",
+"on": 0.06,
+"dur": 10.24,
+"rms": -34.9
+},
+"harp_G5.wav": {
+"midi": 78.97,
+"name": "G5",
+"on": 0.013,
+"dur": 5.95,
+"rms": -44.8
+},
+"violin_A2.wav": {
+"midi": 57.03,
+"name": "A3",
+"on": 0.664,
+"dur": 11.22,
+"rms": -37.3
+},
+"violin_A3.wav": {
+"midi": 68.94,
+"name": "A4",
+"on": 0.249,
+"dur": 10.72,
+"rms": -37.8
+},
+"violin_B2.wav": {
+"midi": 58.93,
+"name": "B3",
+"on": 0.372,
+"dur": 13.12,
+"rms": -43.6
+},
+"violin_B4.wav": {
+"midi": 83.03,
+"name": "B5",
+"on": 0.33,
+"dur": 11.66,
+"rms": -43.7
+},
+"violin_C4.wav": {
+"midi": 72.04,
+"name": "C5",
+"on": 0.262,
+"dur": 11.7,
+"rms": -32.4
+},
+"violin_D3.wav": {
+"midi": 62.03,
+"name": "D4",
+"on": 0.343,
+"dur": 11.69,
+"rms": -40.9
+},
+"violin_D5.wav": {
+"midi": 86.02,
+"name": "D6",
+"on": 0.38,
+"dur": 12.0,
+"rms": -36.1
+},
+"violin_E4.wav": {
+"midi": 76.05,
+"name": "E5",
+"on": 0.374,
+"dur": 13.13,
+"rms": -40.7
+},
+"violin_Fs3.wav": {
+"midi": 65.93,
+"name": "F#4",
+"on": 0.436,
+"dur": 8.99,
+"rms": -36.7
+},
+"violin_G2.wav": {
+"midi": 66.97,
+"name": "G4",
+"on": 0.165,
+"dur": 13.27,
+"rms": -43.0
+},
+"violin_G4.wav": {
+"midi": 79.01,
+"name": "G5",
+"on": 0.394,
+"dur": 13.21,
+"rms": -38.8
+}
+}

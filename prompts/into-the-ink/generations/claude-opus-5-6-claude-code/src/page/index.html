@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Into the Ink</title>
+<meta name="description" content="One unbroken fall through wet ink. Every drop opens a new shape and strikes its own note on a handpan. A 30-second loop with sound.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Into the Ink">
+<meta property="og:description" content="One unbroken fall through wet ink. Every drop opens a new shape and strikes its own note on a handpan. A 30-second loop with sound.">
+<meta property="og:url" content="https://millzach.github.io/agent-demos/into-the-ink/">
+<meta property="og:image" content="https://millzach.github.io/agent-demos/into-the-ink/cover.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:,">
+<style>
+  body { margin: 0; height: 100vh; height: 100dvh; display: grid; grid-template-rows: minmax(0, 1fr) auto; background: #000; color: #ece6da; font: clamp(17px, 2vh, 32px)/1.3 system-ui, sans-serif; }
+  video { display: block; height: 100%; max-width: 100%; aspect-ratio: 9 / 16; margin: auto; }
+  footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .3em 1.2em; padding: .45em .6em; }
+  h1 { font-size: 1em; margin: 0; }
+  a { color: #e8b04a; }
+  button { font: inherit; min-height: 44px; padding: .3em .9em; border: 0; border-radius: 8px; background: #e8b04a; color: #16120a; cursor: pointer; }
+</style>
+</head>
+<body>
+<video src="final.mp4" poster="poster.jpg" controls loop muted playsinline preload="auto"></video>
+<footer><h1>Into the Ink</h1><button type="button">Sound on</button><a href="../prompts/into-the-ink/">How it was made</a></footer>
+<script>
+  // The film repeats by itself. Browsers only allow it to start without sound, so one button turns the sound on.
+  const film = document.querySelector('video'), sound = document.querySelector('button');
+  film.addEventListener('volumechange', () => { sound.textContent = film.muted ? 'Sound on' : 'Sound off'; });
+  sound.addEventListener('click', () => { film.muted = !film.muted; film.play().catch(() => {}); });
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) film.play().catch(() => {});
+</script>
+</body>
+</html>

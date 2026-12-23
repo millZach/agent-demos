@@ -1,0 +1,67 @@
+"""Clay, silt, gravel and stone, for everything close to us. Inside Blender.
+Each photo texture is laid in patches that are turned and shifted at random and blended at their edges, so no pattern repeats.
+Heights are real metres: the mesh is moved by them, and whatever is finer than the mesh becomes bump."""
+import bpy, math
+import world, slowlight as SL
+# name: size of the photo in metres, metres of relief for the whole height range, average height, average colour
+TEX = dict(mud=("mud_cracked_dry_riverbed_002", 2.0, .062, .485, (.277, .188, .121)), slab=("mud_cracked_dry_03", 1.5, .055, .533, (.637, .405, .227)), fine=("dry_ground_01", 4.0, .030, .325, (.242, .203, .150)), silt=("gravelly_sand", 2.48, .060, .223, (.293, .163, .077)),
+           gravel=("river_small_rocks", 2.9, .42, .564, (.198, .157, .111)), pale=("rock_boulder_dry", 1.8, .10, .517, (.401, .340, .273)), dark=("dark_rock", 2.42, .16, .695, (.016, .012, .009)), face=("rock_face_03", 2.7, .22, .575, (.233, .146, .084)), cliff=("marble_cliff_04", 12.66, .9, .706, (.547, .391, .282)))
+class Patches:
+    """Two overlapping random patches for a texture of a given size."""
+    def __init__(s, k, P, size, seed, jitter=1.0, cell=1.15):
+        u = k.v("ADD", k.v("SCALE", P, scale=1 / size), (seed * 7.13, seed * 3.77, 0)); a, b = (k.new("ShaderNodeTexVoronoi", voronoi_dimensions="2D", feature=f) for f in ("F1", "F2"))
+        for n in (a, b): k.put(n.inputs["Vector"], u); k.put(n.inputs["Scale"], cell); k.put(n.inputs["Randomness"], jitter)
+        s.k, s.uv = k, []
+        for n in (a, b): c = k.sep(n.outputs["Color"]); r = k.new("ShaderNodeVectorRotate", rotation_type="Z_AXIS"); k.put(r.inputs["Vector"], u); k.put(r.inputs["Angle"], k.m("MULTIPLY", c[0], 6.283)); s.uv.append(k.v("ADD", r.outputs[0], k.xyz(k.m("MULTIPLY", c[1], 31.7), k.m("MULTIPLY", c[2], 17.3), 0)))
+        s.t = k.step(k.m("SUBTRACT", b.outputs["Distance"], a.outputs["Distance"]), 0, .22, .5, 0)
+    def read(s, path, space="Non-Color"): k = s.k; a, b = (k.image(path, uv, space, "REPEAT") for uv in s.uv); return k.mix(s.t, a, b)
+def layer(k, P, name, seed, scale=1.0):
+    """Colour (relative to its own average) and height in metres of one texture."""
+    f, size, amp, mean, col = TEX[name]; p = Patches(k, P, size * scale, seed); c = k.v("DIVIDE", p.read(f"tex/ph/{f}_Diffuse.jpg", "sRGB"), col); h = k.m("MULTIPLY", k.m("SUBTRACT", k.sep(p.read(f"tex/ph/{f}_Displacement.png"))[0], mean), amp * scale); return c, h
+def over(k, low, high, sharp=.004):
+    """Lay one material over another: whichever stands higher shows, so silt fills cracks and stones poke out."""
+    t = k.step(k.m("SUBTRACT", high[1], low[1]), -sharp, sharp); return k.mix(t, low[0], high[0]), k.m("MAXIMUM", low[1], high[1]), t
+WALL = (1.075, 1.09, 1.125)                                                              # brightness and hue of the crack walls: measured at 2.7 and 5.5 s, so that on average they are as before
+def crack_walls(k, P, g, n3, bare):
+    """The side walls of the wide cracks in the clay at our feet. A wall is one square of the mesh high, and photos laid on from above are pulled down along it: both draw upright streaks. So here a wall gets its look from its place in space:
+    mud that settled in lying layers of 2 to 13 mm, darker and moister further down, a pale crumbled edge at the top. The values per point come from land_scene.cracks(). Gives: how much wall, tone, colour, normal, how moist."""
+    M, S = k.m, k.step; q, e = k.sep(P), k.sep(k.attr("edge", "Vector")); on = k.new("ShaderNodeValue"); on.name = on.label = "crack walls"; on.outputs[0].default_value = 1.0
+    nz = M("MULTIPLY_ADD", k.sep(g.outputs["True Normal"])[2], .7, M("MULTIPLY", k.sep(g.outputs["Normal"])[2], .3)); wall = M("MULTIPLY", M("MULTIPLY", S(nz, .60, .88, 1, 0), M("MULTIPLY", S(e[1], .021, .036), S(e[1], .13, .20, 1, 0))), M("MULTIPLY", M("SUBTRACT", 1.0, bare), on.outputs[0]))
+    crumb = k.noise(P, 150., 3, .65); down = M("ADD", M("SUBTRACT", e[0], q[2]), M("MULTIPLY", M("SUBTRACT", crumb, .5), .008)); lz = M("ADD", q[2], M("MULTIPLY", n3, .016)); lay = k.noise(k.xyz(M("MULTIPLY", q[0], .045), M("MULTIPLY", q[1], .045), lz), 75., 3, .62)
+    f, size, amp, mean, avg = TEX["fine"]; v = k.v("SCALE", P, scale=1 / (size * .30))
+    def box(path, space): im = bpy.data.images.get(path.rsplit("/", 1)[1]) or bpy.data.images.load(str(SL.ROOT / path)); im.colorspace_settings.name = space; n = k.new("ShaderNodeTexImage", image=im, projection="BOX", projection_blend=.3, extension="REPEAT"); k.put(n.inputs[0], v); return n.outputs[0]
+    pc = k.v("DIVIDE", box(f"tex/ph/{f}_Diffuse.jpg", "sRGB"), avg); ph = M("MULTIPLY", M("SUBTRACT", k.sep(box(f"tex/ph/{f}_Displacement.png", "Non-Color"))[0], mean), amp * .30); lu = k.new("ShaderNodeRGBToBW"); k.put(lu.inputs[0], pc); tone = k.mix(.62, pc, lu.outputs[0])
+    lump = k.noise(P, 26., 3, .6); part = S(M("ABSOLUTE", M("SUBTRACT", lay, .50)), .0, .035, 1, 0); moist = S(down, .012, .046); top = S(down, .002, .008, 1, 0); b = M("MULTIPLY", S(down, .0, .050, 1.02, .34), M("MULTIPLY", M("MULTIPLY_ADD", lay, 1.0, .50), M("SUBTRACT", 1.0, M("MULTIPLY", part, .20)))); b = M("MULTIPLY", M("MULTIPLY", b, M("MULTIPLY_ADD", top, .14, 1.0)), M("MULTIPLY", M("MULTIPLY_ADD", crumb, .30, .85), M("MULTIPLY_ADD", lump, .60, .70)))
+    col = k.v("MULTIPLY", k.v("SCALE", k.attr("plates", "Vector"), scale=b), k.v("MULTIPLY", k.mix(moist, (1, 1, 1, 1), (1.0, .93, .86, 1)), WALL))
+    h = M("ADD", M("MULTIPLY_ADD", lay, .0080, M("MULTIPLY", lump, .012)), M("ADD", M("MULTIPLY", ph, .8), M("MULTIPLY", crumb, M("MULTIPLY_ADD", top, .0016, .0007)))); turn = k.new("ShaderNodeValue"); turn.name = turn.label = "crack turn"; turn.outputs[0].default_value = .55; F = k.attr("faces", "Vector"); t = M("MULTIPLY", M("MULTIPLY", wall, turn.outputs[0]), S(k.v("DOT_PRODUCT", g.outputs["True Normal"], F), .25, .65)); N = k.v("NORMALIZE", k.v("ADD", k.v("SCALE", g.outputs["Normal"], scale=M("SUBTRACT", 1.0, t)), k.v("SCALE", F, scale=t)))
+    bp = k.new("ShaderNodeBump"); k.put(bp.inputs["Height"], h); bp.inputs["Distance"].default_value = 1.0; k.put(bp.inputs["Strength"], wall); k.put(bp.inputs["Normal"], N); return wall, tone, col, bp.outputs[0], moist
+def material(name="ground near", night=.05, cracks=False):
+    m, k, out = SL.material(name); g = k.new("ShaderNodeNewGeometry"); P = k.attr("place", "Vector"); M, S = k.m, k.step; macro = k.attr("col"); wet, frost, rub = k.attr("wet", "Fac"), k.attr("frost", "Fac"), k.attr("rubble", "Fac")
+    n1, n2, n3, n4 = k.noise(P, .33, 5), k.noise(k.v("ADD", P, (31, 7, 0)), .85, 6, .6), k.noise(k.v("ADD", P, (5, 77, 0)), 2.7, 5, .6), k.noise(k.v("ADD", P, (15, 3, 0)), .12, 4)
+    mud, slab, fine, silt, grav = (layer(k, P, n, i + 1, s) for i, (n, s) in enumerate((("mud", 1.25), ("slab", 1.5), ("fine", 1.0), ("silt", .8), ("gravel", .55))))
+    own = k.attr("own", "Fac"); t = S(n1, .46, .54); c, h = k.mix(t, mud[0], slab[0]), k.mix(t, k.xyz(mud[1]), k.xyz(slab[1])); h = M("MULTIPLY", k.sep(h)[0], M("SUBTRACT", 1.0, own)); c = k.mix(own, c, fine[0]); deep = M("MAXIMUM", S(h, -.016, -.002), own); q = M("MAXIMUM", S(n2, .52, .62), own); c = k.mix(q, c, fine[0]); h = M("ADD", M("MULTIPLY", h, M("SUBTRACT", 1.0, M("MULTIPLY", q, .75))), M("MULTIPLY", M("MULTIPLY", fine[1], q), M("SUBTRACT", 1.0, M("MULTIPLY", own, .55))))
+    lvl = M("ADD", M("MULTIPLY", M("SUBTRACT", n2, .5), .075), M("ADD", M("MULTIPLY", M("SUBTRACT", n4, .5), .09), -.011)); c, h, sand = over(k, (c, h), (k.mix(.35, silt[0], (.95, .97, 1.0, 1)), M("SUBTRACT", M("ADD", silt[1], lvl), M("MULTIPLY", own, .5))))
+    gl = M("ADD", M("MULTIPLY", rub, .075), M("ADD", M("MULTIPLY", M("SUBTRACT", n3, .5), .05), -.062)); c, h, gt = over(k, (c, h), (k.mix(.5, grav[0], k.mix(.5, grav[0], (.35, .30, .30, 1))), M("ADD", grav[1], gl)), .006)
+    lum = k.new("ShaderNodeRGBToBW"); k.put(lum.inputs[0], c); tone = k.mix(.62, c, lum.outputs[0]); cw = crack_walls(k, P, g, n3, k.attr("bare", "Fac")) if cracks else None
+    if cw: tone, macro = k.mix(cw[0], tone, cw[1]), k.mix(cw[0], macro, cw[2])
+    dusty = k.mix(S(n2, .3, .7), (.90, .91, .93, 1), (1.10, 1.07, 1.02, 1)); col = k.v("MULTIPLY", k.v("MULTIPLY", macro, tone), dusty)
+    bare = k.attr("bare", "Fac"); rk = layer(k, P, "dark", 9, .8); br = M("MULTIPLY", bare, S(M("ADD", n3, M("MULTIPLY", bare, .5)), .55, .72)); lr = k.new("ShaderNodeRGBToBW"); k.put(lr.inputs[0], rk[0]); col = k.mix(br, col, k.mix(M("MAXIMUM", M("MULTIPLY", S(M("ADD", M("MULTIPLY", n3, .7), M("MULTIPLY", n2, .5)), .58, .74), .62), M("MULTIPLY", k.attr("chip", "Fac"), .30)), k.v("MULTIPLY", k.mix(.75, rk[0], lr.outputs[0]), (.072, .061, .057)), k.v("MULTIPLY", macro, (.80, .78, .76)))); h = M("ADD", M("MULTIPLY", h, M("SUBTRACT", 1.0, br)), M("MULTIPLY", M("MULTIPLY", rk[1], .35), br))
+    for sc, sd, tint, dens in ((9.0, 3, (.50, .46, .37, 1), .52), (15.0, 8, (.30, .145, .070, 1), .42), (26.0, 5, (.60, .56, .47, 1), .40)):                 # crusts of growth on the bare rock: ragged round patches, some run together
+        vo = k.new("ShaderNodeTexVoronoi", voronoi_dimensions="2D"); k.put(vo.inputs["Vector"], k.v("ADD", P, (sd * 3.1, sd * 1.7, 0))); vo.inputs["Scale"].default_value = sc; r_ = M("MULTIPLY", M("SUBTRACT", k.sep(vo.outputs["Color"])[0], 1 - dens), .95); e_ = M("ADD", vo.outputs["Distance"], M("MULTIPLY", M("SUBTRACT", k.noise(P, sc * 4, 4, .7), .5), .55)); sp = M("MULTIPLY", S(M("SUBTRACT", r_, e_), -.02, .05), S(n2, .40, .58)); col = k.mix(M("MULTIPLY", M("MULTIPLY", sp, br), .80), col, k.v("MULTIPLY", tint, k.mix(k.noise(P, sc * 9, 3), (.75, .75, .75, 1), (1.2, 1.2, 1.2, 1)))); h = M("ADD", h, M("MULTIPLY", M("MULTIPLY", sp, br), .0016))
+    deep = M("MAXIMUM", deep, br)
+    col = k.mix(M("MULTIPLY", M("SUBTRACT", 1.0, deep), .45), col, k.v("MULTIPLY", col, (.42, .37, .33))); col = k.mix(M("MULTIPLY", frost, S(n3, .35, .6)), col, (.74, .79, .86, 1)); b = k.new("ShaderNodeBsdfPrincipled"); k.put(b.inputs["Base Color"], col); k.put(b.inputs["Roughness"], M("ADD", M("SUBTRACT", .93, M("MULTIPLY", wet, .62)), M("MULTIPLY", M("SUBTRACT", n3, .5), .12))); k.put(b.inputs["Specular IOR Level"], .35)
+    if cw: k.put(b.inputs["Normal"], cw[3]); k.put(b.inputs["Roughness"], M("SUBTRACT", b.inputs["Roughness"].links[0].from_socket, M("MULTIPLY", M("MULTIPLY", cw[0], cw[4]), .22)))
+    mx = k.new("ShaderNodeMixShader"); k.put(mx.inputs[0], S(k.v("DISTANCE", g.outputs["Position"], tuple(world.EYE)), 84, 116)); k.put(mx.inputs[1], b.outputs[0]); k.put(mx.inputs[2], SL.use(k, col, night=night)[0]); k.put(out.inputs["Surface"], mx.outputs[0])
+    d = k.new("ShaderNodeDisplacement"); k.put(d.inputs["Height"], M("MULTIPLY", h, S(k.v("DISTANCE", P, (0, 0, 0)), 30, 90, 1, .25))); d.inputs["Midlevel"].default_value = 0; d.inputs["Scale"].default_value = 1; k.put(out.inputs["Displacement"], d.outputs[0]); m.displacement_method = "BOTH"; return m
+def rock(name, kind="pale", size=1.0, tint=(1, 1, 1), macro=None, relief=1.0, night=.05, far=False, wet=0.0, second=None, own=.5):
+    """Stone seen from every side: photos laid on from three directions. second = (texture, size) adds a finer or coarser one. own: how much of the photo's own hue stays."""
+    m, k, out = SL.material(name); co = k.new("ShaderNodeTexCoord").outputs["Object"]; info = k.new("ShaderNodeObjectInfo"); off = k.v("SCALE", k.xyz(info.outputs["Random"], info.outputs["Random"], 0), scale=9.0 if macro is not None else 0.0); c = h = None
+    def box(path, space, v):
+        im = bpy.data.images.get(path.rsplit("/", 1)[1]) or bpy.data.images.load(str(SL.ROOT / path)); im.colorspace_settings.name = space; n = k.new("ShaderNodeTexImage", image=im, projection="BOX", projection_blend=.25, extension="REPEAT"); k.put(n.inputs[0], v); return n.outputs[0]
+    for kd, sz0 in [(kind, size)] + ([second] if second else []):
+        f, sz, amp, mean, avg = TEX[kd]; v = k.v("ADD", k.v("SCALE", co, scale=1 / (sz * sz0)), off); c1 = k.v("DIVIDE", box(f"tex/ph/{f}_Diffuse.jpg", "sRGB", v), avg); h1 = k.m("MULTIPLY", k.m("SUBTRACT", k.sep(box(f"tex/ph/{f}_Displacement.png", "Non-Color", v))[0], mean), amp * sz0 * relief); lum = k.new("ShaderNodeRGBToBW"); k.put(lum.inputs[0], c1); c1 = k.mix(own, lum.outputs[0], c1); c = c1 if c is None else k.v("MULTIPLY", c, k.mix(.7, (1, 1, 1, 1), c1)); h = h1 if h is None else k.m("ADD", h, h1)
+    base = macro if macro is not None else k.attr("col"); col = k.v("MULTIPLY", k.v("MULTIPLY", c, base), tint); vary = k.m("MULTIPLY_ADD", info.outputs["Random"], .5, .75); col = k.v("SCALE", col, scale=vary) if macro is not None else col; col = k.v("MINIMUM", col, (.82, .82, .82)); fr = k.attr("frost", "Fac"); col = k.mix(fr, col, (.74, .79, .86, 1)); bp = k.new("ShaderNodeBump"); k.put(bp.inputs["Height"], h); bp.inputs["Distance"].default_value = 1.0; bp.inputs["Strength"].default_value = 1.0
+    b = k.new("ShaderNodeBsdfPrincipled"); k.put(b.inputs["Base Color"], col); b.inputs["Roughness"].default_value = .88 - .5 * wet; b.inputs["Specular IOR Level"].default_value = .35; k.put(b.inputs["Normal"], bp.outputs[0])
+    if far: mx = k.new("ShaderNodeMixShader"); k.put(mx.inputs[0], k.step(k.v("DISTANCE", k.new("ShaderNodeNewGeometry").outputs["Position"], tuple(world.EYE)), 84, 116)); k.put(mx.inputs[1], b.outputs[0]); k.put(mx.inputs[2], SL.use(k, col, bp.outputs[0], night=night)[0]); k.put(out.inputs[0], mx.outputs[0])
+    else: k.put(out.inputs[0], b.outputs[0])
+    return m

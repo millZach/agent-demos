@@ -1,0 +1,12 @@
+"""Does a picture stay the same when shapes are kept and materials do not change any more (take/steady.py), and what does it save?  The same pictures three times: as before, with steady.keep(), and with the clock and the mist held as well.
+  tools/blend.py [--gpu] --who take --need-gb 10 --sec 600 take/steadytest.py -- --section D --at 490 [--n 3] [--w 1920] [--samples 40] [--only plants ...] [--blur]"""
+import argparse, os, pathlib, sys, time
+R = pathlib.Path(__file__).resolve().parent.parent; sys.path[:0] = [str(R), str(R / "src"), str(R / "take")]
+import sections, bpy, numpy as np, film, steady
+p = argparse.ArgumentParser(); p.add_argument("--section"); p.add_argument("--at", type=int, default=490); p.add_argument("--n", type=int, default=3); p.add_argument("--w", type=int, default=320); p.add_argument("--samples", type=int, default=4); p.add_argument("--only", nargs="*"); p.add_argument("--air", default="out/air/film"); p.add_argument("--blur", action="store_true"); p.add_argument("--all", action="store_true", help="also once more the same, and kept alone"); p.add_argument("--out", default="out/steady"); a = p.parse_args(sys.argv[sys.argv.index("--") + 1:]); say = lambda *q: print("[steady]", *q, flush=True)
+F = film.Film(a.w, a.samples, list(a.only or film.PARTS), 1.0, a.air, section=a.section); a.blur and F.blur(); F.quick = False; out = R / a.out; out.mkdir(parents=True, exist_ok=True); say("built"); fr = list(range(a.at, a.at + a.n)); T = [(f - 1) / film.FPS for f in fr]; pic = {}
+def run(name):
+    for f, t in zip(fr, T): q = out / f"{name}_{f:04d}.npz"; r = F.render(q, t); pic[name, f] = np.load(q)["rgb"].astype("f4"); say(f"{name:14s} {f}: pose {r[0]:5.2f}, picture {r[1]:6.2f} s" + (f"   {', '.join(f'{k} {v:.1f}' for k, v in F.cost.items() if v > .05)}" if f == fr[-1] else ""))
+def same(name, old="as before"):
+    for f in fr: A, B = pic[old, f], pic[name, f]; d = np.abs(A - B); say(f"{name:14s} against {old} {f}: differs {100 * d.mean() / A.mean():.4f} % on average, most {d.max():.4f} (brightest {A.max():.2f}), {100 * (d.max(2) > .02 * A.mean()).mean():.3f} % of the points by more than 2 % of the middle brightness")
+run("as before"); a.all and (run("once more"), same("once more")); say("now known by their object:", steady.keep()); F.quick = True; a.all and (run("kept"), same("kept")); F.hold(T); run("kept and held"); same("kept and held"); say("done; failed parts:", getattr(F, "failed", []))

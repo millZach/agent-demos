@@ -1,0 +1,113 @@
+{
+ "read me": [
+  "What the giants do, for the sound. Change the numbers here, then run: python sound/mix.py. Nothing in the script needs touching.",
+  "Times are film seconds of when it really happens. We hear it at once and see it about (distance / 4) seconds later.",
+  "Places in metres: x right, y ahead, z up; the ledge is 0, the floor -6. dB makes one thing louder or softer than usual.",
+  "The steps have their own stem: out/sound/stems/giantsteps.wav."
+ ],
+ "places": {
+  "hero": {"mouth": [-1.22, 14.19, -2.86], "chest": [-5.25, 17.21, -3.26], "shoulder": [-5.05, 17.1, -2.37], "fore": [-4.62, 17.02, -5.62], "hind": [-7.75, 18.55, -5.64]},
+  "under": {"mouth": [2.4, 21.77, -3.88], "chest": [4.89, 18.01, -3.52], "shoulder": [4.86, 18.24, -2.66], "fore": [4.73, 18.23, -5.61], "hind": [5.97, 15.11, -5.71]}
+ },
+ "steps": [
+  {"who": "hero", "foot": "FR", "at": [-4.88, 16.25, -5.9], "up": null, "down": -0.9, "dB": -6.0},
+  {"who": "under", "foot": "FR", "at": [10.79, 16.61, -5.9], "up": null, "down": -0.84, "dB": -7.0},
+  {"who": "under", "foot": "FL", "at": [12.68, 17.24, -5.9], "up": -0.59, "down": null, "dB": -14.0},
+  {"who": "under", "foot": "HL", "at": [12.98, 18.53, -5.9], "up": null, "down": 0.0, "dB": -8.0},
+  {"who": "under", "foot": "HR", "at": [11.76, 20.02, -5.9], "up": 0.25, "down": null, "dB": -14.0},
+  {"who": "under", "foot": "FL", "at": [10.86, 14.62, -5.9], "up": null, "down": 0.71, "dB": -7.0},
+  {"who": "under", "foot": "FR", "at": [10.79, 16.61, -5.9], "up": 0.96, "down": null, "dB": -14.0},
+  {"who": "under", "foot": "HR", "at": [11.29, 17.5, -5.9], "up": null, "down": 1.55, "dB": -8.0},
+  {"who": "under", "foot": "HL", "at": [12.98, 18.53, -5.9], "up": 1.8, "down": null, "dB": -14.0},
+  {"who": "under", "foot": "FR", "at": [9.03, 15.33, -5.9], "up": null, "down": 2.26, "dB": -7.0},
+  {"who": "hero", "foot": "HR", "at": [-8.11, 17.85, -5.9], "up": 2.5, "down": null, "dB": -8.0},
+  {"who": "under", "foot": "FL", "at": [10.86, 14.62, -5.9], "up": 2.51, "down": null, "dB": -14.0},
+  {"who": "under", "foot": "HL", "at": [11.87, 15.64, -5.9], "up": null, "down": 3.1, "dB": -8.0},
+  {"who": "under", "foot": "HR", "at": [11.29, 17.5, -5.9], "up": 3.35, "down": null, "dB": -14.0},
+  {"who": "under", "foot": "FL", "at": [7.9, 13.7, -5.9], "up": null, "down": 3.81, "dB": -7.0},
+  {"who": "hero", "foot": "HR", "at": [-7.94, 17.83, -5.9], "up": null, "down": 3.9, "dB": -7.0},
+  {"who": "under", "foot": "FR", "at": [9.03, 15.33, -5.9], "up": 4.06, "down": null, "dB": -14.0},
+  {"who": "under", "foot": "HR", "at": [9.97, 15.73, -5.9], "up": null, "down": 4.65, "dB": -8.0},
+  {"who": "under", "foot": "HL", "at": [11.87, 15.64, -5.9], "up": 4.9, "down": null, "dB": -14.0},
+  {"who": "under", "foot": "FR", "at": [6.78, 15.34, -5.9], "up": null, "down": 5.36, "dB": -7.0},
+  {"who": "hero", "foot": "FL", "at": [-4.32, 17.84, -5.9], "up": 5.4, "down": null, "dB": -8.0},
+  {"who": "under", "foot": "FL", "at": [7.9, 13.7, -5.9], "up": 5.61, "down": null, "dB": -14.0},
+  {"who": "under", "foot": "HL", "at": [9.24, 13.92, -5.9], "up": null, "down": 6.2, "dB": -8.0},
+  {"who": "under", "foot": "HR", "at": [9.97, 15.73, -5.9], "up": 6.45, "down": null, "dB": -14.0},
+  {"who": "hero", "foot": "FL", "at": [-4.37, 17.78, -5.9], "up": null, "down": 6.7, "dB": -6.0},
+  {"who": "under", "foot": "FL", "at": [4.88, 15.07, -5.9], "up": null, "down": 6.91, "dB": -7.0},
+  {"who": "under", "foot": "FR", "at": [6.78, 15.34, -5.9], "up": 7.16, "down": null, "dB": -14.0},
+  {"who": "under", "foot": "HR", "at": [7.74, 15.09, -5.9], "up": null, "down": 7.75, "dB": -8.0},
+  {"who": "under", "foot": "HL", "at": [9.24, 13.92, -5.9], "up": 8.0, "down": null, "dB": -14.0},
+  {"who": "under", "foot": "FR", "at": [5.6, 16.93, -5.9], "up": null, "down": 8.46, "dB": -3.0},
+  {"who": "under", "foot": "FL", "at": [4.88, 15.07, -5.9], "up": 8.71, "down": null, "dB": -10.0},
+  {"who": "under", "foot": "HL", "at": [6.03, 14.11, -5.9], "up": null, "down": 9.3, "dB": -4.0},
+  {"who": "under", "foot": "HR", "at": [7.74, 15.09, -5.9], "up": 9.55, "down": null, "dB": -10.0},
+  {"who": "under", "foot": "FL", "at": [4.0, 18.06, -5.9], "up": null, "down": 10.01, "dB": -3.0},
+  {"who": "under", "foot": "FR", "at": [5.6, 16.93, -5.9], "up": 10.26, "down": null, "dB": -10.0},
+  {"who": "under", "foot": "HR", "at": [5.91, 16.09, -5.9], "up": null, "down": 10.85, "dB": -4.0},
+  {"who": "under", "foot": "HL", "at": [6.03, 14.11, -5.9], "up": 11.1, "down": null, "dB": -10.0},
+  {"who": "under", "foot": "FR", "at": [5.36, 19.22, -5.9], "up": null, "down": 11.56, "dB": -3.0},
+  {"who": "under", "foot": "FL", "at": [4.0, 18.06, -5.9], "up": 11.78, "down": null, "dB": -10.0},
+  {"who": "under", "foot": "HL", "at": [4.52, 15.76, -5.9], "up": null, "down": 12.22, "dB": -4.0},
+  {"who": "under", "foot": "FL", "at": [3.91, 19.27, -5.9], "up": null, "down": 12.58, "dB": -3.0},
+  {"who": "hero", "foot": "HL", "at": [-7.56, 19.26, -5.9], "up": 13.4, "down": null, "dB": -8.0},
+  {"who": "hero", "foot": "HL", "at": [-7.09, 18.95, -5.9], "up": null, "down": 13.98, "dB": -7.0},
+  {"who": "under", "foot": "FL", "at": [3.91, 19.27, -5.9], "up": 14.36, "down": null, "dB": -10.0},
+  {"who": "under", "foot": "FL", "at": [3.97, 18.52, -5.9], "up": null, "down": 14.96, "dB": -3.0},
+  {"who": "hero", "foot": "FR", "at": [-4.88, 16.25, -5.9], "up": 16.9, "down": null, "dB": -8.0},
+  {"who": "hero", "foot": "FR", "at": [-5.22, 16.48, -5.9], "up": null, "down": 18.1, "dB": -6.0},
+  {"who": "under", "foot": "HR", "at": [5.91, 16.09, -5.9], "up": 18.4, "down": null, "dB": -10.0},
+  {"who": "under", "foot": "HR", "at": [6.03, 15.97, -5.9], "up": null, "down": 19.8, "dB": -4.0},
+  {"who": "hero", "foot": "HR", "at": [-7.94, 17.83, -5.9], "up": 21.6, "down": null, "dB": -8.0},
+  {"who": "hero", "foot": "HR", "at": [-8.09, 17.85, -5.9], "up": null, "down": 23.0, "dB": -7.0},
+  {"who": "under", "foot": "FR", "at": [5.36, 19.22, -5.9], "up": 23.7, "down": null, "dB": -10.0},
+  {"who": "under", "foot": "FR", "at": [5.43, 19.27, -5.9], "up": null, "down": 25.0, "dB": -3.0}
+ ],
+ "walkers": [
+  {"who": "left", "first": -2.48, "at": [-40.8, 48.1], "heading": 100.7, "pace": 1.008, "dB": 0, "times": [-2.48, -1.77, -0.93, -0.22, 0.62, 1.33, 2.17, 2.88, 3.72, 4.43, 5.27, 5.98, 6.82, 7.53, 8.37, 9.08, 9.92, 10.63, 11.47, 12.18, 13.02, 13.73, 14.57, 15.28, 16.12, 16.83, 17.67, 18.38, 19.22, 19.93, 20.77, 21.48, 22.32, 23.03, 23.87, 24.58]},
+  {"who": "over1", "first": -2.39, "at": [27.0, 97.2], "heading": -106.5, "pace": 0.791, "dB": -5, "times": [-2.39, -1.55, -0.84, 0.0, 0.71, 1.55, 2.26, 3.1, 3.81, 4.65, 5.36, 6.2, 6.91, 7.75, 8.46, 9.3, 10.01, 10.85, 11.56, 12.4, 13.11, 13.95, 14.66, 15.5, 16.21, 17.05, 17.76, 18.6, 19.31, 20.15, 20.86, 21.7, 22.41, 23.25, 23.96, 24.8]},
+  {"who": "over2", "first": -2.76, "at": [42.9, 108.6], "heading": -104.0, "pace": 0.829, "dB": -8, "times": [-2.76, -1.92, -1.21, -0.37, 0.34, 1.18, 1.89, 2.73, 3.44, 4.28, 4.99, 5.83, 6.54, 7.38, 8.09, 8.93, 9.64, 10.48, 11.19, 12.03, 12.74, 13.58, 14.29, 15.13, 15.84, 16.68, 17.39, 18.23, 18.94, 19.78, 20.49, 21.33, 22.04, 22.88, 23.59, 24.43, 25.14]},
+  {"who": "west", "first": -2.94, "at": [-41.5, 89.7], "heading": 73.3, "pace": 0.965, "dB": -5, "times": [-2.94, -2.23, -1.4, -0.68, 0.15, 0.87, 1.71, 2.42, 3.26, 3.97, 4.81, 5.52, 6.35, 7.07, 7.9, 8.62, 9.46, 10.17, 11.0, 11.72, 12.55, 13.27, 14.11, 14.82, 15.65, 16.37, 17.2, 17.92, 18.75, 19.47, 20.3, 21.02, 21.86, 22.57, 23.41, 24.12, 24.96]}
+ ],
+ "breaths": [
+  {"who": "hero", "at": -0.6, "in": false, "long": 3.25, "dB": -6},
+  {"who": "hero", "at": 4.55, "in": true, "long": 2.66, "dB": -8},
+  {"who": "under", "at": 6.2, "in": false, "long": 3.07, "dB": -7},
+  {"who": "hero", "at": 9.95, "in": false, "long": 2.76, "dB": 1.5},
+  {"who": "under", "at": 11.45, "in": false, "long": 2.4, "dB": 0},
+  {"who": "under", "at": 16.0, "in": false, "long": 2.76, "dB": -8},
+  {"who": "hero", "at": 17.0, "in": false, "long": 3.07, "dB": -7}
+ ],
+ "chest tones": [
+  {"who": "hero", "at": 2.55, "long": 4.9, "dB": 0},
+  {"who": "under", "at": 7.3, "long": 3.5, "dB": -6},
+  {"who": "hero", "at": 10.35, "long": 5.5, "dB": 2},
+  {"who": "under", "at": 11.0, "long": 6.2, "dB": 0},
+  {"who": "hero", "at": 18.1, "long": 3.6, "dB": -9}
+ ],
+ "blows out hard": [
+  {"who": "hero", "at": 15.95, "dB": 0},
+  {"who": "under", "at": 17.6, "dB": -4}
+ ],
+ "strips leaves": [
+  {"who": "hero", "at": -0.42, "bites": 7, "long": 0.95, "dB": 0}
+ ],
+ "tears beards": [
+  
+ ],
+ "chews": [
+  {"who": "hero", "from": 1.2, "to": 12.0, "every": 1.04, "dB": 0},
+  {"who": "hero", "from": 19.3, "to": 25.4, "every": 1.04, "dB": -3}
+ ],
+ "joints and skin": [
+  {"who": "hero", "at": 3.6, "what": "joint", "dB": -10},
+  {"who": "under", "at": 8.75, "what": "joint", "dB": -8},
+  {"who": "hero", "at": 10.7, "what": "joint", "dB": 0},
+  {"who": "hero", "at": 11.35, "what": "skin", "dB": 0},
+  {"who": "under", "at": 11.95, "what": "joint", "dB": -2},
+  {"who": "under", "at": 12.3, "what": "skin", "dB": -4},
+  {"who": "hero", "at": 15.75, "what": "joint", "dB": -7},
+  {"who": "hero", "at": 18.9, "what": "joint", "dB": -11}
+ ]
+}

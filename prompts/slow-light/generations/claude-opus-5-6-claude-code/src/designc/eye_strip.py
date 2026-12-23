@@ -1,0 +1,11 @@
+"""The nearer eye of a giant in finished film pictures, one after the other, enlarged, with the brightness of the glint: does it twinkle?   python designc/eye_strip.py under 352 399 ../prev5 out/face_prev2 look/design/hide_eyes_under.jpg [half width of the cut]"""
+import subprocess, sys, pathlib, re
+import numpy as np, cv2
+HERE = pathlib.Path(__file__).resolve().parent; n, a, b, film, out, to = sys.argv[1:7]; W = int(sys.argv[7]) if len(sys.argv) > 7 else 60; out = pathlib.Path(out); P, S = [], []
+if film.endswith(".log"): at = [(int(i), float(x), float(y)) for i, x, y in re.findall(r"^(\d+): eye at (-?\d+),(-?\d+)", open(film).read(), re.M) if int(a) <= int(i) <= int(b)]          # from glint.py: where the eye stood while the pictures were made
+else: at = [(int(q[0]), float(q[2]), float(q[3])) for l in subprocess.run([sys.executable, str(HERE / "faces.py"), n, a, b, "1", film], capture_output=True, text=True).stdout.splitlines()[1:] if "(outside)" not in l for q in [re.findall(r"-?\d+\.?\d*", l)]]
+for i, x, y in at:
+    f = next((g for s in ("C", "B", "A", "D", "E", "F", ".") for g in [out / s / "png" / f"{i:04d}.png"] if g.exists()), None)
+    if f is None: continue
+    im = cv2.imread(str(f)); H = W * 2 // 3; p = cv2.copyMakeBorder(im, H, H, W, W, cv2.BORDER_REPLICATE)[int(y):int(y) + 2 * H, int(x):int(x) + 2 * W]; g = p.astype(float).min(2); w = float(np.sort(g.ravel())[-6:].mean()); S.append((i, w)); c = cv2.resize(p, (240, 160), interpolation=cv2.INTER_CUBIC); cv2.putText(c, f"{i} glint {w:.0f}", (4, 154), 0, .42, (255, 255, 255), 1, cv2.LINE_AA); P.append(c)
+P += [np.zeros_like(P[0])] * (-len(P) % 8); cv2.imwrite(to, np.vstack([np.hstack(P[k:k + 8]) for k in range(0, len(P), 8)]), [1, 93]); v = np.array([w for _, w in S]); d = np.diff(v); print(n, "whitest six points in the eye, picture by picture:", " ".join(f"{i}:{w:.0f}" for i, w in S)) if len(S) < 70 else print(n, len(S), "pictures"); one = [S[k][0] for k in range(1, len(v) - 1) if min(abs(v[k] - v[k - 1]), abs(v[k] - v[k + 1])) > 25 and (v[k] - v[k - 1]) * (v[k] - v[k + 1]) > 0]; print("single pictures that flash or go out (more than 25 steps):", len(one), one[:40]); print(f"typical jump from picture to picture {np.median(np.abs(d)):.0f}, largest {np.abs(d).max():.0f}, turns up/down {(d[:-1] * d[1:] < 0).sum()} of {len(d) - 1}")

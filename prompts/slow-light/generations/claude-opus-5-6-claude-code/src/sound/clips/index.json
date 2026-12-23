@@ -1,0 +1,190 @@
+{
+ "animal_drinks": [
+  10.31,
+  7.27
+ ],
+ "ants": [
+  22.0,
+  10.0
+ ],
+ "avalanche": [
+  0,
+  4.82
+ ],
+ "bee": [
+  0,
+  2.8473
+ ],
+ "bird_light": [
+  7.3,
+  8.02
+ ],
+ "bird_wings": [
+  0.42,
+  20.09
+ ],
+ "bison_rut3": [
+  5.0,
+  24.2
+ ],
+ "cave_breath": [
+  7.6,
+  81.08
+ ],
+ "climb_dirt": [
+  0.0,
+  30.6
+ ],
+ "cloth_flutter": [
+  0,
+  29.6
+ ],
+ "cloth_shake": [
+  2.76,
+  7.86
+ ],
+ "corn_stalks": [
+  14.2,
+  8.72
+ ],
+ "cow_graze": [
+  6.32,
+  23.85
+ ],
+ "dirt_dig": [
+  0,
+  5.6972
+ ],
+ "dirt_fall": [
+  1.0,
+  27.5599
+ ],
+ "drips_cave": [
+  6.82,
+  4.15
+ ],
+ "drips_melt": [
+  29.0,
+  14.0
+ ],
+ "elephant_run": [
+  1.05,
+  5.49
+ ],
+ "falls_close": [
+  4.0,
+  55.3
+ ],
+ "falls_small": [
+  8.0,
+  48.4709
+ ],
+ "flies": [
+  0.0,
+  66.72
+ ],
+ "hollow_thump": [
+  8.1,
+  2.39
+ ],
+ "horse_breath1": [
+  0,
+  3.5
+ ],
+ "horse_breath3": [
+  3.36,
+  13.42
+ ],
+ "horse_snorts": [
+  1.52,
+  9.13
+ ],
+ "landslide": [
+  4.35,
+  6.27
+ ],
+ "leather": [
+  13.4,
+  5.92
+ ],
+ "leaves_oak": [
+  13.0,
+  77.5
+ ],
+ "leaves_twigs": [
+  4.45,
+  12.75
+ ],
+ "leopard_drink": [
+  151.41,
+  2.22
+ ],
+ "mud_walk": [
+  2.6,
+  11.49
+ ],
+ "mudpots": [
+  10.25,
+  14.71
+ ],
+ "nutshells": [
+  3.2,
+  43.8
+ ],
+ "pottery": [
+  1.4,
+  16.3366
+ ],
+ "prairie_wind": [
+  0,
+  28.0
+ ],
+ "resonant_space": [
+  4.0,
+  193.21
+ ],
+ "rocks_fall": [
+  11.9,
+  8.71
+ ],
+ "sandbags": [
+  5.32,
+  7.867
+ ],
+ "sticks_bones": [
+  0.6,
+  3.4
+ ],
+ "stone_stone": [
+  0,
+  8.04
+ ],
+ "trail_dirt": [
+  4.25,
+  11.22
+ ],
+ "tree_bass": [
+  5.2,
+  70.4
+ ],
+ "twigs": [
+  13.8,
+  3.4
+ ],
+ "urn_big": [
+  22.0,
+  25.65
+ ],
+ "urns_gale": [
+  27.5,
+  48.0
+ ],
+ "vent_dark": [
+  19.0,
+  9.0
+ ],
+ "wind_trees": [
+  61.0,
+  29.0
+ ]
+}

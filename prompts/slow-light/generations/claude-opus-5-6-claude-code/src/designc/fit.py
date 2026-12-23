@@ -1,0 +1,6 @@
+"""Do the skins belong to the bodies: same number of points, no bad numbers, how far the relief goes, how quiet it is round the eyes.   python designc/fit.py"""
+import numpy as np, pathlib
+C = pathlib.Path(__file__).resolve().parent.parent / "giant" / "cache"
+for f, b in (("near_hero", "near"), ("near_under", "near"), ("mid_a", "mid"), ("mid_b", "mid"), ("mid_c", "mid"), ("far", "far")):
+    q, z = np.load(C / f"body_{b}.npz", allow_pickle=True), np.load(C / f"hide_{f}.npz"); h = z["h"]; bad = [k for k in z.files if z[k].dtype.kind == "f" and not np.isfinite(z[k]).all()]; e = q["eyes"].astype(float); d = np.min([np.linalg.norm(q["V"] - w[:3], axis=1) / w[3] for w in e], 0); near = (d >= 1.0) & (d < 1.35)
+    print(f"{f:10s} {len(q['V'])} {'fits' if len(h) == len(q['V']) and np.allclose(z['rest'], q['V'], atol=1e-4) else '!!! does not fit'}, relief {h.min() * 1e3:.0f} to {h.max() * 1e3:.0f} mm, round the eyes {np.abs(h[near]).max() * 1e3 if near.any() else 0:.1f} mm ({near.sum()} points), {len(z['mane']) if 'mane' in z.files else 0} + {len(z['fringe']) if 'fringe' in z.files else 0} hairs, {len(z['crusts']) if 'crusts' in z.files else 0} limpets, {len(z['seedlings']) if 'seedlings' in z.files else 0} leaves, bad: {bad or 'none'}, {(C / f'hide_{f}.npz').stat().st_mtime - (C / f'body_{b}.npz').stat().st_mtime:.0f} s newer than the body")

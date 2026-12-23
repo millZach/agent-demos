@@ -1,0 +1,6 @@
+# Twinkle test for the eyes.   bash designc/glint.sh hero "242-248,285-314" "old,none,0.8,1.4,2.0"        -> look/design/hide_glint_<giant>_<version>.jpg and numbers.   DONE=1: only measure again
+w=$1; f=$2; r=$3; export O=${O:-out/glint}; o=$O; mkdir -p $o
+if [ -z "$DONE" ]; then for q in ${r//,/ }; do rm -rf $o/${w}_$q; done; python tools/blend.py --gpu --need-gb 3 --who designc --what "glint $w" designc/glint.py -- who=$w frames=$f ways=$r n=${N:-40} out=$o > $o/$w.log 2>&1; grep "built\|rror\|graphics card" $o/$w.log | tail -5 | cut -c1-200; tail -2 $o/$w.log | cut -c1-120; fi
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1; a=$(echo $f | sed 's/[-,].*//'); b=$(echo $f | sed 's/.*[-,]//'); python designc/glint_sum.py $w $r &
+for q in ${r//,/ }; do [ $q = none ] && continue; ( NUMBA_NUM_THREADS=2 python finish/run.py $o/${w}_$q/raw $o/${w}_$q/png --w 1920 --keep > /dev/null; mkdir -p $o/${w}_$q/C; ln -sfn ../png $o/${w}_$q/C/png; python designc/eye_strip.py $w $a $b $o/$w.log $o/${w}_$q look/design/hide_$(basename $o)_${w}_$q.jpg > $o/${w}_$q.txt 2>&1; python tests/skin.py $o/${w}_$q/png --who $w --jobs 2 | sed -n '3p' > $o/${w}_$q.skin ) & done; wait
+for q in ${r//,/ }; do [ $q = none ] || { echo "== $q"; cat $o/${w}_$q.txt $o/${w}_$q.skin; }; done

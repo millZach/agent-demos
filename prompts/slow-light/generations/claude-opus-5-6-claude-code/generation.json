@@ -1,0 +1,41 @@
+{
+  "label": "Claude Opus 5.6 (Claude Code)",
+  "model": "claude-opus-5-6",
+  "harness": "claude-code",
+  "reasoning_effort": "max (lead and sub-agents)",
+  "date": "2026-12-23",
+  "category": "video-blender",
+  "build_time_minutes": 862,
+  "hardware": "Rented Linux machine with eight NVIDIA GeForce RTX 5090 cards, shared with other projects. Blender 5.2.1 Cycles with OptiX",
+  "entry_html": "",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "stills/ledge.jpg",
+    "stills/late-shadow.jpg",
+    "stills/fist.jpg",
+    "stills/giants.jpg",
+    "stills/runner-twice.jpg",
+    "stills/pool-of-stars.jpg",
+    "stills/our-image.jpg",
+    "stills/our-face.jpg",
+    "stills/touch.jpg"
+  ],
+  "media": [
+    {
+      "label": "Watch the film with sound (1080p60, 25 seconds)",
+      "path": "final.mp4",
+      "url": "https://millzach.github.io/agent-demos/slow-light.mp4"
+    },
+    {
+      "label": "Download the 1440p60 master (210 MB)",
+      "url": "https://github.com/millZach/agent-demos/releases/download/slow-light-opus-5-6-v1/slow-light-opus-5-6-1440p60.mp4"
+    }
+  ],
+  "source_links": [
+    {
+      "label": "Land, plants, animals, light, camera and sound code",
+      "url": "https://github.com/millZach/agent-demos/tree/main/prompts/slow-light/generations/claude-opus-5-6-claude-code/src"
+    }
+  ],
+  "notes": "One unbroken 25-second take through an alien's own eyes, in a world where light moves at 4 metres per second. Our shadow raises its hand after we do, an animal faster than light appears only once it has passed, and our own face comes late to the water. Every animal, plant and rock is modelled in code and rendered in Blender Cycles at 60 frames a second. All sounds are real recordings."
+}

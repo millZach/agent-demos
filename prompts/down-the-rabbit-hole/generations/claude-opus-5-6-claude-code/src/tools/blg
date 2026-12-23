@@ -1,0 +1,6 @@
+#!/bin/bash
+# blg <script.py> [args]: Blender on a graphics card through the shared queue. T= sets threads (16 at most)
+cd /root/work/alice
+s="$1"; shift; t=${T:-12}; [ "$t" -gt 16 ] && t=16
+export WHO=${WHO:-alice} OMP_NUM_THREADS=$t OPENBLAS_NUM_THREADS=$t MKL_NUM_THREADS=$t TBB_NUM_THREADS=$t
+exec gpu blender -b --factory-startup -noaudio -t $t -P "$s" -- "$@"

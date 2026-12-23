@@ -1,0 +1,40 @@
+{
+  "label": "Claude Opus 5.6 (Claude Code)",
+  "model": "claude-opus-5-6",
+  "harness": "claude-code",
+  "reasoning_effort": "max (lead), high (sub-agents)",
+  "date": "2026-12-22",
+  "category": "video-blender",
+  "build_time_minutes": 693,
+  "hardware": "Rented Linux machine with eight NVIDIA GeForce RTX 5090 cards, shared with other projects, Blender 5.2 Cycles",
+  "entry_html": "",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "stills/daylight.jpg",
+    "stills/marmalade.jpg",
+    "stills/dress.jpg",
+    "stills/library.jpg",
+    "stills/clocks.jpg",
+    "stills/no-weight.jpg",
+    "stills/leaves.jpg",
+    "stills/white-rabbit.jpg"
+  ],
+  "media": [
+    {
+      "label": "Watch the film with sound (1080p60, 40 seconds)",
+      "path": "final.mp4",
+      "url": "https://millzach.github.io/agent-demos/down-the-rabbit-hole.mp4"
+    },
+    {
+      "label": "Download the 1440p60 master (289 MB)",
+      "url": "https://github.com/millZach/agent-demos/releases/download/down-the-rabbit-hole-opus-5-6-v1/down-the-rabbit-hole-opus-5-6-1440p60.mp4"
+    }
+  ],
+  "source_links": [
+    {
+      "label": "Models, cloth, camera, light, grade and sound code",
+      "url": "https://github.com/millZach/agent-demos/tree/main/prompts/down-the-rabbit-hole/generations/claude-opus-5-6-claude-code/src"
+    }
+  ],
+  "notes": "One unbroken first-person fall in 40 seconds, from daylight and earth past a pantry, a library and 250 clocks to a heap of dry leaves. Alice sees her own hands and her blue and white dress on the way. Every object is modelled in code and the film is rendered in Blender Cycles at 60 frames a second."
+}

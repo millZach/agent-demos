@@ -1,0 +1,6 @@
+h2|--a LMP_table_brass --fill 6 --res 1000x1000 --spp 160 --dist .24 --lens 50 --tz .235 --pitch 8
+h3|--a LMP_bracket --wall --fill 6 --res 900x900 --spp 128 --dist .6 --lens 45 --yaw 28
+h4|--a LMP_lantern --fill 6 --res 900x1000 --spp 128 --dist .42 --lens 45 --pitch 14 --yaw -18
+h5|--a LMP_finger --fill 8 --res 900x1000 --spp 200 --dist .36 --lens 45 --pitch 10
+w1|--a LMP_finger --sets ;ball=.5,wl=.5;ball=1,wl=1 --gap .16 --float --fill 3 --res 1500x800 --spp 160 --dist .6 --lens 42 --pitch 6
+k5|--a LMP_table_brass --sets ;flicker_a=1;flicker_b=1;stretch=1;ball=1,wl=1;low=1 --gap .085 --res 1800x800 --spp 128 --dist .65 --lens 45 --tz .275 --pitch 4 --nodof --amb .001 --exp -.7

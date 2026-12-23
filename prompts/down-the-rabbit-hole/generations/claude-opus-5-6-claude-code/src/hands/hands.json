@@ -1,0 +1,16 @@
+[
+ {"name": "HND_alice", "kind": "character part", "status": "plan 13:35, rough file with reach_up and rest due 14:20",
+  "w": 0.6, "d": 0.6, "h": 0.6, "tris": "about 90k per hand, 40k per sleeve",
+  "frame": "eye at world origin, looks along -Y, Z up, her right hand at -X; 60 fps; everything parented to empty HND_eye",
+  "objects": [
+   {"name": "HND_eye", "note": "parent empty at the origin: parent or constrain this to the camera"},
+   {"name": "HND_rig", "note": "ONE armature, both arms (bones end in .R / .L), so one action moves both hands"},
+   {"name": "HND_hand_R / HND_hand_L", "note": "skin and nails, armature modifier"},
+   {"name": "HND_sleeve_R / HND_sleeve_L", "note": "straw-yellow sleeve, flutter is an action on the shape keys, loops"},
+   {"name": "HND_jar_target", "note": "empty, origin at the jar's bottom centre, jar front faces the empty's -Y; animated by its own action"}],
+  "actions": [
+   {"name": "HND_reach_up", "frames": [1, 240]}, {"name": "HND_take_jar", "frames": [1, 420]},
+   {"name": "HND_take_jar__jar", "frames": [1, 420], "on": "HND_jar_target"},
+   {"name": "HND_drift", "frames": [1, 360]}, {"name": "HND_brace", "frames": [1, 120]},
+   {"name": "HND_rest", "frames": [1, 360], "note": "seamless loop, frame 361 equals frame 1"}]}
+]

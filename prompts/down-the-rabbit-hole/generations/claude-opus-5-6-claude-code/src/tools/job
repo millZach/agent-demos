@@ -1,0 +1,11 @@
+#!/bin/bash
+# job <name> <command...>        start detached, log in logs/<name>.log, pid in logs/<name>.pid
+# job --stop <name>              stop that job and its children
+# job --wait <name> <secs> [n]   wait up to secs for it to end, then show the last n log lines
+cd /root/work/alice || exit 1
+case "$1" in
+--stop) p=$(cat logs/$2.pid 2>/dev/null) && kill -- -$p 2>/dev/null; rm -f logs/$2.pid; exit 0;;
+--wait) for i in $(seq $3); do p=$(cat logs/$2.pid 2>/dev/null) || break; kill -0 $p 2>/dev/null || break; sleep 1; done
+  p=$(cat logs/$2.pid 2>/dev/null); kill -0 $p 2>/dev/null && echo "[$2 still running]" || echo "[$2 ended]"; tail -n ${4:-8} logs/$2.log | cut -c1-260; exit 0;;
+esac
+n=$1; shift; mkdir -p logs; setsid nohup "$@" > logs/$n.log 2>&1 < /dev/null & echo $! > logs/$n.pid

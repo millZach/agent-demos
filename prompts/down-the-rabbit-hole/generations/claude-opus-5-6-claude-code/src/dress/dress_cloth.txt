@@ -1,0 +1,11 @@
+Alice's dress cloth: VIVID BLUE cotton (DRS_blue_plain in /root/work/alice/assets/dress.blend). Matches the published dress of 22:57 UTC.
+Simplest way to match: append material DRS_blue_plain and give your mesh two UV maps:
+  "metre" = real metres along the cloth (u across, v down)      "st" = any copy of it
+Brightness knob for all blue cloth: node group DRS_blue_gain, value node 'gain' (1.0 now). Multiplies the dye colour.
+Colours (linear RGB): main 0.0060 0.0850 0.600, faded patches 0.0120 0.118 0.680, chosen by Noise(metre UV, scale 7, detail 3), smoothstep 0.35..0.68
+Handling grime: 0.012 0.030 0.110, up to 10 percent, Noise scale 38
+Weave picture: /root/work/alice/tex/drs_weave/weave.png, Non-Color. R = yarn height, G = tone of each yarn, B = slubs. One tile = 0.2048 m (scale UV metre by 4.8828), 0.4 mm yarns
+  tone: multiply colour by map(G, 0..1 -> 0.90..1.075) and by smoothstep(R, 0.10..0.75 -> 0.80..1.03)
+Bump: one Bump node, Strength 1, Distance 1, height in metres; exact sum is in cloth() in src/dress/mats.py
+Shader: Principled roughness 0.86, specular level 0.05, sheen weight 0.07, sheen roughness 0.38, sheen tint 0.05 0.22 1, mixed 15 percent with Translucent BSDF of the same colour
+Cuff: narrow gathered band 22 mm wide, about 60 mm across, same blue cloth, one small white covered button (9 mm, material DRS_button). White trim: linear 0.80 0.785 0.735 (DRS_white_plain).

@@ -1,0 +1,10 @@
+[
+{"name":"LMP_table_brass","w":0.17,"d":0.15,"h":0.42,"kind":"standing","origin":"bottom centre","note":"planned"},
+{"name":"LMP_finger","w":0.13,"d":0.10,"h":0.24,"kind":"standing","origin":"bottom centre","note":"planned"},
+{"name":"LMP_moderator","w":0.18,"d":0.18,"h":0.50,"kind":"standing","origin":"bottom centre","note":"planned"},
+{"name":"LMP_chamberstick","w":0.19,"d":0.15,"h":0.17,"kind":"standing","origin":"bottom centre","note":"planned"},
+{"name":"LMP_lantern","w":0.13,"d":0.13,"h":0.28,"kind":"standing","origin":"bottom centre","note":"planned"},
+{"name":"LMP_hanging","w":0.32,"d":0.32,"h":0.80,"kind":"hanging","origin":"ceiling hook, extends to z=-0.80","note":"planned"},
+{"name":"LMP_bracket","w":0.17,"d":0.30,"h":0.38,"kind":"wall","origin":"hanging point at back plane","note":"planned"},
+{"name":"LMP_iron","w":0.10,"d":0.15,"h":0.32,"kind":"hanging","origin":"top hook, extends to z=-0.32","note":"planned"}
+]

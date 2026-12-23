@@ -1,0 +1,842 @@
+[
+ {
+  "name": "PRP_marmalade",
+  "w": 0.083,
+  "d": 0.083,
+  "h": 0.105,
+  "tris": 0,
+  "kind": "loose",
+  "moving": [],
+  "note": "PLANNED HERO jar, empty; label faces -Y "
+ },
+ {
+  "name": "PRP_tea_a",
+  "w": 0.058,
+  "d": 0.055,
+  "h": 0.054,
+  "tris": 0,
+  "kind": "float",
+  "moving": [],
+  "note": "PLANNED origin at centre; real refraction "
+ },
+ {
+  "name": "PRP_tea_b",
+  "w": 0.036,
+  "d": 0.034,
+  "h": 0.037,
+  "tris": 0,
+  "kind": "float",
+  "moving": [],
+  "note": "PLANNED origin at centre "
+ },
+ {
+  "name": "PRP_tea_c",
+  "w": 0.021,
+  "d": 0.02,
+  "h": 0.021,
+  "tris": 0,
+  "kind": "float",
+  "moving": [],
+  "note": "PLANNED origin at centre "
+ },
+ {
+  "name": "PRP_teacup",
+  "w": 0.105,
+  "d": 0.085,
+  "h": 0.062,
+  "tris": 0,
+  "kind": "loose",
+  "moving": [],
+  "note": "PLANNED blue transfer, handle to +X "
+ },
+ {
+  "name": "PRP_saucer",
+  "w": 0.142,
+  "d": 0.142,
+  "h": 0.022,
+  "tris": 0,
+  "kind": "loose",
+  "moving": [],
+  "note": "PLANNED goes under teacup "
+ },
+ {
+  "name": "PRP_crock_large",
+  "w": 0.22,
+  "d": 0.22,
+  "h": 0.26,
+  "tris": 0,
+  "kind": "stand",
+  "moving": [],
+  "note": "PLANNED two-tone salt glaze "
+ },
+ {
+  "name": "PRP_crock_small",
+  "w": 0.14,
+  "d": 0.14,
+  "h": 0.15,
+  "tris": 0,
+  "kind": "stand",
+  "moving": [],
+  "note": "PLANNED "
+ },
+ {
+  "name": "PRP_jar_tall",
+  "w": 0.11,
+  "d": 0.11,
+  "h": 0.19,
+  "tris": 0,
+  "kind": "stand",
+  "moving": [],
+  "note": "PLANNED cream stoneware, tied cloth "
+ },
+ {
+  "name": "PRP_jar_squat",
+  "w": 0.13,
+  "d": 0.13,
+  "h": 0.11,
+  "tris": 0,
+  "kind": "stand",
+  "moving": [],
+  "note": "PLANNED brown glaze "
+ },
+ {
+  "name": "PRP_jar_ribbed",
+  "w": 0.1,
+  "d": 0.1,
+  "h": 0.14,
+  "tris": 0,
+  "kind": "stand",
+  "moving": [],
+  "note": "PLANNED paper label "
+ },
+ {
+  "name": "PRP_preserve_a",
+  "w": 0.09,
+  "d": 0.09,
+  "h": 0.15,
+  "tris": 0,
+  "kind": "stand",
+  "moving": [],
+  "note": "PLANNED glass, red jam, cloth top "
+ },
+ {
+  "name": "PRP_preserve_b",
+  "w": 0.1,
+  "d": 0.1,
+  "h": 0.18,
+  "tris": 0,
+  "kind": "stand",
+  "moving": [],
+  "note": "PLANNED glass, plums, cloth top "
+ },
+ {
+  "name": "PRP_preserve_c",
+  "w": 0.085,
+  "d": 0.085,
+  "h": 0.13,
+  "tris": 0,
+  "kind": "stand",
+  "moving": [],
+  "note": "PLANNED glass, half used, amber "
+ },
+ {
+  "name": "PRP_bottle_green",
+  "w": 0.082,
+  "d": 0.082,
+  "h": 0.29,
+  "tris": 0,
+  "kind": "stand",
+  "moving": [],
+  "note": "PLANNED wine, corked "
+ },
+ {
+  "name": "PRP_bottle_brown",
+  "w": 0.075,
+  "d": 0.075,
+  "h": 0.24,
+  "tris": 0,
+  "kind": "stand",
+  "moving": [],
+  "note": "PLANNED ale, corked "
+ },
+ {
+  "name": "PRP_bottle_clear",
+  "w": 0.07,
+  "d": 0.07,
+  "h": 0.21,
+  "tris": 0,
+  "kind": "stand",
+  "moving": [],
+  "note": "PLANNED oil, corked "
+ },
+ {
+  "name": "PRP_bottle_squat",
+  "w": 0.11,
+  "d": 0.11,
+  "h": 0.17,
+  "tris": 0,
+  "kind": "stand",
+  "moving": [],
+  "note": "PLANNED aqua, hand blown "
+ },
+ {
+  "name": "PRP_bottle_small",
+  "w": 0.05,
+  "d": 0.05,
+  "h": 0.1,
+  "tris": 0,
+  "kind": "stand",
+  "moving": [],
+  "note": "PLANNED brown "
+ },
+ {
+  "name": "PRP_plate_a",
+  "w": 0.25,
+  "d": 0.25,
+  "h": 0.026,
+  "tris": 0,
+  "kind": "loose",
+  "moving": [],
+  "note": "PLANNED blue landscape, lies flat, face up "
+ },
+ {
+  "name": "PRP_plate_b",
+  "w": 0.23,
+  "d": 0.23,
+  "h": 0.024,
+  "tris": 0,
+  "kind": "loose",
+  "moving": [],
+  "note": "PLANNED feather edge "
+ },
+ {
+  "name": "PRP_plate_stand",
+  "w": 0.25,
+  "d": 0.09,
+  "h": 0.25,
+  "tris": 0,
+  "kind": "stand",
+  "moving": [],
+  "note": "PLANNED plate leaning upright, face to -Y "
+ },
+ {
+  "name": "PRP_bowl_blue",
+  "w": 0.16,
+  "d": 0.16,
+  "h": 0.075,
+  "tris": 0,
+  "kind": "stand",
+  "moving": [],
+  "note": "PLANNED "
+ },
+ {
+  "name": "PRP_jug_blue",
+  "w": 0.16,
+  "d": 0.12,
+  "h": 0.17,
+  "tris": 0,
+  "kind": "stand",
+  "moving": [],
+  "note": "PLANNED "
+ },
+ {
+  "name": "PRP_jug_cream",
+  "w": 0.17,
+  "d": 0.13,
+  "h": 0.2,
+  "tris": 0,
+  "kind": "stand",
+  "moving": [],
+  "note": "PLANNED "
+ },
+ {
+  "name": "PRP_jug_brown",
+  "w": 0.17,
+  "d": 0.14,
+  "h": 0.21,
+  "tris": 0,
+  "kind": "stand",
+  "moving": [],
+  "note": "PLANNED "
+ },
+ {
+  "name": "PRP_teapot",
+  "w": 0.24,
+  "d": 0.15,
+  "h": 0.16,
+  "tris": 0,
+  "kind": "stand",
+  "moving": [],
+  "note": "PLANNED dark glaze, loose lid "
+ },
+ {
+  "name": "PRP_pan_copper",
+  "w": 0.34,
+  "d": 0.17,
+  "h": 0.11,
+  "tris": 0,
+  "kind": "stand",
+  "moving": [],
+  "note": "PLANNED saucepan "
+ },
+ {
+  "name": "PRP_mould_copper",
+  "w": 0.15,
+  "d": 0.15,
+  "h": 0.1,
+  "tris": 0,
+  "kind": "stand",
+  "moving": [],
+  "note": "PLANNED jelly mould "
+ },
+ {
+  "name": "PRP_kettle_copper",
+  "w": 0.26,
+  "d": 0.19,
+  "h": 0.25,
+  "tris": 0,
+  "kind": "stand",
+  "moving": [],
+  "note": "PLANNED "
+ },
+ {
+  "name": "PRP_mortar",
+  "w": 0.15,
+  "d": 0.14,
+  "h": 0.19,
+  "tris": 0,
+  "kind": "stand",
+  "moving": [],
+  "note": "PLANNED pestle inside "
+ },
+ {
+  "name": "PRP_tin_tea",
+  "w": 0.11,
+  "d": 0.11,
+  "h": 0.17,
+  "tris": 0,
+  "kind": "stand",
+  "moving": [],
+  "note": "PLANNED japanned black, worn gilt "
+ },
+ {
+  "name": "PRP_tin_green",
+  "w": 0.12,
+  "d": 0.09,
+  "h": 0.15,
+  "tris": 0,
+  "kind": "stand",
+  "moving": [],
+  "note": "PLANNED painted, worn "
+ },
+ {
+  "name": "PRP_tin_round",
+  "w": 0.13,
+  "d": 0.13,
+  "h": 0.12,
+  "tris": 0,
+  "kind": "stand",
+  "moving": [],
+  "note": "PLANNED bare tinplate "
+ },
+ {
+  "name": "PRP_candle_box",
+  "w": 0.3,
+  "d": 0.1,
+  "h": 0.13,
+  "tris": 0,
+  "kind": "stand",
+  "moving": [],
+  "note": "PLANNED pine, candles "
+ },
+ {
+  "name": "PRP_spoons",
+  "w": 0.15,
+  "d": 0.14,
+  "h": 0.33,
+  "tris": 0,
+  "kind": "stand",
+  "moving": [],
+  "note": "PLANNED spoons in a crock "
+ },
+ {
+  "name": "PRP_basket",
+  "w": 0.3,
+  "d": 0.22,
+  "h": 0.2,
+  "tris": 0,
+  "kind": "stand",
+  "moving": [],
+  "note": "PLANNED willow, handle "
+ },
+ {
+  "name": "PRP_eggs",
+  "w": 0.19,
+  "d": 0.19,
+  "h": 0.11,
+  "tris": 0,
+  "kind": "stand",
+  "moving": [],
+  "note": "PLANNED eggs in a bowl "
+ },
+ {
+  "name": "PRP_balance",
+  "w": 0.3,
+  "d": 0.13,
+  "h": 0.32,
+  "tris": 0,
+  "kind": "stand",
+  "moving": [],
+  "note": "PLANNED small brass balance "
+ },
+ {
+  "name": "PRP_mousetrap",
+  "w": 0.12,
+  "d": 0.055,
+  "h": 0.045,
+  "tris": 0,
+  "kind": "stand",
+  "moving": [],
+  "note": "PLANNED "
+ },
+ {
+  "name": "PRP_twine",
+  "w": 0.08,
+  "d": 0.08,
+  "h": 0.075,
+  "tris": 0,
+  "kind": "stand",
+  "moving": [],
+  "note": "PLANNED ball of string "
+ },
+ {
+  "name": "PRP_globe",
+  "w": 0.45,
+  "d": 0.45,
+  "h": 0.62,
+  "tris": 0,
+  "kind": "stand",
+  "moving": [],
+  "note": "PLANNED terrestrial, table stand "
+ },
+ {
+  "name": "PRP_globe_celestial",
+  "w": 0.2,
+  "d": 0.2,
+  "h": 0.27,
+  "tris": 0,
+  "kind": "stand",
+  "moving": [],
+  "note": "PLANNED "
+ },
+ {
+  "name": "PRP_hourglass",
+  "w": 0.09,
+  "d": 0.09,
+  "h": 0.19,
+  "tris": 0,
+  "kind": "stand",
+  "moving": [],
+  "note": "PLANNED "
+ },
+ {
+  "name": "PRP_telescope",
+  "w": 0.5,
+  "d": 0.05,
+  "h": 0.05,
+  "tris": 0,
+  "kind": "loose",
+  "moving": [],
+  "note": "PLANNED lies along X, three draws "
+ },
+ {
+  "name": "PRP_magnifier",
+  "w": 0.1,
+  "d": 0.24,
+  "h": 0.015,
+  "tris": 0,
+  "kind": "loose",
+  "moving": [],
+  "note": "PLANNED lies flat, handle to -Y "
+ },
+ {
+  "name": "PRP_keys",
+  "w": 0.11,
+  "d": 0.02,
+  "h": 0.2,
+  "tris": 0,
+  "kind": "hang",
+  "moving": [],
+  "note": "PLANNED ring at origin, hangs down "
+ },
+ {
+  "name": "PRP_key_gold",
+  "w": 0.013,
+  "d": 0.004,
+  "h": 0.042,
+  "tris": 0,
+  "kind": "loose",
+  "moving": [],
+  "note": "PLANNED tiny; lies in XZ plane, centre origin "
+ },
+ {
+  "name": "PRP_birdcage",
+  "w": 0.3,
+  "d": 0.3,
+  "h": 0.46,
+  "tris": 0,
+  "kind": "stand",
+  "moving": [],
+  "note": "PLANNED ring on top "
+ },
+ {
+  "name": "PRP_snuffbox",
+  "w": 0.08,
+  "d": 0.055,
+  "h": 0.025,
+  "tris": 0,
+  "kind": "loose",
+  "moving": [],
+  "note": "PLANNED "
+ },
+ {
+  "name": "PRP_cards",
+  "w": 0.13,
+  "d": 0.15,
+  "h": 0.02,
+  "tris": 0,
+  "kind": "loose",
+  "moving": [],
+  "note": "PLANNED pack, spread, face up "
+ },
+ {
+  "name": "PRP_card_queen",
+  "w": 0.063,
+  "d": 0.001,
+  "h": 0.089,
+  "tris": 0,
+  "kind": "float",
+  "moving": [],
+  "note": "PLANNED queen of hearts, upright facing -Y, centre origin "
+ },
+ {
+  "name": "PRP_card_king",
+  "w": 0.063,
+  "d": 0.001,
+  "h": 0.089,
+  "tris": 0,
+  "kind": "float",
+  "moving": [],
+  "note": "PLANNED king of spades "
+ },
+ {
+  "name": "PRP_card_knave",
+  "w": 0.063,
+  "d": 0.001,
+  "h": 0.089,
+  "tris": 0,
+  "kind": "float",
+  "moving": [],
+  "note": "PLANNED knave of hearts "
+ },
+ {
+  "name": "PRP_card_seven",
+  "w": 0.063,
+  "d": 0.001,
+  "h": 0.089,
+  "tris": 0,
+  "kind": "float",
+  "moving": [],
+  "note": "PLANNED seven of diamonds "
+ },
+ {
+  "name": "PRP_chess_king",
+  "w": 0.034,
+  "d": 0.034,
+  "h": 0.09,
+  "tris": 0,
+  "kind": "loose",
+  "moving": [],
+  "note": "PLANNED bone "
+ },
+ {
+  "name": "PRP_chess_knight",
+  "w": 0.03,
+  "d": 0.03,
+  "h": 0.06,
+  "tris": 0,
+  "kind": "loose",
+  "moving": [],
+  "note": "PLANNED bone, stained red "
+ },
+ {
+  "name": "PRP_thimble",
+  "w": 0.018,
+  "d": 0.018,
+  "h": 0.023,
+  "tris": 0,
+  "kind": "loose",
+  "moving": [],
+  "note": "PLANNED silver "
+ },
+ {
+  "name": "PRP_compass",
+  "w": 0.062,
+  "d": 0.062,
+  "h": 0.018,
+  "tris": 0,
+  "kind": "loose",
+  "moving": [],
+  "note": "PLANNED brass, lies flat "
+ },
+ {
+  "name": "PRP_medicine_bottle",
+  "w": 0.05,
+  "d": 0.035,
+  "h": 0.12,
+  "tris": 0,
+  "kind": "loose",
+  "moving": [],
+  "note": "PLANNED stoppered, blank paper tag "
+ },
+ {
+  "name": "PRP_spectacles",
+  "w": 0.12,
+  "d": 0.11,
+  "h": 0.035,
+  "tris": 0,
+  "kind": "loose",
+  "moving": [],
+  "note": "PLANNED steel "
+ },
+ {
+  "name": "PRP_quill_inkwell",
+  "w": 0.1,
+  "d": 0.1,
+  "h": 0.27,
+  "tris": 0,
+  "kind": "stand",
+  "moving": [],
+  "note": "PLANNED "
+ },
+ {
+  "name": "PRP_mirror",
+  "w": 0.5,
+  "d": 0.035,
+  "h": 0.7,
+  "tris": 0,
+  "kind": "wall",
+  "moving": [],
+  "note": "PLANNED origin at hanging point, extends down "
+ },
+ {
+  "name": "PRP_letter_a",
+  "w": 0.176,
+  "d": 0.057,
+  "h": 0.196,
+  "tris": 0,
+  "kind": "float",
+  "moving": [],
+  "note": "PLANNED letter, written side to -Y, curled "
+ },
+ {
+  "name": "PRP_letter_b",
+  "w": 0.15,
+  "d": 0.061,
+  "h": 0.173,
+  "tris": 0,
+  "kind": "float",
+  "moving": [],
+  "note": "PLANNED receipt for marmalade, curled the other way "
+ },
+ {
+  "name": "PRP_letter_c",
+  "w": 0.16,
+  "d": 0.082,
+  "h": 0.182,
+  "tris": 0,
+  "kind": "float",
+  "moving": [],
+  "note": "PLANNED page of accounts, rolled "
+ },
+ {
+  "name": "PRP_tart_a",
+  "w": 0.073,
+  "d": 0.073,
+  "h": 0.02,
+  "tris": 0,
+  "kind": "float",
+  "moving": [],
+  "note": "PLANNED open jam tart, jam side up "
+ },
+ {
+  "name": "PRP_tart_b",
+  "w": 0.072,
+  "d": 0.072,
+  "h": 0.02,
+  "tris": 0,
+  "kind": "float",
+  "moving": [],
+  "note": "PLANNED jam tart with a pastry lattice, jam side up "
+ },
+ {
+  "name": "PRP_row_01",
+  "w": 0.8,
+  "d": 0.2,
+  "h": 0.24,
+  "tris": 0,
+  "kind": "row",
+  "moving": [],
+  "note": "PLANNED crockery: jug, bowls, stacked plates, cup"
+ },
+ {
+  "name": "PRP_row_02",
+  "w": 0.9,
+  "d": 0.13,
+  "h": 0.26,
+  "tris": 0,
+  "kind": "row",
+  "moving": [],
+  "note": "PLANNED plates standing on edge"
+ },
+ {
+  "name": "PRP_row_03",
+  "w": 0.75,
+  "d": 0.2,
+  "h": 0.22,
+  "tris": 0,
+  "kind": "row",
+  "moving": [],
+  "note": "PLANNED stoneware jars, one lying down"
+ },
+ {
+  "name": "PRP_row_04",
+  "w": 0.6,
+  "d": 0.18,
+  "h": 0.3,
+  "tris": 0,
+  "kind": "row",
+  "moving": [],
+  "note": "PLANNED bottles, one lying down"
+ },
+ {
+  "name": "PRP_row_05",
+  "w": 0.55,
+  "d": 0.16,
+  "h": 0.19,
+  "tris": 0,
+  "kind": "row",
+  "moving": [],
+  "note": "PLANNED tins"
+ },
+ {
+  "name": "PRP_row_06",
+  "w": 0.85,
+  "d": 0.22,
+  "h": 0.26,
+  "tris": 0,
+  "kind": "row",
+  "moving": [],
+  "note": "PLANNED copper"
+ },
+ {
+  "name": "PRP_row_07",
+  "w": 0.7,
+  "d": 0.24,
+  "h": 0.22,
+  "tris": 0,
+  "kind": "row",
+  "moving": [],
+  "note": "PLANNED baskets, cloth, eggs"
+ },
+ {
+  "name": "PRP_row_08",
+  "w": 0.6,
+  "d": 0.18,
+  "h": 0.2,
+  "tris": 0,
+  "kind": "row",
+  "moving": [],
+  "note": "PLANNED mixed: snuffbox, compass, mortar, small bottles"
+ },
+ {
+  "name": "PRP_row_09",
+  "w": 0.5,
+  "d": 0.15,
+  "h": 0.16,
+  "tris": 0,
+  "kind": "row",
+  "moving": [],
+  "note": "PLANNED preserves in glass"
+ },
+ {
+  "name": "PRP_row_10",
+  "w": 1.0,
+  "d": 0.2,
+  "h": 0.26,
+  "tris": 0,
+  "kind": "row",
+  "moving": [],
+  "note": "PLANNED plates, jugs and teapot"
+ },
+ {
+  "name": "PRP_row_11",
+  "w": 0.4,
+  "d": 0.16,
+  "h": 0.2,
+  "tris": 0,
+  "kind": "row",
+  "moving": [],
+  "note": "PLANNED cups hung and stacked"
+ },
+ {
+  "name": "PRP_row_12",
+  "w": 0.95,
+  "d": 0.2,
+  "h": 0.28,
+  "tris": 0,
+  "kind": "row",
+  "moving": [],
+  "note": "PLANNED stoneware and bottles, tall"
+ },
+ {
+  "name": "PRP_row_13",
+  "w": 0.3,
+  "d": 0.15,
+  "h": 0.17,
+  "tris": 0,
+  "kind": "row",
+  "moving": [],
+  "note": "PLANNED three jars and twine"
+ },
+ {
+  "name": "PRP_row_14",
+  "w": 0.65,
+  "d": 0.2,
+  "h": 0.22,
+  "tris": 0,
+  "kind": "row",
+  "moving": [],
+  "note": "PLANNED bowls nested, spoons, mortar"
+ },
+ {
+  "name": "PRP_row_15",
+  "w": 0.8,
+  "d": 0.18,
+  "h": 0.15,
+  "tris": 0,
+  "kind": "row",
+  "moving": [],
+  "note": "PLANNED low: tins, candles, mousetrap, boxes"
+ },
+ {
+  "name": "PRP_row_16",
+  "w": 0.55,
+  "d": 0.18,
+  "h": 0.26,
+  "tris": 0,
+  "kind": "row",
+  "moving": [],
+  "note": "PLANNED curiosities: hourglass, books of keys, medicine, thimble"
+ }
+]

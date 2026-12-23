@@ -1,0 +1,10 @@
+"""How much is the onset test worth? the same test at random moments, and a stricter one (strongest rise within 40 ms) for sounds that stand alone"""
+from check import *
+r = rng('control'); X = {n: load('sound_' + n) for n in ('foley', 'clocks')}
+for n, a, b in (('foley', 6.4, 11.5), ('foley', 33.1, 35.3), ('foley', 36.2, 39.7), ('clocks', 36.2, 39.7)):
+    q = [onset(X[n], t) for t in r.uniform(a, b, 60)]; print(f'{n} {a}-{b}: random moments passing 10 ms: {np.mean([x is not None and abs(x) < .01 for x in q])*100:.0f}%')
+def strongest(x, t, w=.04, lo=250):
+    s = bp(x[int((t - w - .02) * SR):int((t + w) * SR)], lo); e = np.abs(s).max(1); e = np.maximum.reduceat(e, np.arange(0, len(e), 24)); d = np.array([e[i:i + 4].max() / (e[max(0, i - 12):i].max() + 1e-7) for i in range(24, len(e) - 4)]) ; i = 24 + int(np.argmax(d * (np.array([e[i:i + 4].max() for i in range(24, len(e) - 4)]) > .15 * e.max()))); j = i + int(np.argmax(e[i:i + 4] > .3 * e[i:i + 4].max())); return j * 24 / SR - .02 - w
+T = [('foley', 'jar fingers', 7.10), ('foley', 'jar off shelf', 7.30), ('foley', 'jar set down', 10.80), ('foley', 'jar let go', 11.22), ('clocks', 'last tick', 30.20), ('clocks', 'strike', 33.0), ('foley', 'landing', 35.40), ('foley', 'lamp lands', 35.50), ('foley', 'lamp dies', 37.62), ('foley', 'boot', 38.363), ('foley', 'boot', 39.416)] + [('foley', f'step {k}', 38 + k / 3.1) for k in range(6)] + [('clocks', f'watch {k/5:.1f}', k / 5) for k in range(182, 198, 3)]
+for s, n, t in T: print(f'{n:15s} {t:7.3f}  {strongest(X[s], t)*1000:6.1f} ms')
+m = load('sound'); q = m[int(31.6 * SR):int(32.7 * SR)]; t, l, _ = loud(m); print('quietest', round(l[(t > 31) & (t < 33)].min(), 1), 'LUFS at', t[(t > 31) & (t < 33)][l[(t > 31) & (t < 33)].argmin()]); print('32.6 to 33.05 per 50 ms, dB rms', [round(float(20 * np.log10(m[int(a * SR):int((a + .05) * SR)].std() + 1e-9)), 1) for a in np.arange(32.6, 33.1, .05)]); print('last 0.6 s', [round(float(20 * np.log10(m[int(a * SR):int((a + .05) * SR)].std() + 1e-9)), 1) for a in np.arange(39.4, 39.99, .05)])

@@ -1,0 +1,6 @@
+#!/bin/bash
+# bl <script.py> [args]: Blender without a graphics card, polite to the other projects. T= sets threads (16 at most)
+cd /root/work/alice
+s="$1"; shift; t=${T:-10}; [ "$t" -gt 16 ] && t=16
+export OMP_NUM_THREADS=$t OPENBLAS_NUM_THREADS=$t MKL_NUM_THREADS=$t TBB_NUM_THREADS=$t
+exec nice -n 10 blender -b --factory-startup -noaudio -t $t -P "$s" -- "$@"

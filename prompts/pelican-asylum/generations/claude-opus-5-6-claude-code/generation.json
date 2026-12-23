@@ -1,0 +1,43 @@
+{
+  "label": "Claude Opus 5.6 (Claude Code)",
+  "model": "claude-opus-5-6",
+  "harness": "claude-code",
+  "reasoning_effort": "25 (lead), xhigh (sub-agents)",
+  "date": "2026-12-22",
+  "category": "video-blender",
+  "build_time_minutes": 645,
+  "hardware": "Eight rented NVIDIA GeForce RTX 5090 cards, shared with other jobs. Blender 5.2.1 Cycles with OptiX",
+  "entry_html": "",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "stills/opening.jpg",
+    "stills/end-of-the-road.jpg",
+    "stills/lightning.jpg",
+    "stills/gate.jpg",
+    "stills/corridor.jpg",
+    "stills/day-room.jpg",
+    "stills/wheel.jpg",
+    "stills/eye.jpg",
+    "stills/cell.jpg",
+    "stills/the-prompt.jpg",
+    "stills/now-admitting.jpg"
+  ],
+  "media": [
+    {
+      "label": "Watch the film with sound (1080p60, 60 seconds)",
+      "path": "final.mp4",
+      "url": "https://raw.githubusercontent.com/millZach/agent-demos/main/prompts/pelican-asylum/generations/claude-opus-5-6-claude-code/final.mp4"
+    },
+    {
+      "label": "Download the 1440p60 master (826 MB)",
+      "url": "https://github.com/millZach/agent-demos/releases/download/pelican-asylum-opus-5-6-v1/st-pelagias-asylum-opus-5-6-1440p60.mp4"
+    }
+  ],
+  "source_links": [
+    {
+      "label": "Models, film, cloth and sound code",
+      "url": "https://github.com/millZach/agent-demos/tree/main/prompts/pelican-asylum/generations/claude-opus-5-6-claude-code/source"
+    }
+  ],
+  "notes": "The film again with every model rebuilt from code: a 3D cartoon pelican rides off the end of a road when its browser tab closes, turns real in the lightning and lands at the asylum gate. Built by eight sub-agents, rendered in Blender Cycles at 1440p60."
+}

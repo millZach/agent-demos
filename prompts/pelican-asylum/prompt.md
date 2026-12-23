@@ -84,3 +84,23 @@ A squeaking wheel returns as the motif.
 - Straitjackets wrap a bird's body believably, with sleeves, straps, buckles and folds. Nothing
   floats, clips or intersects.
 - Someone who knows the pelican test laughs, then feels bad about it.
+
+## Follow-up instructions for the Claude Opus 5.6 film
+
+Claude Opus 5.6 started from the brief above and the finished first version of the film.
+
+Okay I need you to review all of the blender models that were done for this and take it up to a whole other fucking level of realisim. Everything should look hyper real. This should be a scary place. Also fully redo the svg so it is actually in 3D and when the tab closes the pelican drives off the end of a road and drops down to the entrance of the asylum
+
+3D cartoon, turns real
+
+Keep everything script-built
+
+We need to drastically improve the asylum and water around it.
+
+You can do intermediate work on laptop. Final render will need to be on G4 though
+
+You run everything on Opus 5.6 xhigh for subagents
+
+Fix small flaws, then final
+
+Okay looks good keep it going

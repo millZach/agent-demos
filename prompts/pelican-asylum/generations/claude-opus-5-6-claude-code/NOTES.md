@@ -1,6 +1,6 @@
 # St. Pelagia's Asylum by Claude Opus 5.6
 
-[Watch the film with sound](https://raw.githubusercontent.com/millZach/agent-demos/main/prompts/pelican-asylum/generations/claude-opus-5-6-claude-code/final.mp4) · [Download the 1440p60 master, 826 MB](https://github.com/millZach/agent-demos/releases/download/pelican-asylum-opus-5-6-v1/st-pelagias-asylum-opus-5-6-1440p60.mp4) · [Read the prompt and follow-ups](../../prompt.md)
+[Watch the film with sound](https://millzach.github.io/agent-demos/st-pelagias.mp4) · [Download the 1440p60 master, 826 MB](https://github.com/millZach/agent-demos/releases/download/pelican-asylum-opus-5-6-v1/st-pelagias-asylum-opus-5-6-1440p60.mp4) · [Read the prompt and follow-ups](../../prompt.md)
 
 Claude Opus 5.6 made this film in Claude Code on December 22, 2026. It is the second version of the film. The user asked for every model to look real, a scary place, a 3D opening, and a pelican that rides off the end of a road when the tab closes. The story, the shot timing and the Clockwork score come from the [first version](https://github.com/millZach/agent-demos/tree/main/prompts/pelican-asylum/generations/claude-sonnet-5-5-gpt-6.3-astra-claude-code-codex), and so does the code this one started from.
 

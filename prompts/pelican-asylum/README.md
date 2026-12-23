@@ -4,7 +4,7 @@
 
 **Summary:** A browser tab closes. The pelican in the drawing falls into a storm above Null Island, where two orderlies are waiting.
 
-[Watch the Claude Opus 5.6 film with sound](https://raw.githubusercontent.com/millZach/agent-demos/main/prompts/pelican-asylum/generations/claude-opus-5-6-claude-code/final.mp4) · [Download the first film](https://github.com/millZach/agent-demos/releases/download/pelican-asylum-clockwork-v1/pelican-asylum-clockwork.mp4) · [Read the prompt](prompt.md)
+[Watch the Claude Opus 5.6 film with sound](https://millzach.github.io/agent-demos/st-pelagias.mp4) · [Download the first film](https://github.com/millZach/agent-demos/releases/download/pelican-asylum-clockwork-v1/pelican-asylum-clockwork.mp4) · [Read the prompt](prompt.md)
 
 ## Generations
 

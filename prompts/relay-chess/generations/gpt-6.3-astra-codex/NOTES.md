@@ -1,6 +1,6 @@
 # Relay learns chess
 
-[Download the 5:22 film](https://raw.githubusercontent.com/millZach/agent-demos/ddedbd1b9f8d2ee0c5fa2c6ea56854a8cdcdebf7/prompts/relay-chess/generations/gpt-6.3-astra-codex/final.mp4) · [Download the 2:56 win](https://raw.githubusercontent.com/millZach/agent-demos/ddedbd1b9f8d2ee0c5fa2c6ea56854a8cdcdebf7/prompts/relay-chess/generations/gpt-6.3-astra-codex/Relay-win.mp4) · [Read the original prompts](../../prompt.md)
+[Download the 5:22 film](https://raw.githubusercontent.com/millZach/agent-demos/ddedbd1b9f8d2ee0c5fa2c6ea56854a8cdcdebf7/prompts/relay-chess/generations/gpt-6.3-astra-codex/final.mp4) · [Download the 2:56 win](https://raw.githubusercontent.com/millZach/agent-demos/ddedbd1b9f8d2ee0c5fa2c6ea56854a8cdcdebf7/prompts/relay-chess/generations/gpt-6.3-astra-codex/Relay-win.mp4) · [Read the original prompts](https://raw.githubusercontent.com/millZach/agent-demos/ddedbd1b9f8d2ee0c5fa2c6ea56854a8cdcdebf7/prompts/relay-chess/prompt.md)
 
 In its first game, Relay played 4.c4 and lost a bishop. At the end of the film, we put the starting network and the trained one back in the position after 3...c6. With the same request for 1,800 search nodes, the starting model repeated 4.c4. The trained model played 4.Be2. This last scene is a controlled position test. The result of the first game stands.
 
@@ -8,10 +8,10 @@ The public record includes two films and 691 games. The two featured games also 
 
 ## Watch the games
 
-- **Relay learns chess.** The complete game starts at 1:21.57. The network at 198.4 million training examples played White from the normal starting position. Stockfish 19 gave mate with 69...Qf6#. Each engine had a fixed search request per move, 1,800 nodes for Relay and 350,000 for Stockfish. The players had no clock. [Game](Relay-game.pgn) · [Move list](Relay-game.txt) · [Film captions](final.vtt) · [Chapters](Relay-chapters.txt)
-- **Three pawns, one square.** The 103.36 million version of Relay played Stockfish 13. The game began with eight prescribed moves per side. Relay requested 256 nodes and Stockfish 20,000 per move. Three different white pawns reached b4. The second captured en passant. The third promoted and delivered mate on move 53. This was the only win in the 100 games at this limit. [Game](Relay-win.pgn) · [Move list](Relay-win.txt) · [Captions](Relay-win.vtt)
+- **Relay learns chess.** The complete game starts at 1:21.57. The network at 198.4 million training examples played White from the normal starting position. Stockfish 19 gave mate with 69...Qf6#. Each engine had a fixed search request per move, 1,800 nodes for Relay and 350,000 for Stockfish. The players had no clock. [Game](https://raw.githubusercontent.com/millZach/agent-demos/ddedbd1b9f8d2ee0c5fa2c6ea56854a8cdcdebf7/prompts/relay-chess/generations/gpt-6.3-astra-codex/Relay-game.pgn) · [Move list](https://raw.githubusercontent.com/millZach/agent-demos/ddedbd1b9f8d2ee0c5fa2c6ea56854a8cdcdebf7/prompts/relay-chess/generations/gpt-6.3-astra-codex/Relay-game.txt) · [Film captions](https://raw.githubusercontent.com/millZach/agent-demos/ddedbd1b9f8d2ee0c5fa2c6ea56854a8cdcdebf7/prompts/relay-chess/generations/gpt-6.3-astra-codex/final.vtt) · [Chapters](https://raw.githubusercontent.com/millZach/agent-demos/ddedbd1b9f8d2ee0c5fa2c6ea56854a8cdcdebf7/prompts/relay-chess/generations/gpt-6.3-astra-codex/Relay-chapters.txt)
+- **Three pawns, one square.** The 103.36 million version of Relay played Stockfish 13. The game began with eight prescribed moves per side. Relay requested 256 nodes and Stockfish 20,000 per move. Three different white pawns reached b4. The second captured en passant. The third promoted and delivered mate on move 53. This was the only win in the 100 games at this limit. [Game](https://raw.githubusercontent.com/millZach/agent-demos/ddedbd1b9f8d2ee0c5fa2c6ea56854a8cdcdebf7/prompts/relay-chess/generations/gpt-6.3-astra-codex/Relay-win.pgn) · [Move list](https://raw.githubusercontent.com/millZach/agent-demos/ddedbd1b9f8d2ee0c5fa2c6ea56854a8cdcdebf7/prompts/relay-chess/generations/gpt-6.3-astra-codex/Relay-win.txt) · [Captions](https://raw.githubusercontent.com/millZach/agent-demos/ddedbd1b9f8d2ee0c5fa2c6ea56854a8cdcdebf7/prompts/relay-chess/generations/gpt-6.3-astra-codex/Relay-win.vtt)
 
-The feature uses the later Relay network. The bonus game uses an older Stockfish release with a specific search cap. The engines count nodes differently, and these games cannot establish equal-time strength. Stockfish 19 won all seven of the [development games](Relay-Stockfish19-all-seven.pgn), one per checkpoint. Game length varies even among stronger engines.
+The feature uses the later Relay network. The bonus game uses an older Stockfish release with a specific search cap. The engines count nodes differently, and these games cannot establish equal-time strength. Stockfish 19 won all seven of the [development games](https://raw.githubusercontent.com/millZach/agent-demos/ddedbd1b9f8d2ee0c5fa2c6ea56854a8cdcdebf7/prompts/relay-chess/generations/gpt-6.3-astra-codex/Relay-Stockfish19-all-seven.pgn), one per checkpoint. Game length varies even among stronger engines.
 
 ## What was trained
 
@@ -21,7 +21,7 @@ The final featured model saw 198,400,000 training examples, including repeats, f
 
 ## Playing strength
 
-In the [256-game comparison](Relay-learning-256.pgn), each pair of versions played 32 openings twice with colors reversed. Both sides requested 256 nodes per move. Scores are from the newer version's perspective.
+In the [256-game comparison](https://raw.githubusercontent.com/millZach/agent-demos/ddedbd1b9f8d2ee0c5fa2c6ea56854a8cdcdebf7/prompts/relay-chess/generations/gpt-6.3-astra-codex/Relay-learning-256.pgn), each pair of versions played 32 openings twice with colors reversed. Both sides requested 256 nodes per move. Scores are from the newer version's perspective.
 
 | Training examples, newer vs. earlier | Wins | Draws | Losses | Points out of 64 |
 |---|---:|---:|---:|---:|
@@ -30,11 +30,11 @@ In the [256-game comparison](Relay-learning-256.pgn), each pair of versions play
 | 34,816,000 vs. 4,194,304 | 61 | 2 | 1 | 62 |
 | 103,360,000 vs. 34,816,000 | 35 | 20 | 9 | 45 |
 
-In the [300-game benchmark](Relay-rating-103M.pgn), the 103.36 million network at 256 nodes played Stockfish 13 from 50 openings with both colors at each limit. It scored 37 wins, 33 draws and 30 losses against 5,000 nodes. At 10,000 nodes it scored 19 wins, 23 draws and 58 losses. At 20,000 nodes it scored one win, 21 draws and 78 losses. These matches do not rate the 198.4 million model.
+In the [300-game benchmark](https://raw.githubusercontent.com/millZach/agent-demos/ddedbd1b9f8d2ee0c5fa2c6ea56854a8cdcdebf7/prompts/relay-chess/generations/gpt-6.3-astra-codex/Relay-rating-103M.pgn), the 103.36 million network at 256 nodes played Stockfish 13 from 50 openings with both colors at each limit. It scored 37 wins, 33 draws and 30 losses against 5,000 nodes. At 10,000 nodes it scored 19 wins, 23 draws and 58 losses. At 20,000 nodes it scored one win, 21 draws and 78 losses. These matches do not rate the 198.4 million model.
 
 ## Did the math help?
 
-We tested whether to sharpen the prior move probabilities. The fitted setting improved a prediction metric but scored only 31 wins, 55 draws and 42 losses against the ordinary setting in [128 games](Relay-temperature.pgn). The ordinary setting stayed in place.
+We tested whether to sharpen the prior move probabilities. The fitted setting improved a prediction metric but scored only 31 wins, 55 draws and 42 losses against the ordinary setting in [128 games](https://raw.githubusercontent.com/millZach/agent-demos/ddedbd1b9f8d2ee0c5fa2c6ea56854a8cdcdebf7/prompts/relay-chess/generations/gpt-6.3-astra-codex/Relay-temperature.pgn). The ordinary setting stayed in place.
 
 When three training stages disagreed on the first move, a position was more likely to contain a move getting little support from the teacher. Among 4,076 flagged positions, 866 met that definition versus about 529 expected by chance. Letting the weighted vote choose the move itself fixed 936 teacher mismatches and introduced 1,015. A separate replay of retained search logs at 103.36 million examples found no consistent advantage to allocating more calculation by disagreement. This is a lead for selecting positions to study. No playing-strength gain was established.
 

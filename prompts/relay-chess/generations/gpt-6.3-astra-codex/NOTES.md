@@ -1,6 +1,6 @@
 # Relay learns chess
 
-[Watch the 5:22 film](final.mp4) · [Watch the 2:56 win](Relay-win.mp4) · [Read the original prompts](../../prompt.md)
+[Download the 5:22 film](https://raw.githubusercontent.com/millZach/agent-demos/ddedbd1b9f8d2ee0c5fa2c6ea56854a8cdcdebf7/prompts/relay-chess/generations/gpt-6.3-astra-codex/final.mp4) · [Download the 2:56 win](https://raw.githubusercontent.com/millZach/agent-demos/ddedbd1b9f8d2ee0c5fa2c6ea56854a8cdcdebf7/prompts/relay-chess/generations/gpt-6.3-astra-codex/Relay-win.mp4) · [Read the original prompts](../../prompt.md)
 
 In its first game, Relay played 4.c4 and lost a bishop. At the end of the film, we put the starting network and the trained one back in the position after 3...c6. With the same request for 1,800 search nodes, the starting model repeated 4.c4. The trained model played 4.Be2. This last scene is a controlled position test. The result of the first game stands.
 

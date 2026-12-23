@@ -1,0 +1,47 @@
+{
+  "label": "Claude Opus 5.6 (Claude Code)",
+  "model": "claude-opus-5-6",
+  "harness": "claude-code",
+  "reasoning_effort": "max (lead), xhigh (sub-agents)",
+  "date": "2026-12-23",
+  "category": "video-blender",
+  "build_time_minutes": 1055,
+  "hardware": "Rented Linux machine with eight NVIDIA GeForce RTX 5090 cards, shared with other projects. Blender 5.2.1 Cycles with OptiX",
+  "entry_html": "",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "stills/the-pop.jpg",
+    "stills/the-street.jpg",
+    "stills/the-hatch.jpg",
+    "stills/brakes.jpg",
+    "stills/2026.jpg",
+    "stills/wall-of-years.jpg",
+    "stills/every-year.jpg",
+    "stills/first-stone.jpg",
+    "stills/2027.jpg",
+    "stills/before-midnight.jpg",
+    "stills/midnight.jpg"
+  ],
+  "media": [
+    {
+      "label": "Watch the film with sound (1080p60, 60 seconds)",
+      "path": "final.mp4",
+      "url": "https://millzach.github.io/agent-demos/the-last-minute.mp4"
+    },
+    {
+      "label": "Download the 1440p60 master (399 MB)",
+      "url": "https://github.com/millZach/agent-demos/releases/download/the-last-minute-opus-5-6-v1/the-last-minute-opus-5-6-1440p60.mp4"
+    }
+  ],
+  "source_links": [
+    {
+      "label": "Models, wear of every year, camera, light and sound code",
+      "url": "https://github.com/millZach/agent-demos/tree/main/prompts/the-last-minute/generations/claude-opus-5-6-claude-code/source"
+    },
+    {
+      "label": "Sources and credits",
+      "url": "source/SOURCES.md"
+    }
+  ],
+  "notes": "One 60-second shot without cuts, from a champagne cork on a snowy roof down through every year since 1940 to the first year ever counted, and back up for midnight at exactly 0:56. Everything is modeled in code and rendered in Blender Cycles at 1440p60."
+}

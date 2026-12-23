@@ -1,0 +1,90 @@
+# How each drum has worn
+Written from `drum/table.py`; change it there.
+
+- **1940** Black mill scale all over, only the numbers rubbed bright by passing sleeves.
+- **1941** Cream enamel from the first paint shop, crazed and yellow, rust coming through at every bolt.
+- **1942** Rusted deep red and then oiled over; it shines like old leather.
+- **1943** Olive paint, thick, with brush marks; the lower half scraped bare.
+- **1944** Bare gray steel with a long cold water stain and three plates replaced in a hurry.
+- **1945** Dull and plain, but one plate shines: every hand that passed has touched it.
+- **1946** Scrubbed clean with wire brushes, warm bright steel, the numbers picked out in white.
+- **1947** Sage green, sun-faded on top, frost scars where the paint let go.
+- **1948** Dark, oily and quiet; a belt of soot along the top from a stove pipe that used to pass here.
+- **1949** Brick red primer that never got its top coat.
+- **1950** Polished for a visit once, then forgotten: mirror patches under brown dust.
+- **1951** Navy enamel, chipped along the seam, cream numbers.
+- **1952** It hung beside the stove: an even gray bloom of fine rust and soot, soft as felt.
+- **1953** Mint green, the favorite color of that paint shop, worn through where the crane chain swung.
+- **1954** Straw-colored steel with a crescent of bright new metal where the ring was ground true.
+- **1955** Two-tone: cream disc, red ring, like a good car.
+- **1956** Cold all year: gray, blistered, with ice still in the bolt holes.
+- **1957** Dark graphite finish and one round bright dent, as if something small had come down on it.
+- **1958** Teal enamel, glossy, a repair plate welded over the lower seam.
+- **1959** Bare steel gone honey-brown from forty years of furnace heat.
+- **1960** White paint, honest and thin, gray at the edges from gloves.
+- **1961** Bright ring, black heart: the disc was scorched and never cleaned.
+- **1962** Thick rust scale coming off in leaves, the clean metal under it pink-gray.
+- **1963** A hard winter: frost grown into the grain, white in every groove.
+- **1964** Sky blue, chalky, with drips from an open valve above.
+- **1965** Plain oiled steel, the best kept drum of its row.
+- **1966** Mustard yellow with a red replacement plate that nobody repainted.
+- **1967** Orange primer under peeling cream: the layers show like tree rings.
+- **1968** Dented all over, hammered back into shape, and still true to the hair.
+- **1969** Gray with moon dust, fine as flour, and one boot print in it.
+- **1970** Brown gloss paint over green over gray; every knock shows all three.
+- **1971** Bright and dry, brushed in one direction by a patient hand.
+- **1972** The longest year: two extra seconds, two brass shims under the ring.
+- **1973** Olive green with a dry, dusty top and an empty oil cup.
+- **1974** Half the disc rusted, half of it shining, split along the old water line.
+- **1975** Avocado enamel, chipped at the numbers.
+- **1976** Baked by a dry summer: straw and bronze heat tints, not a speck of rust.
+- **1977** One gold plate, grooved like a record.
+- **1978** Deep snow year: white rime along the top, water stains below.
+- **1979** Maroon paint, waxed; you can see lamps in it.
+- **1980** Stone gray: cement dust settled on it while the wall behind was being mended, and set.
+- **1981** Clean turned steel, sharp rings from a new lathe.
+- **1982** Dark, greasy, with bright scratches from a dropped hook.
+- **1983** Tan paint, blistered by heat, bleached on the right.
+- **1984** A flat gray coat, very even, one small patch rubbed through by a thumb.
+- **1985** Red lead primer, split open by frost, bare steel in the cracks.
+- **1986** Silver-bright with a long comet of weld spatter across the top.
+- **1987** Teal over rust, one strap, and two plates that were borrowed and never came back.
+- **1988** Oil-black and smooth, with pale lime streaks like chalk on a slate.
+- **1989** Chips of painted concrete are still stuck between the plates.
+- **1990** Cobalt marking dye left on the disc by the inspector who passed it.
+- **1991** Soot and fine rust, the edges wiped clean by a sleeve.
+- **1992** Galvanized, with big gray zinc flowers, white salt in the grooves.
+- **1993** Orange rust in broad bands: a gutter ran over for a whole season.
+- **1994** White paint gone gray, tidy black numbers.
+- **1995** Bright steel, one ring segment changed for a new one.
+- **1996** Blizzard year: packed ice on the right shoulder, everything else dry and blue-gray.
+- **1997** Old green machine enamel, half of it worn off by twenty-nine years of sleeves and rags.
+- **1998** Hot and humid: a skin of light rust that comes off on your finger.
+- **1999** Checked again and again: chalk ticks and blue pencil crosses on every bolt.
+- **2000** Wrapped in emergency cables that nobody ever used.
+- **2001** Plain gray, quiet, a black rubber mat of dust on the top edge.
+- **2002** Ochre paint thrown on with a wide brush, runs and all.
+- **2003** Cut too fast and never stopped: blue and straw rings where the disc ran hot.
+- **2004** Sandblasted matte and pale as chalk, with a clean shadow where a hose lay.
+- **2005** Dark steel, three lashing straps still on it from the day it was moved.
+- **2006** Demoted and repainted: one of its bolts is gone for good.
+- **2007** Black glass finish with a bright scratch from one corner to the other.
+- **2008** Cracked across and drilled, stitched and welded; it holds.
+- **2009** Bare, thrifty, unpainted; rust only where the paint would have been.
+- **2010** A thin gray film of dust on the left, bright metal on the right.
+- **2011** Clean steel with primer-red ring, freshly balanced: small lead weights along the edge.
+- **2012** Ten times more bolts than it needs.
+- **2013** Something small and very hot landed here: one burned dimple, a spray of glassy black beads.
+- **2014** Frost-gray and matte, a polished stripe where a rope ran.
+- **2015** Two paint stripes nobody can agree on the color of.
+- **2016** Worn dull all over; it was a long one.
+- **2017** Galvanized and dry, with a dark ring like a shadow crossing the disc.
+- **2018** Burnt orange dust baked onto bright steel.
+- **2019** Freshly painted light gray, first chips at the lifting lugs.
+- **2020** Hardly ever turned: storage grease and dust, not one scratch on the ring.
+- **2021** Bright steel, half of the bolts new and still blue.
+- **2022** Warm gray with thin rust freckles from one wet month.
+- **2023** White primer, shop marks still on it.
+- **2024** Clean and dark, blued like a tool, with a thin crescent of polish.
+- **2025** Last year: silver, a little oily, bright where the claws held it.
+- **2026** Just out of the machine: warm, oily, frost on January, rain in spring, one scorched week in August, a few days worn to gold.

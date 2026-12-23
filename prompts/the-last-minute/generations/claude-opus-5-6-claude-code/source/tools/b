@@ -1,0 +1,10 @@
+#!/bin/bash
+# tools/b [light] script.py -- args      Blender without a window.
+# The render machine was shared and had a queue command named gpu that gave out places on the cards; light meant a job under 2 GB of memory, which had places of its own. Where there is no such command, Blender starts at once.
+L=; [ "$1" = light ] && { L=1; shift; }
+s=$1; shift; [ "$1" = -- ] && shift
+cd /root/work/lastminute || exit 2
+F='^(Fra:|Saved:|Read blend|$)|Sample [0-9]+/|Synchronizing|Updating|Compositing|HIPEW|Saved: '
+Q=$(command -v gpu); [ $L ] && export LIGHT=1
+$Q blender -b --factory-startup -t $([ $L ] && echo 8 || echo 12) --python-exit-code 3 -P "$s" -- "$@" 2>&1 | grep --line-buffered -v -E "$F"
+exit ${PIPESTATUS[0]}

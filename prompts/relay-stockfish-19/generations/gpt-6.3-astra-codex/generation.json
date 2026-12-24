@@ -1,0 +1,41 @@
+{
+  "label": "GPT-6.3 Astra (Codex)",
+  "model": "gpt-6.3-astra",
+  "harness": "codex",
+  "reasoning_effort": "persistent",
+  "date": "2026-12-24",
+  "category": "coding-reasoning",
+  "build_time_minutes": null,
+  "hardware": "Relay used one NVIDIA GeForce RTX 5090 for the direct match. Stockfish 19 used 16 CPU threads and 2 GiB of hash on a shared AMD EPYC host.",
+  "entry_html": "",
+  "thumbnail": "",
+  "stills": [],
+  "media": [],
+  "source_links": [
+    {
+      "label": "Paired game audit",
+      "url": "source/series_audit.py"
+    },
+    {
+      "label": "Ladder and interval calculation",
+      "url": "source/ladder_replay.py"
+    },
+    {
+      "label": "Relay chess project",
+      "url": "https://github.com/millZach/Relay"
+    },
+    {
+      "label": "Stockfish 19",
+      "url": "https://github.com/official-stockfish/Stockfish/releases/tag/sf_19"
+    },
+    {
+      "label": "Stockfish 13",
+      "url": "https://github.com/official-stockfish/Stockfish/releases/tag/sf_13"
+    },
+    {
+      "label": "Leela Chess Zero search",
+      "url": "https://github.com/LeelaChessZero/lc0/releases/tag/v0.33.0-rc0"
+    }
+  ],
+  "notes": "The direct match used equal clocks. A separate comparison showed where the internal ladder runs out of headroom."
+}

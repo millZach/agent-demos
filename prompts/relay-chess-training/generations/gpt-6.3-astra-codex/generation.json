@@ -1,0 +1,65 @@
+{
+  "label": "GPT-6.3 Astra (Codex)",
+  "model": "gpt-6.3-astra",
+  "harness": "codex",
+  "reasoning_effort": "persistent",
+  "date": "2026-12-24",
+  "category": "coding-reasoning",
+  "build_time_minutes": null,
+  "hardware": "NVIDIA RTX 5090 for early training, then one NVIDIA RTX PRO 6000. Full-skill Stockfish 19 used 16 CPU threads.",
+  "entry_html": "",
+  "thumbnail": "",
+  "stills": [],
+  "media": [],
+  "source_links": [
+    {
+      "label": "Relay network expansion",
+      "url": "source/growth.py"
+    },
+    {
+      "label": "Paired move objective",
+      "url": "source/pair_loss.py"
+    },
+    {
+      "label": "Game replay and learning curve",
+      "url": "source/read_games.py"
+    },
+    {
+      "label": "Paired rating audit",
+      "url": "source/paired_rating_audit.py"
+    },
+    {
+      "label": "Relay training project",
+      "url": "https://github.com/millZach/Relay"
+    },
+    {
+      "label": "Leela Chess Zero v0.33.0-rc0 · search and network format",
+      "url": "https://github.com/LeelaChessZero/lc0/releases/tag/v0.33.0-rc0"
+    },
+    {
+      "label": "Leela Chess Zero · clean-visits training data",
+      "url": "https://storage.lczero.org/files/training_data/cleanvisits-bt4tf13g-v7op1/"
+    },
+    {
+      "label": "Lichess · open puzzle database",
+      "url": "https://database.lichess.org/#puzzles"
+    },
+    {
+      "label": "Stockfish 19 · full-skill clock tests",
+      "url": "https://github.com/official-stockfish/Stockfish/releases/tag/sf_19"
+    },
+    {
+      "label": "Stockfish 13 · fixed-node benchmark",
+      "url": "https://github.com/official-stockfish/Stockfish/releases/tag/sf_13"
+    },
+    {
+      "label": "Stockfish opening books · recorded revision",
+      "url": "https://github.com/official-stockfish/books/tree/37751b08db745aa02babfa74056dd1168b9da803"
+    },
+    {
+      "label": "Net2Net · preserving a function when growing a network",
+      "url": "https://arxiv.org/abs/1511.05641"
+    }
+  ],
+  "notes": "A controlled study of network size and playing strength, with code for expanding the model and checking paired games."
+}

@@ -21,7 +21,7 @@ def gb():
     except OSError: return 0.0
 say = lambda *a: print(f"[film {time.time() - T0:5.1f} s {gb():4.1f} GB]", *a, flush=True)
 # Film seconds in which something must be there in full; in a section outside of them its light copy stands in. Measured with the real bodies by take/margin.py: whoever comes nearer to the edge of the picture than 15 % of its width, directly or in the pool, is there in full.
-NEED = dict(hand_R=[(.9, 6.3), (20.6, 26)], hand_L=[(8.3, 10.4), (20.6, 26)], body=[(.9, 7.1), (7.8, 10.6), (20.6, 26)], image=[(20.6, 26)], runner=[(14.4, 17.7)], clenchers=[(12.0, 17.0)], hero=[(-1, 12.5)], under=[(-1, 14.6)], left=[(-1, 2.4), (5.4, 16.6)], west=[(-1, 20.2)], bank=[(-1, 21.2)], calf=[(-1, 21.2)], over1=[(-1, 20.2)], over2=[(-1, 20.2)])
+NEED = dict(hand_R=[(.9, 6.3), (20.6, 26)], hand_L=[(8.3, 10.4), (20.6, 26)], body=[(.9, 7.1), (7.8, 10.6), (20.6, 26)], image=[(20.6, 26)], runner=[(14.4, 17.7)], clenchers=[(12.0, 17.0)], hero=[(-1, 12.5)], under=[(-1, 18.9)], left=[(-1, 2.4), (5.4, 16.6)], west=[(-1, 20.2)], bank=[(-1, 21.2)], calf=[(-1, 21.2)], over1=[(-1, 20.2)], over2=[(-1, 20.2)])
 FAR = False                                                                                               # the far herds: on with the new giants (their class is there already, their files are not)
 OUT = ()                                                                                       # giants that stay out of the film
 def needed(what, span): return span is None or any(span[0] <= b and span[1] >= a for a, b in NEED[what])
@@ -203,12 +203,12 @@ class Herd:
         g.shape = lambda _: V; g.pose(te); del g.shape; g.sent = [np.array(a) for a in W]
 class Racer:
     """runner/: the same optics as my grey one, every point at its own moment."""
-    CRISP = .5                                                                                   # how much of its own motion blur the runner keeps while the head is still: with all of it (20 pixels and more) it is a smear in the one second in which it has to be understood. When the eyes go with it (from 15.65 s) it gets all of it back: then the head's movement and its own cancel out
+    CRISP = .5                                                                                   # how much of its own motion blur the runner keeps while the head is still: with all of it (20 pixels and more) it is a smear in the one second in which it has to be understood. The eyes wait for it and do not go with it, so it keeps this share all the way
     def __init__(s, c, light=False):
         R = load_api("runner"); load = lambda n, bare: R.load(n, **(dict(coat=False) if bare and "coat" in inspect.signature(R.load).parameters else {})); s.seen = {k: load("runner " + k, light) for k in ("forward", "backward")}; s.late = {k: load("runner shadow " + k, True) for k in ("forward", "backward")}; c.seen += list(s.seen.values()); c.late += list(s.late.values()); s.way = {}
         for r in (*s.seen.values(), *s.late.values()): r.hide = lambda on=True, r=r: r                      # what cannot be seen yet is parked, never switched off
     def set(s, t):
-        E = path.eye(t)[0]; crisp = s.CRISP + (1 - s.CRISP) * float(path.smooth((t - 15.65) / .4))
+        E = path.eye(t)[0]; crisp = s.CRISP
         for who, dark in ((s.seen, False), (s.late, True)):
             for k, r in who.items():
                 ok = 14.6 < t < 22 and r.see(t, E, k, shadow=dark, **s.way)
@@ -230,7 +230,8 @@ class Clenchers:
         from plants import api as P
         s.P = P; s.who = P.near("clencher", *plan.STAND, 7.0); at = P.places()["clencher_at"][s.who].astype(float) + (0, 0, .1); see = np.zeros(len(at), bool)
         for t in np.arange(13.2, 15.6, .1): M = path.matrix(t); q = (at - M[:3, 3]) @ M[:3, :3]; z = np.maximum(-q[:, 2], 1e-3); see |= (q[:, 2] < 0) & (np.abs(q[:, 0] / z) < 1.12) & (np.abs(q[:, 1] / z) < .68)
-        s.who = s.who[see]; s.o = []; s.at = P.places()["clencher_at"][s.who].astype(float); r = np.random.default_rng(31); R = plan.RUNNER; s.start = R["passes"] - s.EARLY + (s.at[:, 0] - R["x"]) / R["v"] + r.uniform(-.05, .07, len(s.who)); s.now = np.full(len(s.who), -1.0)
+        s.who = s.who[see]; s.o = []; f = ROOT / "take" / "clench_first.npz"; first = np.load(f) if f.exists() else dict(who=s.who[:0], start=np.zeros(0))      # those the finished film shows, each with its own start: they stay what they were, the new view only adds some
+        s.who = np.r_[first["who"], s.who[~np.isin(s.who, first["who"])]].astype(int); s.at = P.places()["clencher_at"][s.who].astype(float); r = np.random.default_rng(31); R = plan.RUNNER; s.start = R["passes"] - s.EARLY + (s.at[:, 0] - R["x"]) / R["v"] + r.uniform(-.05, .07, len(s.who)); s.start[:len(first["who"])] = first["start"]; s.now = np.full(len(s.who), -1.0)
     def grow(s): s.o = s.P.live("clencher", s.who, NIGHT); s.open = np.array([1 - float(s.P.places()["clencher_open"][i]) for i in s.who]); say(f"{len(s.o)} live clenchers, shut between {s.start.min():.2f} and {s.start.max():.2f}")
     def set(s, t):
         E = path.eye(t)[0]; te = t - np.linalg.norm(s.at + (0, 0, .1) - E, axis=1) / 4; c = s.P.grip(s.who, te - s.start, s.open)
@@ -283,9 +284,9 @@ class Film:
         if clay: s.clay()
         s.copies.link(); s.cam = shot.view(world.EYE, 0, 10); s.cam.rotation_mode = "XYZ"; s.cam.data.dof.use_dof = True; s.cam.data.dof.aperture_fstop = 4.5; s.water = [o for o in bpy.data.objects if o.name in ("pool", "walk water")]; s.water = [o for o in s.water if o.name == "walk water"] or s.water; s.slow = [n for m in [*bpy.data.materials] if m.node_tree for n in m.node_tree.nodes if n.type == "GROUP" and n.node_tree and n.node_tree.name == "SlowLight"]; say(f"{len(s.slow)} slow light shaders")
         if s.air:
-            import airlight, mist; gone = [n for n in range(1, 752, mist.EVERY) if not (s.air / f"{n:04d}.npy").exists()]
+            import airlight, mist; lo, hi = ((f - 1) / sections.K + 1 for f in sections.SECTIONS[section]) if section else (1, 751); gone = [n for n in range(1, 752, mist.EVERY) if lo - 2 * mist.EVERY <= n <= hi + 2 * mist.EVERY and not (s.air / f"{n:04d}.npy").exists()]
             if gone: raise FileNotFoundError(f"{len(gone)} mist tables are missing in {s.air}, the first is {gone[0]:04d}.npy: python take/mist.py")
-            airlight.attach(s.mist(1)); s.show = airlight.show; say("mist")
+            airlight.attach(s.mist(lo)); s.show = airlight.show; say("mist")
         vl = bpy.context.view_layer; vl.use_pass_position = True; im = sc.render.image_settings
         if hasattr(im, "media_type"): im.media_type = "MULTI_LAYER_IMAGE"
         im.file_format = "OPEN_EXR_MULTILAYER"; im.color_depth = "32"; im.exr_codec = "NONE"; say(f"{quiet.for_pictures_only()} things only exist for the pictures")

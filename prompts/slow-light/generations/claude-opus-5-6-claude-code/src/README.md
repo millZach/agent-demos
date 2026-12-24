@@ -7,7 +7,7 @@ The Python code that modelled, moved, lit, rendered and mixed the film. It runs 
 | Folder | What |
 |---|---|
 | `src/` | The slow light itself (`slowlight.py`), the plan of the 25 seconds (`plan.py`), mist, clouds, water and materials |
-| `take/` | The path of the eye (`path.py`), the film scene (`film.py`), its six sections (`sections.py`) and how they are joined |
+| `take/` | The path of the eye (`path.py`), the film scene (`film.py`), its six sections (`sections.py`), how they are joined, and the repair of the middle (`repair.py`) |
 | `land/`, `walk/`, `far/` | The far land and the ground we walk on |
 | `plants/` | Every plant, how it moves and where it stands |
 | `alien/`, `hand/` | Our own body, and its hands in close-up |
@@ -89,7 +89,19 @@ python tools/blend.py finish/lut.py
 python tools/final.py start --fps 60 --w 2560 --samples 64
 python finish/flashes.py out/final/png out/final/png_before
 python tools/join.py out/final/png out/sound/slow_light.wav out/final/slow_light.mp4 --fps 60 --frames 1500
+
+# the repair: frames 797 to 1108 again, with the eyes following the sound to the right (GAZE in src/plan.py)
+python take/unseen.py R
+python take/join_seen.py
+python take/mist.py --frames 391-571 --out out/air/film_new
+python tools/blend.py --gpu take/film.py -- --section R --frames 797-1108 --w 2560 --samples 64 --blur --fps 60 --air out/air/film_new --out out/r
+python finish/run.py out/r/R/raw out/r/R/png --w 2560 --air none
+python sound/mix.py
+python sound/splice.py old.wav out/sound/slow_light.wav out/sound/repaired.wav
+python take/repair.py old.mp4 out/r/R/png out/sound/repaired.wav new.mp4 --first 797 --last 1108 --fade 12 --keys 14.55,17.35
 ```
+
+`src/plan.py` holds the repaired film. The first version differs in one place, the turn of the eyes between 13.45 and 18.25 seconds. `take/clench_first.npz` keeps the plants that snap shut at the moments they had in the first version.
 
 `tools/final.py` was made for a machine with several graphics cards. It ties its helper jobs to processors 234 to 281; change the line `CPU =` for another machine. One frame needs about 12 GB of memory and about half a minute on a fast card.
 

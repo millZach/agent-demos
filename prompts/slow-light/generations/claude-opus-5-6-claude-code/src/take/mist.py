@@ -16,7 +16,6 @@ def main():
     fs = []; [fs.extend(range(int(q.split("-")[0]), int(q.split("-")[-1]) + 1)) for q in a.frames.split(",")]; fs = fs[::a.step]
     if a.part is None:
         t = time.time(); env = dict(os.environ, NUMBA_NUM_THREADS=str(a.threads), OMP_NUM_THREADS=str(a.threads), OPENBLAS_NUM_THREADS=str(a.threads)); q = [subprocess.Popen([sys.executable, __file__, "--frames", a.frames, "--step", str(a.step), "--out", a.out, "--part", f"{i}/{a.jobs}"], env=env) for i in range(a.jobs)]; bad = sum(x.wait() != 0 for x in q); print(f"[mist] {sum((R / a.out / f'{f:04d}.npy').exists() for f in fs)} of {len(fs)} tables, {time.time() - t:.0f} s, {bad} failed"); sys.exit(bad)
-    if hasattr(os, "sched_setaffinity") and max(os.sched_getaffinity(0)) > 281: os.sched_setaffinity(0, range(234, 282))      # where the processor work of our project belongs
     sys.path[:0] = [str(R / "src"), str(R / "take"), str(R / "finish"), str(R / "land")]
     import airlight, path
     i, n = (int(v) for v in a.part.split("/"))

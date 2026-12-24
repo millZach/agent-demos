@@ -92,6 +92,12 @@ transisitions should be fluid and smooth not knee jerk fast cuts that dont make 
 
 yes, do the final in 1440p at 60 fps
 
+These two came after watching the finished film:
+
+Okay one thing I noticed in the finished video there are two animals that randomly like appear from nowhere and run in different directions. Its really weird looking mainly because they look like they morph apart can you inspect that we may need to fix that part of the video
+
+The thing is we need to make sure this aligns with our physics system we noted for light.
+
 ## Where the prompt came from
 
 Claude Opus 5.6 also wrote the prompt itself, from these messages:

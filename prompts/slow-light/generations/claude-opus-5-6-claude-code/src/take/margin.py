@@ -47,7 +47,7 @@ def runner(a):
 if __name__ == "__main__":
     from giant import api as G
     names = list(G.cast.GIANTS); parts = [list(p) for p in np.array_split(T, 5)]; jobs = [(giant, (n, p)) for n in names for p in parts] + [(us, ("us", p)) for p in parts[:]] + [(runner, ("runner", list(T)))]; got = {}
-    with ProcessPoolExecutor(46) as ex:
+    with ProcessPoolExecutor(28) as ex:
         for r in [ex.submit(f, a) for f, a in jobs]:
             v = r.result()
             for n, o in (v if isinstance(v, list) else [v]): got.setdefault(n, []).extend((int(f), a, b) for f, a, b in o)

@@ -4,7 +4,7 @@
 
 **Summary:** A 25-second unbroken take through an alien's own eyes, in a world where light moves at 4 metres per second: shadows arrive late, far away is long ago, and an animal faster than light appears only after it has passed.
 
-[Watch the Claude Opus 5.6 film with sound](https://millzach.github.io/agent-demos/slow-light.mp4) · [Download the 1440p60 master, 210 MB](https://github.com/millZach/agent-demos/releases/download/slow-light-opus-5-6-v1/slow-light-opus-5-6-1440p60.mp4) · [Read the prompt and follow-ups](prompt.md)
+[Watch the Claude Opus 5.6 film with sound](https://millzach.github.io/agent-demos/slow-light.mp4) · [Download the 1440p60 master, 212 MB](https://github.com/millZach/agent-demos/releases/download/slow-light-opus-5-6-v1/slow-light-opus-5-6-1440p60.mp4) · [Read the prompt and follow-ups](prompt.md)
 
 ## Generations
 

@@ -14,7 +14,7 @@
     "stills/late-shadow.jpg",
     "stills/fist.jpg",
     "stills/giants.jpg",
-    "stills/runner-twice.jpg",
+    "stills/runner.jpg",
     "stills/pool-of-stars.jpg",
     "stills/our-image.jpg",
     "stills/our-face.jpg",
@@ -27,7 +27,7 @@
       "url": "https://millzach.github.io/agent-demos/slow-light.mp4"
     },
     {
-      "label": "Download the 1440p60 master (210 MB)",
+      "label": "Download the 1440p60 master (212 MB)",
       "url": "https://github.com/millZach/agent-demos/releases/download/slow-light-opus-5-6-v1/slow-light-opus-5-6-1440p60.mp4"
     }
   ],

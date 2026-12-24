@@ -42,8 +42,7 @@ GAZE = [(-12, 1, "a", -1.5, 10.2),            # the hero lifts its head
         (2.35, 1.90, "a", 16.8, 19.8),        # and slowly down to its shadow, which lifts its arm only now
         (4.90, 1.65, "w"),                    # we set off and look where we go; from here the gaze wanders ahead of us, down into the gap, up again under the giants
         (12.45, 1.55, "p", -.5, 23.1, -6.0),  # the ground trembles and the plants snap shut: we stop and look down
-        (14.05, .90, "p", -1.02, 24.0, -5.2),  # the blow, grit from the left: we look there and wait, still
-        (15.55, 1.30, "r", 38.0, 12.0),       # it stands there and splits: the eyes go with the one that runs on, at its own speed
+        (13.45, 2.20, "a", 42.0, 13.5),       # the director, 23 December: no animal that tears in two. Something gallops past in front of us, unseen: the ears have it first, the eyes follow its sound to the right and wait there. Its light comes 1.4 s late, out of the point 19.5 degrees left of straight ahead (asin(4 / 12)), and splits there, by the rule: that point and the image that runs backwards lie outside the picture now. What we see is the one that runs on: it comes in from the left, whole
         (16.45, 1.80, "w"),                   # it outruns them, and they come back to the way, to the pool
         (18.80, 3.80, "a", 2.0, 85.5)]        # one long look down into the water, until our own face is under us
 AHEAD = [(4.0, 1.6, 27.0, -5.0), (6.6, 1.5, 26.0, -5.0), (8.4, 1.0, 19.6, -5.6), (9.6, .5, 22.0, -5.0), (10.8, -.4, 28.0, -4.6), (12.4, -1.2, 32.0, -4.9), (16.0, 2.4, 34.0, -6.2), (17.6, 2.6, 34.0, -6.2), (19.2, 3.3, 34.0, -6.5), (22.0, 3.2, 33.0, -6.5)]      # (time, place): what we walk towards and look at

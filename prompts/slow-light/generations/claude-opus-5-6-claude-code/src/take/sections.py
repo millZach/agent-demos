@@ -10,6 +10,7 @@ def number(n): return K * (n - 1) + 1                                           
 def seconds(f): return (f - 1) / FPS
 CUTS = (200, 312, 426, 532, 616); _LAP = 8; LAP = number(_LAP)                           # at 30: last pictures of the sections: 6.6 s we walk, 10.4 the foot of the gap, 14.2 after the blow, 17.7 on our way again, 20.5 at the rim
 SECTIONS = {n: (number(a), number(b)) for n, a, b in zip("ABCDEF", (1, *(c - _LAP + 1 for c in CUTS)), (*CUTS, 750))}; SECTIONS["F"] = (SECTIONS["F"][0], FRAMES)
+SECTIONS["R"] = (number(397), number(565))                                                # drawn again on 23 December: from 13.2 s, before our eyes turn to the right, to 18.8 s, when they are back on the way; take/repair.py fades it into the finished film
 def section(frames):
     """The section that holds all these frames; None if there is none."""
     a, b = min(frames), max(frames); return next((n for n, (f0, f1) in SECTIONS.items() if f0 <= a and b <= f1), None)

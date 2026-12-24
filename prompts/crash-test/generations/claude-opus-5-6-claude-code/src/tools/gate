@@ -1,0 +1,15 @@
+#!/bin/bash
+# tools/gate <command ...>   keeps our whole project at N card jobs at once (N = first number in notes/SLOTS). Simulations go first, then film and look, then the rest.
+# tools/b uses it by itself. For anything else: WHO=crash-<part> [LIGHT=1] tools/gate gpu <command>
+# the machine's queue knows us as "crash"; its LIGHT places are only for looks under 30 s, so LIGHT is not passed on
+R=/work/crash; G=$R/tmp/gate; mkdir -p $G/wait
+case "$WHO" in crash-now*) p=0;; crash-steel*|crash-soft*) p=1;; crash-film*|crash-look*) p=2;; *) p=3;; esac
+me=$p.$(date +%s%N).$$; : > $G/wait/$me; trap 'rm -f $G/wait/$me' EXIT; trap 'exit 143' TERM INT
+said=
+while :; do
+  read -r n _ < $R/notes/SLOTS; for f in $G/wait/*; do [ -d /proc/${f##*.} ] || rm -f "$f"; done
+  if [ "$(ls $G/wait | sort | head -1)" = "$me" ]; then
+    for i in $(seq 1 ${n:-2}); do exec 9>$G/slot$i; if flock -n 9; then rm -f $G/wait/$me; env -u LIGHT WHO=crash "$@" 9>&-; exit $?; fi; exec 9>&-; done
+  fi
+  [ $said ] || { echo "gate: waiting, our project may use ${n:-2} card jobs at once" >&2; said=1; }; sleep 1
+done

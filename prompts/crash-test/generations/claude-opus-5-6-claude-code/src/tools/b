@@ -1,0 +1,10 @@
+#!/bin/bash
+# WHO=crash-<part> tools/b [light] script.py -- args    Blender on a graphics card, through the machine's queue.
+# light = under 2 GB of memory: it has slots of its own and hardly waits. Use it for all previews of single parts.
+L=; [ "$1" = light ] && { L=1; shift; }
+s=$1; shift; [ "$1" = -- ] && shift
+cd /work/crash || exit 2
+F='^(Fra:|Saved:|Read blend|$)|Sample [0-9]+/|Synchronizing|Updating|Compositing|HIPEW|Saved: |^[0-9:. ]+ (render|cycles|reports) '
+if [ $L ]; then LIGHT=1 tools/gate gpu blender -b --factory-startup -t 8 --python-exit-code 3 -P "$s" -- "$@" 2>&1 | grep --line-buffered -v -E "$F"
+else tools/gate gpu blender -b --factory-startup -t 12 --python-exit-code 3 -P "$s" -- "$@" 2>&1 | grep --line-buffered -v -E "$F"; fi
+exit ${PIPESTATUS[0]}

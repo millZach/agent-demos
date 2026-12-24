@@ -38,8 +38,8 @@ After watching the finished film, Zach wrote that the water drops on her face se
 
 The close-up of her cheek holds about 1,900 drops. In the first version that detailed cheek was only switched in when the camera was near, so its drops faded in between 0:02.8 and 0:03.3.
 
-- **From the first frame to the last:** The detailed cheek is now there in every frame. Nothing in it fades but its edge, and the edge has no drops.
-- **All over her face:** The film opens on her whole face, and drops on one cheek alone looked like a rash. Now thinner drops of the same kind cover the rest.
+- **From the first frame to the last:** The detailed cheek is now there in every frame. Its edge melts into the rest of her skin, and the drops never fade.
+- **All over her face:** The film opens on her whole face, and drops on one cheek alone looked like a rash. Now drops of the same kind, spaced farther apart, cover the rest.
 - **She looks up at the end:** The drops move with her skin when her eyes open. None sits on an eyelid.
 - **Water that does not glitter:** Water bends light, and a drop only a few pixels wide showed a different speck in every frame, so from afar her face sparkled. There each drop is now painted from its own shape. Between 80 and 21 centimeters from the camera it turns into real glass.
 

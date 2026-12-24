@@ -10,7 +10,7 @@ sys.modules.setdefault("cv2", types.ModuleType("cv2"))
 import film
 HERE = "/root/work/beats"
 p = argparse.ArgumentParser(); p.add_argument("name"); p.add_argument("--part"); p.add_argument("--only", help="several stretches: 262-284,432-576"); p.add_argument("--from", dest="a", type=int, default=0); p.add_argument("--to", dest="b", type=int, default=2999); p.add_argument("--step", type=int, default=1); p.add_argument("--odd", action="store_true")
-p.add_argument("--res", default="1280x720"); p.add_argument("--spp", type=int, default=24); p.add_argument("--final", action="store_true"); p.add_argument("--at", type=int, default=2); p.add_argument("--run", type=int, default=60); p.add_argument("--minutes", type=float); p.add_argument("--gb", type=float, default=22); p.add_argument("--plan", action="store_true"); p.add_argument("--noblur", action="store_true")
+p.add_argument("--res", default="1280x720"); p.add_argument("--spp", type=int, default=24); p.add_argument("--final", action="store_true"); p.add_argument("--at", default="2", help="runs at once, or a file with that number in it, read again all the time"); p.add_argument("--run", type=int, default=60); p.add_argument("--minutes", type=float); p.add_argument("--gb", type=float, default=22); p.add_argument("--plan", action="store_true"); p.add_argument("--noblur", action="store_true")
 a = p.parse_args(); pace = json.load(open(f"{HERE}/tools/pace.json")) if os.path.exists(f"{HERE}/tools/pace.json") else {}          # place: [GB of one Blender, seconds a picture at 2560x1440 with 64 samples, seconds to load]
 spans = [tuple(map(int, r.split("-"))) for r in a.only.split(",")] if a.only else [(a.a, a.b)]; stretches = [(n, max(x, lo), min(y, hi)) for lo, hi in spans for n, x, y in film.PLACES + [("person", film.RETURN, 2999)]]; jobs = []; os.makedirs(f"{HERE}/logs/{a.name}", exist_ok=True); factor = 1 if a.final else (int(a.res.split("x")[0]) / 2560) ** 2 * (a.spp / 64) ** .7
 for n, x, y in stretches:
@@ -27,9 +27,10 @@ if a.plan:
 if a.final:
     jobs.sort(key=lambda j: ("blood", "person", "dna", "cell", "skin", "core", "atom").index(j["part"]))          # the costly places first: if the machine goes early, what is left is light
 BUNDLED = os.environ.get("BUNDLED", "").split(",")            # places drawn with the manager's bundle.so (tools/b, BUNDLE=1), for example BUNDLED=dna,cell
+at = lambda: int(open(a.at).read()) if os.path.exists(a.at) else int(a.at)
 live = []; bad = []; t0 = said = time.time(); jobs = [j for j in jobs if left(j)]
 while jobs or live:
-    while jobs and len(live) < a.at:
+    while jobs and len(live) < at():
         fits = [j for j in jobs if j["gb"] + sum(x["gb"] for x, _ in live) <= a.gb or not live]
         if not fits:
             break

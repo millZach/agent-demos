@@ -55,6 +55,19 @@ py/bin/python tools/soften.py blood 826 861 out/final_clean/blood
 py/bin/python tools/soften.py dna 1664 1699 out/final_clean/dna
 ```
 
+## The repair of the drops
+
+The code in this folder is the repaired film: the drops are on her face from the first frame. Drawing the whole film with it needs none of the steps below. We drew only the two ends again and put them into the finished film:
+
+```
+py/bin/python tools/batch.py final --part person --final --at 4 --gb 110      # her, 534 pictures
+tools/b src/render.py -- skin 262-294 --final                                 # the skin behind the blend
+py/bin/python src/film.py 0-294,2751-2999 --raw out/final --out out/new/done --jobs 32
+bash tools/splice.sh                                                          # new ends, the middle stays bit for bit; expects the three encodes in /root/done/beats
+```
+
+`person/things.py spray` chooses where the drops on the rest of her face sit. In `person/scene.py`, `calm()` is the water seen from afar and `near()` says when it turns into real glass.
+
 ## Check it
 
 ```

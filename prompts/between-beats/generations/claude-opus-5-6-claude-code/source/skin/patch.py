@@ -93,13 +93,22 @@ def cap(b, nr, nt):
     x, y = r * np.cos(th_) * b["R"], r * np.sin(th_) * b["R"]; h = h * b["R"] * np.where(out, 1, 1 - b["sag"] * y / b["R"]); return x, y, h
 
 
+def place(P, m, rim):
+    """for the points P (rings, angles, 3) of a drop that stands on a plane with the normal m: rr = 0 in the middle, 1 at the ring number `rim`, where the water ends; side = 1 at the rim towards the window, -1 on the far side. The calm water of the wide pictures is painted from these (person/scene.py calm)"""
+    import zoom; w = np.array(zoom.KEY, float); w -= m * (w @ m); w /= np.linalg.norm(w); o = P - P[rim].mean(0); o = o - m * (o @ m)[..., None]; r = np.linalg.norm(o, axis=-1); q = r / r[rim]; return q, (o @ w) / np.maximum(r, 1e-6) * np.clip(q * 2, 0, 1)
+
+
+def looks(data, rr, side):
+    for k, v in (("rr", rr), ("side", side)): data.attributes.new(k, "FLOAT", "POINT").data.foreach_set("value", np.asarray(v, np.float32).ravel())
+
+
 def bead_mesh(S, which, name):
-    V, F, base, tip, at = [], [], 0, [], []
+    V, F, base, tip, at, rr, sd = [], [], 0, [], [], [], []
     for b in which:
         R = b["R"]; nr, nt = (44, 112) if R > .4 else (30, 72) if R > .15 else (18, 40) if R > .075 else (14, 24); x, y, h = cap(b, nr, nt); X, Y = x + b["c"][0], y + b["c"][1]; e = nr - 5; cx, cy = X[e], Y[e]; Z = S.z(cx, cy); M = np.stack([cx - b["c"][0], cy - b["c"][1], np.ones(nt)], 1); g = np.linalg.lstsq(M, Z, rcond=None)[0]
-        nn = np.array([-g[0], -g[1], 1.0]); nn /= np.linalg.norm(nn); P = np.stack([X, Y, x * g[0] + y * g[1] + g[2] + .004], -1) + h[..., None] * nn; V.append(P.reshape(-1, 3)); tip.append((np.clip(h / R, 0, 1) * min(R, .5)).ravel()); at.append(np.repeat(P[:1, 0], nr * nt, 0)); i, j = np.meshgrid(np.arange(nr - 1), np.arange(nt), indexing="ij"); jn = (j + 1) % nt
+        nn = np.array([-g[0], -g[1], 1.0]); nn /= np.linalg.norm(nn); P = np.stack([X, Y, x * g[0] + y * g[1] + g[2] + .004], -1) + h[..., None] * nn; V.append(P.reshape(-1, 3)); tip.append((np.clip(h / R, 0, 1) * min(R, .5)).ravel()); at.append(np.repeat(P[:1, 0], nr * nt, 0)); q = place(P, nn, e); rr.append(q[0].ravel()); sd.append(q[1].ravel()); i, j = np.meshgrid(np.arange(nr - 1), np.arange(nt), indexing="ij"); jn = (j + 1) % nt
         F.append((np.stack([i * nt + j, (i + 1) * nt + j, (i + 1) * nt + jn, i * nt + jn], -1) + base).reshape(-1, 4)); base += nr * nt
-    V, F = np.concatenate(V), np.concatenate(F); me = bpy.data.meshes.new(name); me.vertices.add(len(V)); me.vertices.foreach_set("co", V.astype(np.float32).ravel()); me.loops.add(F.size); me.loops.foreach_set("vertex_index", F.astype(np.int32).ravel()); me.polygons.add(len(F)); me.polygons.foreach_set("loop_start", np.arange(0, F.size, 4, dtype=np.int32)); me.update(); me.polygons.foreach_set("use_smooth", np.ones(len(F), bool)); o = bpy.data.objects.new(name, me); marks(me, np.concatenate(tip) ** (1 / 1.8), np.concatenate(at)); stir(o, .12); return o
+    V, F = np.concatenate(V), np.concatenate(F); me = bpy.data.meshes.new(name); me.vertices.add(len(V)); me.vertices.foreach_set("co", V.astype(np.float32).ravel()); me.loops.add(F.size); me.loops.foreach_set("vertex_index", F.astype(np.int32).ravel()); me.polygons.add(len(F)); me.polygons.foreach_set("loop_start", np.arange(0, F.size, 4, dtype=np.int32)); me.update(); me.polygons.foreach_set("use_smooth", np.ones(len(F), bool)); o = bpy.data.objects.new(name, me); marks(me, np.concatenate(tip) ** (1 / 1.8), np.concatenate(at)); looks(me, np.concatenate(rr), np.concatenate(sd)); stir(o, .12); return o
 
 
 def solid(name, V, F):
@@ -126,7 +135,8 @@ def slide(S, b):
     a, b_ = ry; i, j = np.meshgrid(np.arange(a - 1), np.arange(b_ - 1), indexing="ij"); o = solid("Sliding bead", co[0], np.stack([i * b_ + j, i * b_ + j + 1, (i + 1) * b_ + j + 1, (i + 1) * b_ + j], -1).reshape(-1, 4)); o.shape_key_add(name="0", from_mix=False)
     for k in range(1, len(SLIDE)):
         o.shape_key_add(name=str(k), from_mix=False).data.foreach_set("co", co[k].astype(np.float32).ravel())
-    return o
+    import look, zoom; last = (getattr(look, "RANGE", None) or (0, 0))[0] > 2700; r = lambda q, R: np.hypot(X - q[0], Y - q[1]) / R; A = B + np.array([.20, 1.62]); two = r(A, RA) < r(B, RB); c = B + (B + np.array([.10, .70]) - B) * RA ** 3 / RC ** 3 if last else np.where(two[..., None], A, B); q = r(c, RC) if last else np.where(two, r(A, RA), r(B, RB))          # the calm water of the wide pictures: before the slide two drops, after it one
+    c = np.broadcast_to(c, (*X.shape, 2)); dx, dy = X - c[..., 0], Y - c[..., 1]; w = np.array(zoom.KEY[:2]) / np.linalg.norm(zoom.KEY[:2]); looks(o.data, np.minimum(q, 1), (dx * w[0] + dy * w[1]) / np.maximum(np.hypot(dx, dy), 1e-6) * np.clip(q * 2, 0, 1)); return o
 
 
 def slide_weights(t):
@@ -331,6 +341,11 @@ def hair_material():
     m = bpy.data.materials.new("Down"); m.use_nodes = True; N, L = m.node_tree.nodes, m.node_tree.links; N.clear(); out = N.new("ShaderNodeOutputMaterial"); h = N.new("ShaderNodeBsdfHairPrincipled"); h.parametrization = "MELANIN"; I = h.inputs; I["Melanin"].default_value = .045; I["Melanin Redness"].default_value = .35; I["Roughness"].default_value = .22; I["Radial Roughness"].default_value = .35; I["Random Color"].default_value = .4; I["Random Roughness"].default_value = .3; L.new(h.outputs[0], out.inputs[0]); return m
 
 
+def base(S, x, y):
+    """the smooth height of her cheek, for other scenes (called through parts, so that the right cheek.py is found)"""
+    return S.base(x, y)
+
+
 def nearby(S):
     """The drops this run can see: all, or in a run that begins after we are close, those within twice the half diagonal of its widest picture. Saves up to .7 GB."""
     import look, zoom; a, b = getattr(look, "RANGE", (0, 0)); far = 2 * .574 * zoom.width(a / 60) * 1e3 + 1 if 262 <= a <= b <= 576 else 1e9; k = [b for b in S.shapes[1:] if math.hypot(*b["c"]) - b["R"] < far]; print("drops:", len(k), "of", len(S.shapes) - 1); return k
@@ -346,4 +361,4 @@ def load(q="rough", unit=1e-3):
     for o in (skin, pair, *near, *bits, fl, wf):                                 # a new shape starts at 1.0 in Blender 5.2: without this the pore stands wide open in every scene that does not animate it
         for kb in o.data.shape_keys.key_blocks[1:]:
             kb.value = 0
-    return dict(collection=C, skin=skin, beads=beads, hair=down, pair=pair, opens=[skin, *near, *bits, fl, wf], depth=skin.data.materials[0].node_tree, ripple=w2.node_tree, cells=near[0].data.materials[0].node_tree, clocks=[bpy.data.node_groups["Stir"].nodes["Clock"], bpy.data.node_groups["Shiver"].nodes["Clock"]], sheet=S)
+    return dict(collection=C, skin=skin, beads=beads, hair=down, pair=pair, water=[beads, pair, hang], opens=[skin, *near, *bits, fl, wf], depth=skin.data.materials[0].node_tree, ripple=w2.node_tree, cells=near[0].data.materials[0].node_tree, clocks=[bpy.data.node_groups["Stir"].nodes["Clock"], bpy.data.node_groups["Shiver"].nodes["Clock"]], sheet=S)

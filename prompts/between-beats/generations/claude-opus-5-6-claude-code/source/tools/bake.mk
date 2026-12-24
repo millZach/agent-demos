@@ -19,7 +19,7 @@ run = @mkdir -p logs $(@D); touch logs/.bake_$(1); if nice -n 10 /usr/bin/time -
 .PHONY: all person skin cell dna
 .DELETE_ON_ERROR:
 all: person skin cell dna
-person: $(P)/cheek.npz $(P)/eye.png $(P)/rings.png $(P)/beads.npz $(P)/shirt.npz $(P)/tex/face_colour.png $(HAIR:%=$(P)/hair_%.npz)
+person: $(P)/cheek.npz $(P)/eye.png $(P)/rings.png $(P)/beads.npz $(P)/spray.npz $(P)/shirt.npz $(P)/tex/face_colour.png $(HAIR:%=$(P)/hair_%.npz)
 skin: $(S)/plan.json
 cell: $(C)/mt.npz $(C)/actin.npz $(C)/npc.npz $(C)/ribo.npz $(C)/cage.npz $(C)/c9.npz $(C)/mito0_in.npz $(C)/er_ribo.npz $(C)/wall_ribo.npz
 dna: $(D)/helix.npy $(D)/spool_a.npz $(D)/hero_atoms.npz $(D)/water.npz
@@ -37,6 +37,8 @@ $(P)/rings.png: person/things.py | $(P)/shape.npy
 	$(call run,rings,$(PY) person/things.py rings)
 $(P)/beads.npz: person/things.py $(P)/shape.npy
 	$(call run,beads,$(PY) person/things.py beads)
+$(P)/spray.npz: person/things.py $(P)/beads.npz $(S)/plan.json $(HAIR:%=$(P)/hair_%.npz)
+	$(call run,spray,$(PY) person/things.py spray)
 $(P)/shirtform.npz: person/things.py | $(P)/shape.npy
 	$(call run,shirtform,$(PY) person/things.py shirt)
 $(P)/shirtsim.npz: person/shirtsim.py $(P)/shirtform.npz

@@ -92,3 +92,15 @@ After the rough film of all 50 seconds with four pianos to choose from, asked wh
 > E, yes
 
 Piano E is the concert grand made with ElevenLabs Music.
+
+These three came after watching the finished film. The last one is the decision:
+
+> Okay one issue I noticed in the final film is the water droplets on her phase as we zoom into her just appear from no where. we need to fix that.
+
+> remove them so they dont just appear its weird
+
+> well keep them but have them there from the start ya know
+
+After seeing the repair, asked whether the drops are right now:
+
+> the droplets look good.

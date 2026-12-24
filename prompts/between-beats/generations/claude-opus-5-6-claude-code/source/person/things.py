@@ -1,4 +1,4 @@
-"""Processor work: eye picture, water ripple table, beads, shirt body form.   py/bin/python person/things.py [eye rings beads shirt]"""
+"""Processor work: eye picture, water ripple table, beads, shirt body form.   py/bin/python person/things.py [eye rings beads spray shirt]"""
 import sys, time, os
 import numpy as np, cv2, ictface, pose, tex
 OUT = f"{ictface.HERE}/out"; S = tex.S
@@ -57,6 +57,40 @@ def beads():
     P = np.array(P); f0 = P[np.array([f for f in F if len(f) == 4])]; b0 = np.array([P[f[0] // (19 * ng) * 19 * ng:][:19 * ng].mean(0) for f in F if len(f) == 4]); print("faces that look out:", ((np.cross(f0[:, 2] - f0[:, 0], f0[:, 3] - f0[:, 1]) * (f0.mean(1) - b0)).sum(1) > 0).mean()); np.savez(f"{OUT}/beads.npz", p=pose.place(P).astype(np.float32), quads=np.array([f for f in F if len(f) == 4], np.int32), caps=np.array([f for f in F if len(f) != 4], np.int32), hd=pose.weight(P).astype(np.float32), far=np.array(A, np.float32), runner=big - 1); print("drops", len(spots), "nearest", min(A))
 
 
+def spray():
+    """where the water sits on the rest of her face: she has just washed it. The dense drops of the close-up (skin/make.py) end 29 mm from the target; from there on the same kind of drops goes on, thinner and in loose groups. Only places and sizes (cm, view space); person/scene.py spray() sets the drops on her skin"""
+    from scipy.spatial import cKDTree
+    g = np.random.default_rng(512); I = pose.ids(); T = pose.tri(); V0 = ictface.mix(I, {}).astype(float); W = pose.she(); N = pose.normals(W, T); L = V0[tex.LM]; hd = pose.weight(V0); P = W[T]; box = P.reshape(-1, 3); lo, hi = [-5.6, -8.4], [8.6, 9.6]
+    old = np.load(f"{OUT}/beads.npz"); q = old["p"].reshape(-1, 19, 48, 3).astype(float); oc = q[:, -1].mean(1); oR = np.linalg.norm(q[:, -1] - oc[:, None], axis=2).mean(1); run = int(old["runner"]); trail = np.load(f"{OUT}/trail.npy"); pl = np.load(f"{os.path.dirname(ictface.HERE)}/skin/out/plan.npz")["beads"] * .1
+    hair = {k: cKDTree(np.load(f"{OUT}/hair_{k}.npz")["p"][::4 if k == "head" else 1]) for k in ("brows", "lashes", "side", "strand", "loose", "head")}; room = dict(brows=.10, lashes=.30, side=.16, strand=.05, loose=.06, head=.30); lips = tex.outline(L[48:60], True); eye = [L[36:42].mean(0), L[42:48].mean(0)]
+    keep = [(*oc[run], oR[run] * 1.2)]; out = []                                                                          # the drop that ran down stays as it is
+
+    def free(c, R):
+        k = np.array(keep); return (np.linalg.norm(k[:, :3] - c, axis=1) > (k[:, 3] + R) * 1.16 + .004).all() and (np.hypot(pl[:, 0] - c[0], pl[:, 1] - c[1]) > (pl[:, 2] + R) * 1.16 + .003).all()
+
+    def fits(x, y, R):
+        """the place on her skin, or None where no drop belongs"""
+        i, w = pose.hit(W, T, np.array([x, y])); c = w @ W[T[i]]; n = w @ N[T[i]]; n /= np.linalg.norm(n); a = w @ V0[T[i]]
+        if c[2] < -9 or w @ hd[T[i]] < .985 or n[2] < .30 or n @ pose.UP < -.42 or abs(a[0]) > 6.7 or np.hypot(x, y) < 2.92 + R: return None
+        if any((((a - e)[:2] / [1.75, 1.05]) ** 2).sum() < 1 for e in eye) or tex.signed(lips, a[None])[0] > -(.10 + R): return None
+        if any(t.query(c)[0] < room[k] + R for k, t in hair.items()) or np.linalg.norm(trail - a, axis=1).min() < .13 + R: return None
+        return c if free(c, R) else None
+    for k in range(9):                                                                                                    # the large ones placed by hand stay where they were, a little smaller
+        if k != run and np.hypot(*oc[k, :2]) > 2.95: keep.append((*oc[k], oR[k] * .80)); out.append(keep[-1])
+    big = [np.array([x, y]) for x, y in g.uniform(lo, hi, (46, 2))]
+    for n, tries, size, spread in ((130, 14000, lambda: .036 + .080 * g.random() ** 1.7, .55), (620, 30000, lambda: float(np.clip(np.exp(g.normal(np.log(.0145), .42)), .009, .030)), .42)):
+        m = 0
+        for _ in range(tries):
+            c = big[g.integers(len(big))] + g.normal(0, spread, 2) if g.random() < .6 else g.uniform(lo, hi); R = size(); r = np.hypot(*c)
+            if g.random() > .34 + .66 * np.exp(-max(r - 2.9, 0) / 1.6): continue                                       # denser near the close-up, so no edge shows
+            q = fits(*c, R)
+            if q is None: continue
+            keep.append((*q, R)); out.append(keep[-1]); m += 1
+            if m >= n: break
+        print(m, "drops of", n)
+    out = np.array(out, np.float32); np.savez(f"{OUT}/spray.npz", c=out[:, :3], R=out[:, 3]); print(len(out), "drops, radius", out[:, 3].min(), out[:, 3].max())
+
+
 def shirt():
     """the body under the shirt and a first loose shell of cloth round it (neutral trunk coordinates)"""
     from skimage.measure import marching_cubes
@@ -79,5 +113,5 @@ def shirt():
 
 
 if __name__ == "__main__":
-    for n in sys.argv[1:] or ("eye", "rings", "beads", "shirt"):
+    for n in sys.argv[1:] or ("eye", "rings", "beads", "spray", "shirt"):
         t = time.time(); globals()[n](); print(n, f"{time.time() - t:.1f} s", flush=True)

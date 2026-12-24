@@ -188,18 +188,74 @@ PEEL = 2.6                                                      # cm round the t
 
 
 def patch(S):
-    """the skin builder's cheek (real pores, beads, down), laid over mine. It fades out between 24 and 30 mm from the target and with the distance of the camera"""
-    a, b = look.RANGE
-    if os.environ.get("NOPATCH") or not (a <= 290 and b >= 150 or a <= 2775 and b >= 2740): return None
+    """the skin builder's cheek (real pores, drops, down), laid over mine, in every picture from the first to the last. It used to fade in between 2.9 and 3.3 s, and its drops came out of nowhere (Zach saw it). Only its edge fades, 24 to 30 mm from the target and at the lids; the drops never do"""
+    if os.environ.get("NOPATCH"): return None
     import parts
-    P = parts.get("skin", "patch"); Q = P.load("final", unit=UNIT); g = bpy.data.node_groups.new("Show", "ShaderNodeTree"); g.interface.new_socket("a", in_out="OUTPUT", socket_type="NodeSocketFloat"); n = Nodes(g); v = n("Value"); v.name = "show"; sx = n("SeparateXYZ", n("TexCoord").outputs["Object"]); rr = n.math("SQRT", n.math("ADD", n.math("MULTIPLY", sx.outputs[0], sx.outputs[0]), n.math("MULTIPLY", sx.outputs[1], sx.outputs[1])))
-    al = n.math("MULTIPLY", v.outputs[0], n("MapRange", rr, 30., 24., _interpolation_type="SMOOTHSTEP").outputs[0]); f = n("Mix", n("LightPath").outputs["Is Shadow Ray"], _data_type="FLOAT"); g.links.new(al, f.inputs[2]); g.links.new(n.math("GREATER_THAN", al, .985), f.inputs[3]); e = n("=NodeGroupOutput"); g.links.new(f.outputs[0], e.inputs[0]); done = set()
+    P = parts.get("skin", "patch"); Q = P.load("final", unit=UNIT); Q["code"] = P; g = bpy.data.node_groups.new("Edge", "ShaderNodeTree"); g.interface.new_socket("a", in_out="OUTPUT", socket_type="NodeSocketFloat"); n = Nodes(g); sx = n("SeparateXYZ", n("TexCoord").outputs["Object"]); rr = n.math("SQRT", n.math("ADD", n.math("MULTIPLY", sx.outputs[0], sx.outputs[0]), n.math("MULTIPLY", sx.outputs[1], sx.outputs[1])))
+    al = n.math("MULTIPLY", n("MapRange", rr, 30., 24., _interpolation_type="SMOOTHSTEP").outputs[0], n("MapRange", n("Attribute", _attribute_name="lid").outputs["Fac"], .4 * LID, LID, 1., 0., _interpolation_type="SMOOTHSTEP").outputs[0]); f = n("Mix", n("LightPath").outputs["Is Shadow Ray"], _data_type="FLOAT"); g.links.new(al, f.inputs[2]); g.links.new(n.math("GREATER_THAN", al, .985), f.inputs[3]); e = n("=NodeGroupOutput"); g.links.new(f.outputs[0], e.inputs[0]); done = {m.name for o in Q["water"] for m in o.data.materials}
     for o in Q["collection"].all_objects:
         o.parent = S["root"]
         for m in o.data.materials:
             if m is None or m.name in done: continue
             done.add(m.name); t = m.node_tree; out = next(q for q in t.nodes if q.type == "OUTPUT_MATERIAL"); old = out.inputs[0].links[0].from_socket; k = t.nodes.new("ShaderNodeGroup"); k.node_tree = g; x = t.nodes.new("ShaderNodeMixShader"); t.links.new(k.outputs[0], x.inputs[0]); t.links.new(t.nodes.new("ShaderNodeBsdfTransparent").outputs[0], x.inputs[1]); t.links.new(old, x.inputs[2]); t.links.new(x.outputs[0], out.inputs[0])
-    Q["show"] = g; Q["code"] = P; return Q
+    t = Q["water"][0].data.materials[0].node_tree; n = Nodes(t); out = next(q for q in t.nodes if q.type == "OUTPUT_MATERIAL"); old = out.inputs[0].links[0].from_socket; v = n("Value"); v.name = "near"; v.outputs[0].default_value = 0.; t.links.new(n("MixShader", v.outputs[0], calm(n, .02, .8, True), old).outputs[0], out.inputs[0]); Q["near"] = t          # drops a few points wide: true glass drew another pattern inside them in every picture (light bent by water is noisy), the face glittered
+    along(Q["water"][0]); along(Q["water"][2]); flex([o for o in Q["collection"].all_objects if o not in Q["water"]], Q); return Q
+
+
+def on_her(p):
+    """for places p (cm, view space): what her skin does there, read from the very face of her head they lie on. dict: hd, d_open, d_breath"""
+    from mathutils.bvhtree import BVHTree
+    from mathutils.interpolate import poly_3d_calc
+    me = bpy.data.objects["Her"].data; n = len(me.vertices); v = np.empty(n * 3, np.float32); me.vertices.foreach_get("co", v); v = v.reshape(-1, 3); f = [tuple(q.vertices) for q in me.polygons]; tree = BVHTree.FromPolygons(v.tolist(), f); at, out = {}, {}
+    for k, w in (("hd", 1), ("d_open", 3), ("d_breath", 3)):
+        a = np.empty(n * w, np.float32); me.attributes[k].data.foreach_get("value" if w == 1 else "vector", a); at[k] = a.reshape(n, w); out[k] = np.empty((len(p), w), np.float32)
+    for i, q in enumerate(p):
+        c, _, k, _ = tree.find_nearest(mathutils.Vector([float(x) for x in q])); w = np.array(poly_3d_calc([mathutils.Vector(v[a].tolist()) for a in f[k]], c), np.float32)
+        for a in at: out[a][i] = w @ at[a][list(f[k])]
+    return out
+
+
+LID = .10                                                      # cm: where her skin moves further than this when her eyes open, it is a lid. No drops there
+
+
+def flex(things, Q):
+    """the sheet and what grows on it: marks the lids (its edge fades there) and, at the end, moves it with her cheek when her eyes open"""
+    k = 2.; G = np.arange(-32, 32.1, 1 / k * 2); x, y = np.meshgrid(G, G, indexing="ij"); z = Q["code"].base(Q["sheet"], x, y); d = on_her(np.stack([x, y, z], -1).reshape(-1, 3) * .1)["d_open"].reshape(len(G), len(G), 3)
+    for o in things:
+        me = o.data; c = me.attributes["position"].data; n = len(c); p = np.empty(n * 3, np.float32); c.foreach_get("vector", p); p = p.reshape(-1, 3); u = np.clip((p[:, :2] - G[0]) / (G[1] - G[0]), 0, len(G) - 1.001); i = u.astype(int); f = (u - i).astype(np.float32); a, b = f[:, :1], f[:, 1:]; w = (d[i[:, 0], i[:, 1]] * (1 - a) + d[i[:, 0] + 1, i[:, 1]] * a) * (1 - b) + (d[i[:, 0], i[:, 1] + 1] * (1 - a) + d[i[:, 0] + 1, i[:, 1] + 1] * a) * b
+        attr(me, "lid", np.linalg.norm(w, axis=1))
+        if look.RANGE[1] > 2700: attr(me, "hd", np.zeros(n)); attr(me, "d_open", w * 10, "FLOAT_VECTOR"); hers(o)
+
+
+def along(o):
+    """the drops of the close-up go with her cheek when it lifts; those that would lie on a lid are left out. The turn of the head comes from the parent"""
+    me = o.data; n = len(me.vertices); c = np.empty(n * 3, np.float32); me.attributes["at"].data.foreach_get("vector", c); c, back = np.unique(c.reshape(-1, 3), axis=0, return_inverse=True); back = back.ravel(); m = on_her(c * .1); d = m["d_open"]; lid = np.linalg.norm(d, axis=1) > LID; d = np.where(lid[:, None], 0, d); print(f"{o.name}: {len(c)} drops, {lid.sum()} left out on the lid, the others move up to {np.linalg.norm(d, axis=1).max() * 10:.2f} mm with her cheek")
+    attr(me, "hd", np.zeros(n)); attr(me, "d_open", d[back] * 10, "FLOAT_VECTOR")
+    if lid.any():
+        import bmesh
+        b = bmesh.new(); b.from_mesh(me); b.verts.ensure_lookup_table(); bmesh.ops.delete(b, geom=[b.verts[int(i)] for i in np.nonzero(lid[back])[0]], context="VERTS"); b.to_mesh(me); b.free()
+    hers(o)
+
+
+def spray(S):
+    """the same water on the rest of her face, thinner: drops of the same shape and glass as on her cheek (places and sizes: things.py spray)"""
+    from mathutils.bvhtree import BVHTree
+    f = f"{OUT}/spray.npz"
+    if os.environ.get("NOSPRAY") or not S["patch"] or not os.path.exists(f): return None
+    Q = S["patch"]; g = np.random.default_rng(77); t = follow()
+    for c in CTL: t.nodes[c].outputs[0].default_value = 0.
+    bpy.context.view_layer.update(); tree = BVHTree.FromObject(S["head"], bpy.context.evaluated_depsgraph_get())
+    z = np.load(f); V, F, base, rr, sd = [], [], 0, [], []; at = on_her(z["c"]); ok = np.linalg.norm(at["d_open"], axis=1) < LID; at = {k: v[ok] for k, v in at.items()}; own = {k: [] for k in at}
+    for q, (c, R) in enumerate(zip(z["c"][ok].astype(float), z["R"][ok].astype(float))):
+        b = dict(R=1., wob={m: (min(1, .55 + 10 * R) * a * g.uniform(.3, 1.3), g.uniform(0, 6.28)) for m, a in ((2, .095), (3, .05), (4, .022), (5, .011), (6, .006))}, phi=math.radians(g.uniform(66, 86)), sag=g.uniform(.05, .28) * min(R / .06, 1)); nr, nt = (24, 56) if R > .03 else (16, 28)
+        p, m = (np.array(u) for u in tree.find_nearest(mathutils.Vector(c.tolist()))[:2]); x, y, h = Q["code"].cap(b, nr, nt); up = pose.UP - m * (pose.UP @ m); up /= np.linalg.norm(up); e = np.cross(up, m); edge = nr - 5; ring = [np.array(tree.find_nearest(mathutils.Vector((p + (e * x[edge, j] + up * y[edge, j]) * R).tolist()))[0]) for j in range(0, nt, 4)]
+        A = np.array(ring) - p; m = np.linalg.svd(A - A.mean(0))[2][2] * 1.; m *= np.sign(m @ np.array(p * 0 + [0, 0, 1.])); p = p + A.mean(0) - m * 0; up = pose.UP - m * (pose.UP @ m); up /= np.linalg.norm(up); e = np.cross(up, m)          # the plane through the foot of the drop
+        w = p + (e * x[..., None] + up * y[..., None] + m * h[..., None]) * R + m * .0004; V.append(w.reshape(-1, 3)); w = Q["code"].place(w, m, edge); rr.append(w[0].ravel()); sd.append(w[1].ravel()); i, j = np.meshgrid(np.arange(nr - 1), np.arange(nt), indexing="ij"); jn = (j + 1) % nt; F.append((np.stack([i * nt + j, (i + 1) * nt + j, (i + 1) * nt + jn, i * nt + jn], -1) + base).reshape(-1, 4)); base += nr * nt
+        for k in at: own[k].append(np.repeat(at[k][q][None], nr * nt, 0))
+    V, F = np.concatenate(V), np.concatenate(F); me = bpy.data.meshes.new("Spray"); me.vertices.add(len(V)); me.vertices.foreach_set("co", V.astype(np.float32).ravel()); me.loops.add(F.size); me.loops.foreach_set("vertex_index", F.astype(np.int32).ravel()); me.polygons.add(len(F)); me.polygons.foreach_set("loop_start", np.arange(0, F.size, 4, dtype=np.int32)); me.update(); me.polygons.foreach_set("use_smooth", np.ones(len(F), bool)); me.materials.append(Q["water"][0].data.materials[0])
+    Q["code"].looks(me, np.concatenate(rr), np.concatenate(sd))
+    for k in at: attr(me, k, np.concatenate(own[k]), "FLOAT" if at[k].shape[1] == 1 else "FLOAT_VECTOR")
+    o = bpy.data.objects.new("Spray", me); Q["collection"].objects.link(o); print(f"drops on the rest of her face: {ok.sum()} of {len(ok)}"); return hers(o)
 
 
 def bead_shape(p):
@@ -209,7 +265,7 @@ def bead_shape(p):
 
 
 def beads(near, runner=False):
-    z = np.load(f"{OUT}/beads.npz"); far = z["far"]; f = [q for q in z["quads"].tolist() if far[q[0]] > near] + [q for q in z["caps"].tolist() if far[q[0]] > near]; k = 19 * 48; f = [q for q in f if (q[0] // k == int(z["runner"])) == runner]; name = "BeadsRun" if runner else "Beads"; me = bpy.data.meshes.new(name); me.from_pydata(z["p"].tolist(), [], f); import parts; me.materials.append(bpy.data.materials.get("BeadWater") or clear_water("BeadWater", .05, .8, True)); me.shade_smooth(); rr, sd = bead_shape(z["p"]); attr(me, "rr", rr); attr(me, "side", sd); attr(me, "hd", z["hd"]); attr(me, "d_breath", breath_offset(z["p"], z["hd"]), "FLOAT_VECTOR"); return hers(put(bpy.data.objects.new(name, me)))
+    z = np.load(f"{OUT}/beads.npz"); far = z["far"]; f = [q for q in z["quads"].tolist() if far[q[0]] > near] + [q for q in z["caps"].tolist() if far[q[0]] > near]; k = 19 * 48; f = [q for q in f if (q[0] // k == int(z["runner"])) == runner]; name = "BeadsRun" if runner else "Beads"; me = bpy.data.meshes.new(name); me.from_pydata(z["p"].tolist(), [], f); import parts; me.materials.append(bpy.data.materials.get("BeadWater") or clear_water("BeadWater", .02, .8, True)); me.shade_smooth(); rr, sd = bead_shape(z["p"]); attr(me, "rr", rr); attr(me, "side", sd); attr(me, "hd", z["hd"]); attr(me, "d_breath", breath_offset(z["p"], z["hd"]), "FLOAT_VECTOR"); return hers(put(bpy.data.objects.new(name, me)))
 
 
 def shirt():
@@ -261,14 +317,18 @@ def room():
 
 
 # ---------------------------------------------------------------- the drop
-def clear_water(name, rough=0., rim=.25, body=False):
+def clear_water(name, *a):
+    m, n = material(name); end(n, calm(n, *a)); return m
+
+
+def calm(n, rough=0., rim=.25, body=False):
     """water for the eye of the camera; the light on its way to and from the skin goes straight through. Light bent by the drops (caustics) flickered: grey, orange, grey"""
-    m, n = material(name); lp = n("LightPath").outputs; L = n.t.links; geo = n("NewGeometry").outputs["Backfacing"]; col = {}
-    if body:                                                   # what a drop does to the skin under it, painted from its own shape (bead_shape): a little darker, a dark rim, a bright crescent on the side away from the window
+    lp = n("LightPath").outputs; geo = n("NewGeometry").outputs["Backfacing"]; col = {}
+    if body:                                                   # what a drop does to the skin under it, painted from its own shape (bead_shape): a little darker, a dark rim, a bright crescent on the side away from the window. As strong as in true glass drawn with 2048 samples: weaker, and the noise filter wipes the small drops out of the first pictures
         rr, sd = (n("Attribute", _attribute_name=k).outputs["Fac"] for k in ("rr", "side")); ss = lambda v, a, b: n("MapRange", v, a, b, _interpolation_type="SMOOTHSTEP").outputs[0]; mu = lambda a, b: n.math("MULTIPLY", a, b)
-        col = dict(Color=n.math("ADD", n.math("SUBTRACT", .86, mu(ss(rr, .74, 1.), .42)), mu(mu(ss(rr, .40, .78), ss(rr, .97, .86)), mu(ss(sd, .05, -.85), .80))))
-    fr = n("Fresnel", 1.62).outputs[0]; a = n("MixShader", n.math("MULTIPLY", fr, n.math("SUBTRACT", 1., geo)), n("BsdfGlass", Roughness=0., IOR=1.333, **col).outputs[0], n("BsdfAnisotropic", Roughness=rough).outputs[0]); fa = n("LayerWeight", Blend=.5).outputs["Facing"]; tr = n.math("SUBTRACT", .96, n.math("MULTIPLY", n.math("MULTIPLY", fa, fa), n.math("MULTIPLY", lp["Is Shadow Ray"], rim)))              # the rim of a drop throws a soft shadow
-    L.new(n("MixShader", n.math("MAXIMUM", n.math("MAXIMUM", lp["Is Shadow Ray"], lp["Is Diffuse Ray"]), n.math("GREATER_THAN", lp["Transmission Depth"], 4.5)), a.outputs[0], n("BsdfTransparent", Color=tr).outputs[0]).outputs[0], n.out.inputs[0]); return m
+        col = dict(Color=n.math("ADD", n.math("SUBTRACT", .86, mu(ss(rr, .74, 1.), .42)), mu(mu(ss(rr, .40, .78), ss(rr, .97, .86)), mu(ss(sd, .05, -.85), 1.6))))
+    fr = n("Fresnel", 1.8 if body else 1.62).outputs[0]; a = n("MixShader", n.math("MULTIPLY", fr, n.math("SUBTRACT", 1., geo)), n("BsdfGlass", Roughness=0., IOR=1.333, **col).outputs[0], n("BsdfAnisotropic", Roughness=rough).outputs[0]); fa = n("LayerWeight", Blend=.5).outputs["Facing"]; tr = n.math("SUBTRACT", .96, n.math("MULTIPLY", n.math("MULTIPLY", fa, fa), n.math("MULTIPLY", lp["Is Shadow Ray"], rim)))              # the rim of a drop throws a soft shadow
+    return n("MixShader", n.math("MAXIMUM", n.math("MAXIMUM", lp["Is Shadow Ray"], lp["Is Diffuse Ray"]), n.math("GREATER_THAN", lp["Transmission Depth"], 4.5)), a.outputs[0], n("BsdfTransparent", Color=tr).outputs[0]).outputs[0]
 
 
 # the hanging drop by film frame: half width on the skin, half width of the neck, depth of the neck, radius of the belly, whole length, form of the upper part (cm)
@@ -333,7 +393,7 @@ def splash(R):
 # ---------------------------------------------------------------- build and move
 def build(q):
     S = {}; light.rig(UNIT, 1.8, .42); S["head"] = head(); S["root"], S["eyes"], S["eyec"] = eyes(); S["patch"] = patch(S); wet = hair_mat("Hair", .85, .19, .42, .12); S["hair"] = [curves("head", wet), curves("line", hair_mat("Fine", .84, .3)), curves("side", hair_mat("Side", .84, .3)), curves("tails", wet), curves("strand", hair_mat("Strand", .74, .22, .42, .12)), curves("fly", hair_mat("Fly", .8, .3)), curves("brows", hair_mat("Brow", .80, .32, .55)), curves("lashes", hair_mat("Lash", .95, .25, .2, .1)), curves("down", hair_mat("Down", 0, .35, 0, 0, (.80, .70, .58)), PEEL if S["patch"] else None)]
-    S["beads"] = beads(0.); S["shirt"] = shirt(); S["room"] = room(); S["drop"] = drop(S["room"]); S["splash"] = splash(S["room"])
+    S["spray"] = spray(S); S["beads"] = None if S["spray"] else beads(0.); S["shirt"] = shirt(); S["room"] = room(); S["drop"] = drop(S["room"]); S["splash"] = splash(S["room"])
     # light that the water and the linen throw back up: fills the dark rim under the jaw (skin only, the shirt does not block it)
     sk = bpy.data.collections.new("Skin lit"); sk.objects.link(S["head"]); [sk.objects.link(o) for o in (S["patch"]["collection"].all_objects if S["patch"] else [])]; dv = np.array([-.62, -.74, .16]); dv /= np.linalg.norm(dv); l = bpy.data.lights.new("Bounce", "AREA"); l.shape = "DISK"; l.size = 70; l.energy = 1.8 * 8 * math.pi * math.pi * 35 ** 2 * .11; l.color = (1.0, .93, .85); a = put(bpy.data.objects.new("Bounce", l)); a.rotation_mode = "QUATERNION"; a.rotation_quaternion = mathutils.Vector((-dv).tolist()).to_track_quat("-Z", "Y"); a.location = (dv * 72).tolist(); a.light_linking.receiver_collection = sk; a.light_linking.blocker_collection = sk; a.visible_camera = a.visible_glossy = False
     dl = only("Drop lit", (-.62, .30, .72), 90, (20, 25), 3.4); [dl.objects.link(q[0]) for q in S["drop"]]                       # the window in the hanging drop, on the side of the light
@@ -431,13 +491,19 @@ def animate(S, f0, f1):
     pm = R["pool"].node_tree; K(pm, 'nodes["since"].outputs[0].default_value', F[0], since); K(pm, 'nodes["calm"].inputs[1].default_value', F[0], [zoom.body(t) * .35 for t in T])
 
 
+def near(t):
+    """0: the calm water of the wide pictures, 1: the true glass of the close-up. Changes between 0.80 and 0.21 m, pictures 217 to 250"""
+    return sm(.80, .21, zoom.distance(t))
+
+
 def cheek_patch(S, F, T):
     """the patch as in skin/scene.py, so that both pictures of the soft change are equal"""
     Q = S["patch"]; s = bpy.context.scene; c = s.cycles
     c.caustics_refractive = True; c.blur_glossy = .05; c.sample_clamp_indirect = 12                                    # always: without light through them the drops on the skin turn black
     if not Q: return
-    K = look.keys; K(Q["show"], 'nodes["show"].outputs[0].default_value', F[0], [sm(1.10, .985, zoom.distance(t)) for t in T]); K(Q["depth"], 'nodes["Tone"].outputs[0].default_value', F[0], [Q["code"].tone(t) for t in T]); K(Q["ripple"], 'nodes["Time"].outputs[0].default_value', F[0], [t * .55 for t in T]); W = np.array([Q["code"].slide_weights(t) for t in T]); kb = Q["pair"].data.shape_keys
+    K = look.keys; K(Q["depth"], 'nodes["Tone"].outputs[0].default_value', F[0], [Q["code"].tone(t) for t in T]); K(Q["ripple"], 'nodes["Time"].outputs[0].default_value', F[0], [t * .55 for t in T]); W = np.array([Q["code"].slide_weights(t) for t in T]); kb = Q["pair"].data.shape_keys
     for i in range(W.shape[1]): K(kb, f'key_blocks["{i + 1}"].value', F[0], W[:, i])
+    K(Q["near"], 'nodes["near"].outputs[0].default_value', F[0], [near(t) for t in T])
     for k, v in zip(Q["clocks"], (.22, .5)): K(k.id_data, 'nodes["Clock"].outputs[0].default_value', F[0], [t * v for t in T])
 
 

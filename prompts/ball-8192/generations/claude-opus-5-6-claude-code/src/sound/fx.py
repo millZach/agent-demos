@@ -137,7 +137,7 @@ def cracks():
                 if z < 1 and rng.random() > max(z, .016): continue      # in frozen time only a few of them are near enough to be heard
                 u = min(off[i], s) / max(s, 1e-3); q = px[i + 1] if px else np.clip(p * (1 - u) + rng.normal(0, .25 + .5 * min(u, 1)), -1, 1); d2 = pd[i + 1] if pd else dd * (1 + 2.2 * u * rng.random()) + .02
                 x = T["split" if rng.random() < .62 else "clack" if rng.random() < .5 else "tick"].next(rng.uniform(.82, 1.22) * max(z, .2) ** .8); put(o, pan(far(x, d2, gl * .7) if k < 600 or i % 2 == 0 else x, q), t + off[i], g0 * fall(d2) * np.exp(rng.normal(0, .42)))
-    for e in of("last_tap"): put(o, pan(Takes("tick", rng).next(.8), e.get("pan", 0)), e["t"], .20 * fall(e.get("dist", .1))); put(o, pan(Takes("clack", rng).next(.75), e.get("pan", 0)), e["t"], .12 * fall(e.get("dist", .1)))
+    for e in of("last_tap"): put(o, pan(Takes("tick", rng).next(.8), e.get("pan", 0)), e["t"], .42 * fall(e.get("dist", .1))); put(o, pan(Takes("clack", rng).next(.75), e.get("pan", 0)), e["t"], .25 * fall(e.get("dist", .1)))
     return o
 # ---------------------------------------------------------------- glass under stress, the burst, frozen time
 def burst():

@@ -219,8 +219,8 @@ def wheel_mesh(nx=96, na=800):
 
 HOOD_R, HOOD_T, WIN_X, WIN_A = .0185, .0010, .0246, math.radians(17.6)      # outside radius, thickness, half width and half angle of the window
 def hood_mesh(e):
-    """part cylinder over the number wheels with one window around the reading direction, x -e .. e"""
-    rm = HOOD_R - HOOD_T / 2; a0, a1 = math.radians(-72), math.radians(140); st = .0006
+    """part cylinder over the number wheels with one window around the reading direction, x -e .. e. Closed underneath up to the wall: from below one could read the back of the wheels (4476 with 32 balls)"""
+    rm = HOOD_R - HOOD_T / 2; a0, a1 = math.radians(-146), math.radians(140); st = .0006
     def dense(P): return np.vstack([a + (b - a) * np.arange(n)[:, None] / n for a, b in zip(P, np.roll(P, -1, 0)) for n in [max(1, int(np.linalg.norm(b - a) / st))]])
     out = dense(np.array([(-e + .00005, a0 * rm), (e - .00005, a0 * rm), (e - .00005, a1 * rm), (-e + .00005, a1 * rm)])); w, _, _ = round_poly([(-WIN_X, (READ_UP - WIN_A) * rm), (WIN_X, (READ_UP - WIN_A) * rm), (WIN_X, (READ_UP + WIN_A) * rm), (-WIN_X, (READ_UP + WIN_A) * rm)], .0012, 8); L = [out, dense(w)[::-1]]
     m = prism(L, -HOOD_T / 2, HOOD_T / 2, [.0002, .00035], 4, pts=grid_pts(L, .0009, .0007), sup=.0001)

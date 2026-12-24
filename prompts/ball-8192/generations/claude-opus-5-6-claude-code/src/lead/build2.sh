@@ -1,0 +1,5 @@
+#!/bin/bash
+# build2.sh : the two programs of the corrected film -> bin/sim2, bin/burst2. With g++ 16.2.1 they come out bit for bit as in the film; other compilers round differently, and the drum is chaotic.
+# The drum: the unchanged object code of sim2_before.cpp, with hook.cpp (when does the crack reach every ball) hung on two of its calls. sim2.cpp has the same rule in one readable file, but its rounding differs. The burst: burst2.cpp, which includes sim2.cpp.
+cd "$(dirname "$0")"; mkdir -p bin; F="-O3 -march=native -ffast-math -fno-finite-math-only -std=c++17"; G="nice -n 19 g++ $F"
+$G -c sim2_before.cpp -o bin/sb.o && objcopy $(for s in _ZL1C _ZL1x _ZL2ts _ZL1T _ZL3arm _ZL2TK _ZL5waveT _ZL5alive _ZL1n _ZL6nStart _ZL3rnd _ZL5phase _ZL2rl _ZL2fr _ZL6outDir; do echo --globalize-symbol=$s; done) bin/sb.o bin/sbg.o && $G -c hook.cpp -o bin/hook.o && $G -static -Wl,--wrap=fwrite -Wl,--wrap=fprintf bin/sbg.o bin/hook.o -o bin/sim2 && $G -static burst2.cpp -o bin/burst2; rm -f bin/*.o; ls -la bin; md5sum bin/sim2 bin/burst2; echo "film: 56a2319fb60693493abcde9d51d093a6 sim2, 35803e7035a261ce2371db26b253974c burst2"

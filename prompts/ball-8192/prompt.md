@@ -93,3 +93,7 @@ yES, a [yes to the final render, after watching the rough film with sound, and m
 Also make sure on the explosion the arm doesnt snap back right now it kind of does. Have astra 6.3 review the video as well and look for issues that need resolved.
 
 Okay those look good. The only thing with the burst portion is the balls that spawn in look much smaller is that right? [after clips of the repairs, partly as a grey sketch that draws a splitting ball as a tiny one; in the film every new ball has full size]
+
+Okay a couple issues with the finished film at 38 seconds it is zoomed in way to far, I would also like several seconds directly above the contraption so we can see them all doubling. Also at the end the red ball rolls toward the pin that doubles them but it misses it. That needs corrected as well. Lastly not all the balls are actually doubling each round because some of them dont actually go down the guided track, just want to make sure we are accounting accuratley
+
+perfect thats ready for final [yes to the final render, after watching the whole corrected film as a preview with sound]

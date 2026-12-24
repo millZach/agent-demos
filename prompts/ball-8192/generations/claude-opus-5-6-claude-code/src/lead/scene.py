@@ -35,7 +35,7 @@ if hi >= 2200 and A.get('crack', '1') == '1':
     import crack; CR = crack.build_crack(O['M_lid']); crack.key_run(CR, first=36.8); say('hair crack')
 else: CR = None
 if burst:
-    import broken; wh = rig['wheels'][min(FN - 1, 2384), 1]; B = broken.build_broken(machine_objs=O, wheels=tuple(float(x) for x in wh)); say('broken', len(B)); PZ = np.load(CA + 'pieces.npz'); names = [str(n) for n in PZ['names']]; ff = int(PZ['first_frame']); pk = KF[(KF >= ff) & (KF < ff + len(PZ['x3']))]
+    import broken; wh = rig['wheels'][min(FN - 1, 2460), 1]; B = broken.build_broken(machine_objs=O, wheels=tuple(float(x) for x in wh)); say('broken', len(B)); PZ = np.load(CA + 'pieces.npz'); names = [str(n) for n in PZ['names']]; ff = int(PZ['first_frame']); pk = KF[(KF >= ff) & (KF < ff + len(PZ['x3']))]
     X, Q = PZ['x3'], PZ['q3']; com = {p['name']: p['com'] for p in json.load(open(R + 'breaking/shapes.json'))['pieces']}; c0 = np.array([com[n] for n in names]) + [0, 0, Z]; mv = np.linalg.norm(X[:, 1] - c0, axis=2); g = np.array([n[0] for n in names])
     broken.key_pieces(B, dict(names=PZ['names'], x=X[pk - ff].reshape(-1, len(names), 3), q=Q[pk - ff].reshape(-1, len(names), 4)), ff, hide=False, frames=(pk[:, None] + np.array([-.25, 0, .25])).ravel())
     def first(sel, lim=2e-5, ref=None): d = np.linalg.norm(X[:, 1][:, sel] - (c0[sel] if ref is None else X[ref, 1][:, sel] if False else X[ref, 1][sel]), axis=2).max(1); k = np.flatnonzero(d[1 if ref is None else ref:] > lim); return ff + (1 if ref is None else ref) + int(k[0]) - 1 if len(k) else 10 ** 9

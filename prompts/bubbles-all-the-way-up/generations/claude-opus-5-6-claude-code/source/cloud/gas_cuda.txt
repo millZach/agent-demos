@@ -1,0 +1,176 @@
+// The gas: noise tiles, shapes, light and the ray marcher. Used by cloud/gas.py
+typedef cudaTextureObject_t Tex;
+typedef unsigned long long u64;
+#define DEV __device__ __forceinline__
+DEV float3 f3(float a, float b, float c) { return make_float3(a, b, c); }
+DEV float3 operator+(float3 a, float3 b) { return f3(a.x + b.x, a.y + b.y, a.z + b.z); }
+DEV float3 operator-(float3 a, float3 b) { return f3(a.x - b.x, a.y - b.y, a.z - b.z); }
+DEV float3 operator*(float3 a, float b) { return f3(a.x * b, a.y * b, a.z * b); }
+DEV float3 operator*(float3 a, float3 b) { return f3(a.x * b.x, a.y * b.y, a.z * b.z); }
+DEV float4 operator+(float4 a, float4 b) { return make_float4(a.x + b.x, a.y + b.y, a.z + b.z, a.w + b.w); }
+DEV float4 operator*(float4 a, float b) { return make_float4(a.x * b, a.y * b, a.z * b, a.w * b); }
+DEV float dot(float3 a, float3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+DEV float len(float3 a) { return sqrtf(dot(a, a)); }
+DEV float3 norm(float3 a) { return a * (1.f / fmaxf(len(a), 1e-12f)); }
+DEV float sat(float x) { return fminf(fmaxf(x, 0.f), 1.f); }
+DEV float ss(float a, float b, float x) { x = sat((x - a) / (b - a)); return x * x * (3 - 2 * x); }
+DEV float mix(float a, float b, float t) { return a + (b - a) * t; }
+DEV float3 ex(float3 a) { return f3(expf(a.x), expf(a.y), expf(a.z)); }
+DEV float smin(float a, float b, float k) { float h = fmaxf(k - fabsf(a - b), 0.f) / k; return fminf(a, b) - h * h * k * .25f; }
+DEV float smax(float a, float b, float k) { return -smin(-a, -b, k); }
+DEV float3 rot(float3 p) { return f3(.36f * p.x + .48f * p.y - .8f * p.z, -.8f * p.x + .6f * p.y, .48f * p.x + .64f * p.y + .6f * p.z); }
+DEV unsigned hash(unsigned x) { x = x * 747796405u + 2891336453u; x = ((x >> ((x >> 28) + 4u)) ^ x) * 277803737u; return (x >> 22) ^ x; }
+DEV float rnd(unsigned& s) { s = hash(s); return (s >> 8) * (1.f / 16777216.f); }
+
+// ---------------------------------------------------------------- noise tiles
+DEV float3 cellpt(int x, int y, int z, int n, unsigned seed) { x = ((x % n) + n) % n; y = ((y % n) + n) % n; z = ((z % n) + n) % n; unsigned s = hash(x + hash(y + hash(z + seed))); float a = rnd(s), b = rnd(s), c = rnd(s); return f3(a, b, c); }
+DEV float worley(float3 p, int n, unsigned seed) {
+  p = p * (float)n; int x = floorf(p.x), y = floorf(p.y), z = floorf(p.z); float m = 9;
+  for (int i = -1; i < 2; i++) for (int j = -1; j < 2; j++) for (int k = -1; k < 2; k++) { float3 q = cellpt(x + i, y + j, z + k, n, seed) + f3(x + i, y + j, z + k) - p; m = fminf(m, dot(q, q)); } return sqrtf(m); }
+// billows (out.x): round lumps with creases between them. folded threads (out.y): ridges carried along by a whirling flow (velocity in V), so they stretch, fold and curl
+extern "C" __global__ void tile(float4* out, int N, Tex V, Tex G, float carry, int steps, int cells) {
+  int i = blockIdx.x * blockDim.x + threadIdx.x; if (i >= N * N * N) return; float3 p = f3((i % N + .5f) / N, (i / N % N + .5f) / N, (i / N / N + .5f) / N);
+  float b = worley(p, cells, 1) + .5f * worley(p, 2 * cells, 2) + .22f * worley(p, 4 * cells, 3);
+  float3 q = p; for (int k = 0; k < steps; k++) { float4 v = tex3D<float4>(V, q.x, q.y, q.z); float3 h = q - f3(v.x, v.y, v.z) * (.5f * carry / steps); v = tex3D<float4>(V, h.x, h.y, h.z); q = q - f3(v.x, v.y, v.z) * (carry / steps); }
+  float4 g = tex3D<float4>(G, q.x, q.y, q.z), g2 = tex3D<float4>(G, 2 * q.x + .37f, 2 * q.y + .11f, 2 * q.z + .73f), g0 = tex3D<float4>(G, p.x, p.y, p.z);
+  float r = expf(-fabsf(g.x) * 2.6f) + .55f * expf(-fabsf(g2.y) * 2.6f); out[i] = make_float4(b, r, g0.z, g0.w); }
+
+// ---------------------------------------------------------------- where things are. Nested boxes round the origin, each QQ times as large as the one inside it
+#define KW __device__ static const
+DEV float half_(int l) { return H0 * powf(QQ, (float)l); }
+DEV float4 look(const u64* t, float3 x) {
+  float m = fmaxf(fmaxf(fabsf(x.x), fabsf(x.y)), fabsf(x.z)); int i = (int)ceilf(logf(fmaxf(m, 1e-6f) / (H0 * .97f)) / LQ); i = i < 0 ? 0 : i > NL - 1 ? NL - 1 : i; float h = half_(i), k = .5f / h;
+  float4 v = tex3D<float4>(t[i], x.x * k + .5f, x.y * k + .5f, x.z * k + .5f); float e = m / (h * .97f);
+  if (e > .84f && i < NL - 1) { float w = ss(.84f, 1.f, e); k /= QQ; float4 u = tex3D<float4>(t[i + 1], x.x * k + .5f, x.y * k + .5f, x.z * k + .5f); v = v * (1 - w) + u * w; } return v; }
+DEV float4 look3(const u64* t, float3 x) {
+  float m = fmaxf(fmaxf(fabsf(x.x), fabsf(x.y)), fabsf(x.z)); int i = (int)ceilf(logf(fmaxf(m, 1e-6f) / (H0 * .93f)) / LQ); i = i < 0 ? 0 : i > NL - 1 ? NL - 1 : i; float e = m / (half_(i) * .93f); float w2 = i < NL - 1 ? ss(.80f, 1.f, e) : 0; float4 r = make_float4(0, 0, 0, 0);
+  for (int q = 0; q < 2; q++) { float wt = q ? w2 : 1 - w2; if (wt <= 0) continue; float k = .5f * NG / half_(i + q); float3 p = f3(x.x * k + .5f * NG - .5f, x.y * k + .5f * NG - .5f, x.z * k + .5f * NG - .5f), f = f3(floorf(p.x), floorf(p.y), floorf(p.z)), a = p - f; float g[3][2], h[3][2]; float av[3] = {a.x, a.y, a.z}, fv[3] = {f.x, f.y, f.z};
+    for (int c = 0; c < 3; c++) { float u = av[c], u2 = u * u, u3 = u2 * u; float w0 = (1 - 3 * u + 3 * u2 - u3) / 6, w1 = (4 - 6 * u2 + 3 * u3) / 6, w3 = u3 / 6, wb = 1 - w0 - w1 - w3; g[c][0] = w0 + w1; g[c][1] = wb + w3; h[c][0] = (fv[c] - .5f + w1 / g[c][0]) / NG; h[c][1] = (fv[c] + 1.5f + w3 / g[c][1]) / NG; }
+    for (int b = 0; b < 8; b++) r = r + tex3D<float4>(t[i + q], h[0][b & 1], h[1][b >> 1 & 1], h[2][b >> 2]) * (g[0][b & 1] * g[1][b >> 1 & 1] * g[2][b >> 2] * wt); } return r; }
+DEV float ell(float3 x) { return ELL * (len(x) + .22f); }                       // size of the largest lumps here
+
+// S: list of shapes, 12 floats each: kind, blend, a.xyz, ra, b.xyz, rb, weight, -
+DEV float capsule(float3 x, const float* s, float* along) { float3 a = f3(s[2], s[3], s[4]), b = f3(s[6], s[7], s[8]), d = b - a, q = x - a; float t = sat(dot(q, d) / dot(d, d)); *along = t; return len(q - d * t) - mix(s[5], s[9], t); }
+// smooth noise whose waves are about n lumps long, at every distance from the origin. ch: which of two fields; from: 0 = also the longest waves
+DEV float wave(Tex tl, float3 x, float e, float n, float shift, int ch) { float le = log2f(e * n), j = floorf(le), fr = le - j, r = 0; float3 y = rot(rot(x)); for (int k = 0; k < 2; k++) { float la = exp2f(j + 1 - k); float3 u = y * (1 / (la * 2.f)); float4 a = tex3D<float4>(tl, u.x + shift, u.y + .57f * shift, u.z + .31f * shift); r += (k ? 1 - fr : fr) * (ch ? a.w : a.z); } return r; }
+// result: x = distance to the surface of thick gas in lumps (positive outside), y = thin gas, z = 0 threads to 1 billows, w = size of details here (1 = a lump)
+extern "C" __global__ void shapes(float4* out, int N, int l, const float* S, int nS, Tex tl, float time) {
+  int i = blockIdx.x * blockDim.x + threadIdx.x; if (i >= N * N * N) return; float h = half_(l); float3 x = f3((i % N + .5f) / N * 2 - 1, (i / N % N + .5f) / N * 2 - 1, (i / N / N + .5f) / N * 2 - 1) * h;
+  float e = ell(x), r = len(x), side = sqrtf(x.x * x.x + x.z * x.z), y = -x.y;
+  float3 q = x + f3(wave(tl, x, e, 9.f, .1f, 0), wave(tl, x, e, 9.f, .4f, 1), wave(tl, x, e, 9.f, .7f, 0)) * (.62f * e * sat(r / .8f));       // slow bending of everything, so that nothing is a ball or a stick
+  float big = wave(tl, x, 9.f, 6.f, .23f, 1), por = .80f * wave(tl, x, e, 9.f, .2f, 1) + .22f * wave(tl, x, e, 3.6f, .9f, 1), bil = sat(.5f + .30f * wave(tl, x, e, 8.f, .55f, 0));
+  float lump = wave(tl, x, e, 3.4f, .47f, 0); float solid = 1e3f, fing = 1e3f, hole = -1e3f, thin = 0, fr_ = 1; float shellgap = ss(.27f * y, .50f * y, side + .10f * y * wave(tl, x, e, 2.5f, .35f, 0));
+  for (int k = 0; k < nS; k++) { const float* s = S + 12 * k; int kind = (int)s[0]; float al; float3 c = f3(s[2], s[3], s[4]), in = f3(1 / s[6], 1 / s[7], 1 / s[8]);
+    if (kind == 0) { float d = capsule(s[11] > 1.5f ? x + (q - x) * .45f : q, s, &al), ra = mix(s[5], s[9], al); d -= ra * (s[11] == 1.f ? fminf(fmaxf(.30f * lump + .34f * wave(tl, x, ra * 1.6f, 1.f, .29f, 0), -.38f), .9f) : fminf(fmaxf(.36f * lump + .22f * por, -.22f), .8f)); if (s[11] > 0) { if (s[11] > 1.5f) d += s[10] * (1 - al) * (1 - al) * e; if (d < fing) fr_ = mix(s[5], s[9], al) / e; fing = smin(fing, d, s[1] * e); } else solid = smin(solid, d, s[1] * e); }        // tower, finger
+    if (kind == 1) { float d = s[5] - len((q - c) * in); hole = smax(hole, d, s[1] * e); }                                                                                                       // carved out, positive inside
+    if (kind == 2) { float d = (len((q - c) * in) - 1) * s[5] + 9.f * big; d = smax(d, (por + mix(PO0, PO1, ss(12.f, 30.f, r)) - s[1]) * POR * e, e); solid = smin(solid, smax(d, hole, 1.5f * e), .8f * e); }                 // the body of the cloud, with gaps, minus the holes
+    if (kind == 3) { float3 o = q - c; float d = fabsf(len(o) - s[5]); thin = fmaxf(thin, s[10] * expf(-d * d / (s[9] * s[9])) * ss(.15f, .6f, -o.y / s[5]) * shellgap); } }                       // thin torn shell of a bubble
+  float path = y > 0 ? .24f * y + .05f + 1.6f * e - side : -1e3f; path = fmaxf(path, .16f + 1.6f * e - r); solid = smax(solid, path, .8f * e);
+  float u = ss(-.6f, .6f, (fing - solid) / e), fine = mix(sat(fr_), 1.f, u); solid = smin(solid, fing, .6f * e);
+  // strands: long dark threads, where two smooth fields are both zero; they swell, thin out and tear
+  if (STS > 0) { float sa = wave(tl, x, e, STW, .37f, 0), sb = wave(tl, x, e, STW, .71f, 1), sw = STS * (.55f + .75f * wave(tl, x, e, 4.5f, .05f, 1) + .35f * wave(tl, x, e, 1.8f, .52f, 0)) * ss(.12f, .5f, r) * (1 - ss(11.f, 19.f, r)); float sd = (sqrtf(sa * sa + sb * sb) * STW * .16f - fminf(sw, 1.6f * STS)) * e; if (path > -1e2f) sd = smax(sd, path, .5f * e); float us = ss(-.3f, .3f, (sd - solid) / e); fine = mix(.32f, fine, us); solid = smin(solid, sd, .15f * e); }
+  float out_ = 1 - ss(58.f, 74.f, r);
+  // curtains: thin sheets that hang round the way out, from close to the sun of the last place to the towers
+  float a = wave(tl, x, e, CUW, .13f, 0), b = wave(tl, x, e, CUW * .9f, .61f, 1), g = wave(tl, x, e, 5.f, .83f, 0); float cur = CUR * (expf(-a * a * CUS) * ss(.1f, 1.2f, g) + .8f * expf(-b * b * CUS) * ss(.1f, 1.2f, -g)) * (1 - ss(3.5f, 9.f, r)) * ss(.05f, .14f, r) * mix(NEARV, 1.f, ss(.25f, .9f, r)) * (y > 0 ? 1.f : .5f);
+  thin = fmaxf(thin, cur) * out_; out[i] = make_float4(fminf(fmaxf(solid / e, -4.f), 6.f), thin, bil, fine); }
+
+// the gas's own movement: whirls without sources (curl of three smooth fields) and a wind away from the bright star. xyz: units a second, w: the moment (s after 41.2) when this gas stands largest in the picture; there it moves at full speed, before and after it comes to rest softly, so nothing is ever stretched too far
+extern "C" __global__ void flow(float4* out, int N, int l, Tex tl, const float* when, int nw) {
+  int i = blockIdx.x * blockDim.x + threadIdx.x; if (i >= N * N * N) return; float h = half_(l); float3 x = f3((i % N + .5f) / N * 2 - 1, (i / N % N + .5f) / N * 2 - 1, (i / N / N + .5f) / N * 2 - 1) * h; float e = ell(x), g = .6f * e, sh[3] = {.17f, .47f, .81f}, D[3][3];
+  for (int c = 0; c < 3; c++) for (int a = 0; a < 3; a++) { float3 o = f3(a == 0 ? g : 0, a == 1 ? g : 0, a == 2 ? g : 0); D[c][a] = (wave(tl, x + o, e, FLW, sh[c], c == 1) - wave(tl, x - o, e, FLW, sh[c], c == 1)) / 1.2f; }
+  float3 v = f3(D[2][1] - D[1][2], D[0][2] - D[2][0], D[1][0] - D[0][1]) * FLOW + norm(x - f3(SX, SY, SZ)) * WIND; v = v * e; float u = fminf(fmaxf((log2f(len(x) + 1e-4f) + 8) / 16 * (nw - 1), 0.f), nw - 1.001f); int k = (int)u; out[i] = make_float4(v.x, v.y, v.z, mix(when[k], when[k + 1], u - k)); }
+
+// ---------------------------------------------------------------- density at a point, down to detail of size foot
+struct Sc { const u64* F; const u64* M; const u64* A; const u64* B; Tex tl; Tex t2; const float* L; int nL; float t; float D; float nl = 1; float wide = 0; };          // wide: an edge is at least this wide (units), so that the coarse grid the light is stored in does not turn it into steps that throw striped shadows. nl: veils right before the lens are left out, they would only be smears of light.
+// where the gas that is here now stood at its own moment: density, light and noise are all looked up there, so light and shadow travel with the gas
+DEV float3 back(const Sc& s, float3 x) { float4 f = look(s.F, x); return x - f3(f.x, f.y, f.z) * (FLT * tanhf((s.t - f.w) / FLT)); }
+DEV float axis(float3 x) { if (x.y >= .1f) return 1; float c = .10f * -x.y + .03f, dl = sqrtf(x.x * x.x + x.z * x.z); return mix(ss(.5f * c, 1.5f * c, dl), 1.f, ss(-60.f, -75.f, x.y)); }
+// 0 to 1: gas of the outer cloud that will pass close to the lens is worn down to its cores, otherwise it fills the picture as fog. It hangs on the place alone and not on the time, so nothing changes its shape while we pass. (.114, .163: the way of the lens leans a little)
+DEV float worn(float3 x) { float Y = -x.y; if (Y <= EY0) return 0; float a = x.x + .114f * Y, b = x.z + .163f * Y; return ss(EY0, EY1, Y) * (1 - ss(ES0, ES1, sqrtf(a * a + b * b) / Y)); }
+// 0 in the middle of the cloud, 1 at its outer edge
+DEV float rim(float3 x) { return len(f3(x.x / 47.f, (x.y + 1.5f) / 40.f, x.z / 37.f)); }
+__constant__ Tex T3;          // the same pattern as t2 on half as many points, for the fine threads: there a point is smaller than a pixel, and the small one fits into the card's fast memory
+DEV float dens(const Sc& s, float3 x, float foot, float* hue = 0, float* dist = 0, float* edge = 0, float* calm = 0) {
+  float4 m = CUB > 0 ? look3(s.M, x) : look(s.M, x); float r0 = len(x);          // CUB: read the shapes smoothly, otherwise the grid they are stored in shows as fine even stripes on pale lumps
+  if (r0 > 74.f) { if (dist) *dist = 6; if (edge) *edge = 2; return 0; } float far_ = ss(22.f, 58.f, r0), end_ = 1 - ss(50.f, 74.f, r0), er = ERO > 0 ? worn(x) : 0;
+  m.y = m.y * s.nl * ss(HO0, HO1, r0 / s.D) + VEIL * mix(1.f, FRONT, ss(.0f, .4f, -x.y / s.D)) * mix(1.f, .25f, ss(8.f, 22.f, r0)) * end_ * (1 + FAR * ss(5.f, 14.f, x.y)); float e = ell(x);
+  float le = log2f(e) * .5f, j = floorf(le), fr = le - j, la = exp2f(2 * j + 2), rel = la / e; float a = 1, d = m.x, cal = m.x, mw = sat(m.w), am = DISP * mix(.8f, 1.f, mw) * mix(1.f, .3f, ss(mix(.3f, .05f, mw), mix(1.3f, .75f, mw), m.x)); float thr2 = 0, thr3 = 0, sum = 0, so = 0, hu = 0; float3 q = rot(x);
+  // how much the coarse layers of the pattern push the finer ones about (wr0, wr). A strong push combs everything finer into parallel hair and even ribs, so it is weak on the clouds far from the sun of the last place (aw = 1); the dark shapes close to it keep their long soft fringes, and so does the outer rim.
+  // tw: on the pale wall right of the middle the largest threads are weaker, otherwise it falls into pebbles at 39.7 s and looks cracked at 43 s
+  float aw = ss(WA0, WA1, r0) * (1 - ss(WB0, WB1, r0)), wr0 = mix(WRN, WR0, aw), wr = mix(WRN, WRP, aw), bi = m.z * mix(BIN, BIL, aw), tw = mix(1.f, TH0, aw * (1 - ss(3.3f, 4.6f, len(x - f3(5.8f, 7.f, 2.9f)))));
+  for (int k = 0; k < 6; k++) { float ff = ss(CUT0, CUT1, la / foot); if (ff <= 0) break; float w = (k ? 1.f : fr) * ff * (1 - ss(2.2f * m.w, 8.f * m.w, la / e)); float c = 1 / (la * CELLS);
+    float dr = s.t * DRIFT * (1 + .5f * k); float3 u0 = f3(q.x * c + .17f * k + (k & 1 ? dr : 0), q.y * c, q.z * c + (k & 1 ? 0 : dr)); float4 n; float y;
+    if (k < 2) { n = tex3D<float4>(s.tl, u0.x, u0.y, u0.z); float g = k ? 1 - fr : fr; so += g * n.w; hu += g * n.z; y = n.y; if (PAT > 0) { float3 p = rot(rot(q)) * (c * PAS); float4 n2 = tex3D<float4>(s.t2, p.x + .37f, p.y + .19f * k, p.z + .71f); float b = k && LON > 0 ? mix(1.f, ss(-.7f, .7f, n.w), LON) : ss(-.7f, .7f, n.w); if (k && LON <= 0) b = 1; y = mix(y, PAG * (n.y * (1 - b) * ss(-1.2f, .8f, n.z) + n2.y * b * ss(-1.2f, .8f, n2.z)), PAT); } }          // threads in patches: here long ones, there curly ones of another width, between them none, so that they never lie side by side like hair
+    else { n = tex3D<float4>(FNE > 0 ? T3 : s.t2, u0.x, u0.y, u0.z); y = n.y * mix(1.f, 1.25f * ss(-1.2f, .8f, n.z), PAT); }
+    float yd = y > .5f ? .5f + (y - .5f) / (1 + SPK * (y - .5f)) : y, dk = am * w * a * rel * (bi * .62f * n.x - (1 - bi) * THR * (k ? 1.f : tw) * yd); if (dk < 0 && k > 0) dk *= 1 - CRU * ss(0.f, CRW * a * am, d); d += dk; if (k < 2) cal = d;          // CRU: what stands out from an edge stays close to it, no crumbs float in front
+    thr2 += w * powf(a, .85f) * y; thr3 += w * powf(a, .5f) * y; sum += w * a; q = rot(q + f3(n.z, n.w, n.x) * (la * (k ? wr : wr0))); la *= .25f; a *= k ? AMP : AMP1; rel = 1; }
+  float st = 0; if (COMB > 0) { float3 w = x - f3(SX, SY, SZ); float rh = len(w) + .2f; float3 u = w * ((COA + COB * logf(rh)) / rh) + f3(hu, so, -hu) * .03f; float4 c1 = tex3D<float4>(s.tl, u.x + .31f, u.y + .13f, u.z + .77f), c2 = tex3D<float4>(s.tl, u.x * 3.1f + .6f, u.y * 3.1f + .2f, u.z * 3.1f + .9f); st = (.8f * c1.y + CO2 * c2.y) * COMB; thr2 += st * VST; thr3 += st * VST; }          // fibres combed by the light and the wind of the bright star: long along the way from it, thin across.
+  d -= st * DST * mix(1.f, .3f, ss(.2f, 1.2f, m.x)); if (calm) *calm = cal + er * ERO;          // calm: the same surface without its finest detail: the bright rims follow this one, so they are lines and not beads
+  if (CRB > 0) d += CRB * (1 - ss(.11f, .18f, len(x - f3(-.835f, -1.092f, .671f))));          // a loose crumb beside the island above the middle, shaped like a heart (40.1 to 41.3 s): taken away
+  if (LMP > 0) d += LMP * (1 - ss(LM0, LM1, len(x - f3(3.15f, 8.f, -1.25f))));          // the tip of the tower at the lower right is worn down: as a whole lump it looked like a face with a beard, with a star for an eye (38.6 to 39.8 s)
+  d += er * ERO; float ro = rim(x), lop = 0; if (ro > .3f) { float4 nb = tex3D<float4>(s.tl, x.x / 150 + .31f, x.y / 150 + .77f, x.z / 150 + .13f); lop = LOP * (nb.z + .6f * nb.w) * ss(.3f, .75f, ro); }          // large bays and lobes, so that the whole is no ball
+  float ri = ro - .17f * so - .06f * hu - lop, soft_ = expf(-THIN * ss(.38f, 1.f, ri)) * (1 - ss(.78f, 1.12f, ri)); if (edge) *edge = ri; so = sat(SOFT + SOG * so) * mix(.35f, 1.f, sat(m.w * 1.2f - .2f)); if (hue) *hue = hu; if (dist) *dist = d; float ow = ss(.36f, .72f, ri), wd = mix(mix(EDGE, .8f, so * so), WDO, ss(.35f, .9f, ri)); wd = fmaxf(mix(wd, .25f, er), s.wide / e); float tc = mix(.28f + .5f * so, TW, TW > 0 ? ow : 0.f), nr = NFT * (1 - ss(.5f, 1.8f, r0)), th_ = mix(thr2, thr3, TW > 0 ? ow : 0.f), tv = mix(thr2, thr3, fmaxf(TW > 0 ? ow : 0.f, nr));          // nr: the veils close to the sun of the last place are made of finer threads          // outside: torn threads instead of soft fog
+  if (VPK > 0 && tv > VPK && r0 < .8f) { float pk = tv - VPK; tv -= (1 - ss(.4f, .8f, r0)) * pk * (1 - 1 / (1 + 2.5f * pk)); }          // right beside the sun of the last place no clump of a veil gets thick: lit from so close it would stand there like a flame
+   float n = DENSE * mix(1.f, FDN, ss(.5f, 5.f, x.y)) * soft_ * ss(.25f * wd, -.75f * wd, d) * mix(1.f, .22f + .78f * ss(0.f, -2.2f, d), so) * expf(tc * th_ - .7f * tc * tc * (TW > 0 ? ow : 0.f)) / fmaxf(m.w, .3f);
+  n += (1 - er) * HALO * soft_ * expf(-fmaxf(d, 0.f) * 3.2f) * expf(.9f * th_ - .4f);
+  n += (1 - er) * m.y * (1 - ss(.80f, 1.08f, ri)) * expf(VC * tv - mix(.35f, .55f, fmaxf(TW > 0 ? ow : 0.f, nr)) * VC * VC) + HALO2 * ss(16.f, 34.f, r0) * (1 - ss(.7f, 1.12f, ri)) * expf(1.2f * th_ - .7f);
+  return n * axis(x) / e; }
+
+extern "C" __global__ void bake(float* out, int N, int l, const u64* M, Tex tl, Tex t2, float t) {
+  int i = blockIdx.x * blockDim.x + threadIdx.x; if (i >= N * N * N) return; float h = half_(l); float3 x = f3((i % N + .5f) / N * 2 - 1, (i / N % N + .5f) / N * 2 - 1, (i / N / N + .5f) / N * 2 - 1) * h; Sc s; s.D = 1e-6f; s.M = M; s.tl = tl; s.t2 = t2; s.t = t; s.wide = WIDE * 2 * h / N; out[i] = dens(s, x, 2 * h / N * 1.5f); }
+
+// how much of each star's light arrives: 4 stars at a time. D = density in nested boxes. L: stars, 12 floats each: xyz, radius of its own small bubble, rgb of its light, softening, brightness of the point, -
+extern "C" __global__ void light(float4* out, int N, int l, const u64* D, const float* L, int first, int nL, int steps) {
+  int i = blockIdx.x * blockDim.x + threadIdx.x; if (i >= N * N * N) return; float h = half_(l); float3 x = f3((i % N + .5f) / N * 2 - 1, (i / N % N + .5f) / N * 2 - 1, (i / N / N + .5f) / N * 2 - 1) * h; float r[4] = {0, 0, 0, 0}; unsigned sd = hash(i + 77 * l);
+  for (int k = 0; k < 4; k++) if (first + k < nL) { const float* s = L + 12 * (first + k); float3 d = f3(s[0], s[1], s[2]) - x; float D_ = len(d); d = d * (1 / D_); D_ = fminf(D_, len(x) + half_(NL - 1)); float t = 2 * h / N * .6f, tau = 0; float j = .5f + .5f * rnd(sd);
+    while (t < D_) { float3 p = x + d * t; float m = fmaxf(fmaxf(fabsf(p.x), fabsf(p.y)), fabsf(p.z)); float vox = fmaxf(m, H0) * 2.f / N; float dt = fmaxf(vox * 1.6f, D_ / steps) * j; j = 1; float3 c = p + d * (.5f * dt); tau += look(D, c).x * dt; t += dt; if (tau > 14) break; }
+    r[k] = expf(-tau); }
+  out[i] = make_float4(r[0], r[1], r[2], r[3]); }
+
+extern "C" __global__ void soften(const float4* in, float4* out, int N) { int i = blockIdx.x * blockDim.x + threadIdx.x; if (i >= N * N * N) return; int x = i % N, y = i / N % N, z = i / N / N; float4 r = make_float4(0, 0, 0, 0); for (int a = -1; a < 2; a++) for (int b = -1; b < 2; b++) for (int c = -1; c < 2; c++) { int u = min(max(x + a, 0), N - 1), v = min(max(y + b, 0), N - 1), w = min(max(z + c, 0), N - 1); r = r + in[(w * N + v) * N + u] * ((a ? .25f : .5f) * (b ? .25f : .5f) * (c ? .25f : .5f)); } out[i] = r; }
+
+// ---------------------------------------------------------------- the light that leaves a point towards the lens, per unit of density
+DEV float hg(float c, float g) { float k = 1 + g * g - 2 * g * c; return (1 - g * g) / (k * sqrtf(k)); }
+DEV float voxel(float3 x) { return fmaxf(fmaxf(fmaxf(fabsf(x.x), fabsf(x.y)), fabsf(x.z)), H0) * (3.f / NG); }
+// near = 1: the last bit of the way to the light is walked in full detail, so that every lump has a lit side and a dark side
+DEV float3 shine(const Sc& s, float3 x, float3 v, float n, int near, float foot, float jit, float hue, float3* glow = 0, float3* bare = 0, float open_ = 0, float amb = 0) {
+  float ne = n * ell(x), loc = 0; float3 y = x;
+  if (near) { float4 a = look(s.A, x), b = look(s.B, x); float T[8] = {a.x, a.y, a.z, a.w, b.x, b.y, b.z, b.w}; float3 m = f3(0, 0, 0); for (int i = 0; i < s.nL; i++) { const float* l = s.L + 12 * i; float3 d = f3(l[0], l[1], l[2]) - x; float r2 = dot(d, d); m = m + d * (l[5] * sqrtf(T[i] + 1e-4f) / ((r2 + l[7]) * sqrtf(r2 + 1e-6f))); }
+    m = norm(m); float D = voxel(x) * 3.3f, h = D / 6; for (int k = 0; k < 6; k++) loc += dens(s, x + m * (h * (k + jit)), foot) * h; y = x + m * D; }
+  float4 a = near ? look3(s.A, y) : look(s.A, y), b = near ? look3(s.B, y) : look(s.B, y); float T[8] = {a.x, a.y, a.z, a.w, b.x, b.y, b.z, b.w}; float3 c = f3(0, 0, 0);
+  for (int i = 0; i < s.nL; i++) { const float* l = s.L + 12 * i; if (T[i] < 1e-5f) continue; float3 d = f3(l[0], l[1], l[2]) - x; float r2 = dot(d, d), ir = 1 / sqrtf(r2 + 1e-9f), mu = dot(d, v) * ir, f = 1 / (r2 + l[7]); f *= r2 / (r2 + l[3] * l[3]); float lt = logf(T[i]) - loc; if (bare) *bare = *bare + f3(l[4], l[5], l[6]) * (f * expf(.8f * lt)); float3 u = f3(0, 0, 0); float am = 1, ex_ = 1, g = 1;
+    for (int o = 0; o < 3; o++) { float p = .62f * hg(mu, .72f * g) + .38f * hg(mu, -.28f * g); u = u + f3(expf(KR * ex_ * lt), expf(KG * ex_ * lt), expf(KB * ex_ * lt)) * (am * p); am *= MS; ex_ *= MX; g *= .5f; }
+    c = c + u * f3(l[4], l[5], l[6]) * f; }
+  float th = ss(.03f, .8f, ne); float3 hx = x - f3(1.2f, 3.f, .6f); float away = ss(40.f, 240.f, s.D), h2 = dot(hx, hx); float hot = HOT * (expf(-h2 / 34.f) + away * HEART * (expf(-h2 / 130.f) + .035f * expf(-h2 / 700.f))) * (1 - mix(1.f, .93f, away) * ss(.4f, 5.f, ne)); float3 h = f3(1.f, mix(.30f, .46f, away), mix(.26f, .40f, away)) * hot; float out_ = 1 + AMO * ss(20.f, 50.f, len(x)); amb *= mix(AO0, AO1, ss(-1.1f, .1f, open_)) * th;          // light from everywhere reaches the open skin, hardly the folds
+  float ru = sat(RU0 + .75f * hue);
+  if (glow) *glow = h; else c = c + h * 1.2f;
+  return (c + f3(AMR, AMG, AMB) * out_ + f3(.95f, 1.f, 1.2f) * amb + f3(1.f, .55f, .44f) * (away * INNER * expf(-h2 / 170.f))) * f3(mix(SMR, mix(ALR, RUR, ru), th), mix(SMG, mix(ALG, RUG, ru), th), mix(SMB, mix(ALB, RUB, ru), th)); }      // light sent back by thick gas; thin gas turns blue by itself, because it catches more blue (KB > KR)
+
+// C: sub-frames of the camera, 16 floats each: place, right, up, forward, tan of half the width, distance of the origin plane
+extern "C" __global__ void march(float4* acc, int W, int H, int y0, int rows, int s, int spp, const float* C, int nC, const u64* F, const u64* M, const u64* A, const u64* B, Tex tl, Tex t2, const float* L, int nL, int layer, float time, const float4* bn, int frame, float film, float glow, float amb) {
+  int px = blockIdx.x * blockDim.x + threadIdx.x, py = blockIdx.y * blockDim.y + threadIdx.y + y0; if (px >= W || py >= H || py >= y0 + rows) return; unsigned sd = hash(frame); int ox = hash(sd), oy = hash(sd + 1); float4 b_ = bn[((py + oy) & 127) * 128 + ((px + ox) & 127)];
+  float u = b_.x + s * .7548777f, w = b_.y + s * .5698403f, tm = (s + b_.z) / spp, st = b_.w + s * .6180340f; u -= floorf(u); w -= floorf(w); st -= floorf(st);
+  const float* c = C + 16 * min((int)(tm * nC), nC - 1); float3 o = f3(c[0], c[1], c[2]), R = f3(c[3], c[4], c[5]), U = f3(c[6], c[7], c[8]), Fw = f3(c[9], c[10], c[11]); float tn = c[12], D = c[13];
+  float X = ((px + .5f + (u - .5f) * 1.4f) / W * 2 - 1) * tn, Y = (1 - (py + .5f + (w - .5f) * 1.4f) / H * 2) * tn * H / W; float3 v = norm(Fw + R * X + U * Y); float cs = dot(v, Fw), pix = 2 * tn / W;
+  float R1 = half_(NL - 1) * .96f; float bq = dot(o, v), cq = dot(o, o) - R1 * R1, dq = bq * bq - cq; float t0 = .02f * D, t1 = -1; if (dq > 0) { dq = sqrtf(dq); t0 = fmaxf(t0, -bq - dq); t1 = -bq + dq; }
+  if (layer == 1) t1 = fminf(t1, D / cs); if (layer == 2) t0 = fmaxf(t0, D / cs);
+  Sc sc; sc.F = F; sc.M = M; sc.A = A; sc.B = B; sc.tl = tl; sc.t2 = t2; sc.L = L; sc.nL = nL; sc.t = time; sc.D = D; float3 T = f3(1, 1, 1), col = f3(0, 0, 0), J = f3(0, 0, 0), G = f3(0, 0, 0), E = f3(0, 0, 0); float t = t0, away = .2f, tJ = -1e9f, ph = b_.y + .5f * b_.z + s * .8191725f; ph = PHA > 0 ? ph - floorf(ph) : 1.f; int was = 0;          // ph: the first step of every ray has another length, otherwise all rays step in the same rhythm and slopes show even lines of equal distance
+  while (t < t1) { float e = ell(o + v * t), dt = fminf(fmaxf(fminf(e * fminf(fmaxf(.32f * fabsf(away), FINE), STEP), .011f * t), .0012f * t), t1 - t + 1e-6f); dt *= ph; ph = 1; float ts = t + dt * st; float3 x0 = o + v * ts, x = back(sc, x0); float foot = pix * ts, hue = 0; sc.nl = ss(NL0, NL1, ts / D); float ri = 0, calm = 9, n = dens(sc, x, foot, &hue, &away, &ri, &calm) * axis(x0);
+    if (n > 1e-5f) { float eps = 1 - ss(0.f, 1.f, (film - DU0 - DU1 * (1 - fminf(fmaxf(ri, 0.f), 1.f))) / DU2); float3 k = f3(KR, KG, KB) * n, q = ex(k * (-dt * eps)), qg = ex(k * -dt); int near = NEAR && n * e > .15f; if (near != was || ts - tJ > (near ? .045f : .09f) * e) { E = f3(0, 0, 0); J = shine(sc, x, v, n, near && T.y * n * e * .05f > .0015f, foot, st, hue, &G, &E, away, amb); tJ = ts; was = near; } if (RIM > 0) { float g = (calm - RIO) / RIW; g = expf(-g * g) * ss(.12f, -.04f, away) * RIM * eps * axis(x0) * (1 - ss(.55f, .95f, ri)); if (g > 1e-4f) col = col + T * E * f3(1.f, .80f, .66f) * (g * dt / e); } col = col + T * (J * f3(1 - q.x, 1 - q.y, 1 - q.z) + G * f3(1 - qg.x, 1 - qg.y, 1 - qg.z) * glow); T = T * q; if (T.x < .004f) { T = f3(0, 0, 0); break; } }
+    t += dt; }
+  float4 r = make_float4(col.x, col.y, col.z, 1 - (.3f * T.x + .5f * T.y + .2f * T.z)); if (!(r.x < 1e6f && r.y < 1e6f && r.z < 1e6f)) r = make_float4(0, 0, 0, 0); acc[py * W + px] = acc[py * W + px] + r * (1.f / spp); }
+
+// the same light in the nested boxes, for the test with Blender's volumes
+extern "C" __global__ void glow(float4* out, int N, int l, const u64* M, const u64* A, const u64* B, Tex tl, Tex t2, const float* L, int nL, float cx, float cy, float cz, float time) {
+  int i = blockIdx.x * blockDim.x + threadIdx.x; if (i >= N * N * N) return; float h = half_(l); float3 x = f3((i % N + .5f) / N * 2 - 1, (i / N % N + .5f) / N * 2 - 1, (i / N / N + .5f) / N * 2 - 1) * h; Sc sc; sc.F = 0; sc.M = M; sc.A = A; sc.B = B; sc.tl = tl; sc.t2 = t2; sc.L = L; sc.nL = nL; sc.t = time; sc.D = 1e-6f; float hue = 0, n = dens(sc, x, 3 * h / N, &hue); float3 J = shine(sc, x, norm(x - f3(cx, cy, cz)), n, 0, 0.f, 0.f, hue) * f3(KR, KG, KB); out[i] = make_float4(J.x, J.y, J.z, n); }
+
+// ---------------------------------------------------------------- stars as points: light spread over the way they move while the shutter is open
+extern "C" __global__ void stars(float* acc, int W, int H, const float* C, int nC, const u64* Fl, const u64* M, Tex tl, Tex t2, const float* P, int nP, int layer, float time, float gain, float px) {
+  int id = blockIdx.x * blockDim.x + threadIdx.x; if (id >= nP * nC) return; const float* p = P + 8 * (id / nC); const float* c = C + 16 * (id % nC); float3 o = f3(c[0], c[1], c[2]), R = f3(c[3], c[4], c[5]), U = f3(c[6], c[7], c[8]), F = f3(c[9], c[10], c[11]), x = f3(p[0], p[1], p[2]), d = x - o; float tn = c[12], z = dot(d, F), D = c[13]; if (z < .02f * D) return; if (layer == 1 && z >= D * .9999f) return; if (layer == 2 && z < D * .9999f) return;
+  float X = (dot(d, R) / z / tn * .5f + .5f) * W - .5f, Y = (.5f - dot(d, U) / z / tn * .5f * W / H) * H - .5f; float dist = len(d); float3 v = d * (1 / dist); Sc s; s.F = Fl; s.D = D; s.M = M; s.tl = tl; s.t2 = t2; s.t = time; float tau = 0, pix = 2 * tn / W; float R1 = half_(NL - 1); float bq = dot(o, v), dq = bq * bq - dot(o, o) + R1 * R1; float t = dq > 0 ? fmaxf(.02f * D, -bq - sqrtf(dq)) : dist;
+  float end = dist - p[7]; while (t < end) { float dt = fmaxf(fminf(ell(o + v * t) * .12f, .012f * t), .002f * t); float3 xs = o + v * (t + .5f * dt); tau += dens(s, back(s, xs), pix * t * 2) * axis(xs) * dt; t += dt; if (tau > 9) return; }
+  float b = p[6] * gain / nC; float3 I = f3(p[3] * expf(-KR * tau), p[4] * expf(-KG * tau), p[5] * expf(-KB * tau)) * b; float sg = .62f * px, hr = 5.f * px; int n = (int)ceilf(fminf(90.f, 6 + 26 * sqrtf(fmaxf(I.x, I.z) * nC)) * px);
+  int x0 = (int)floorf(X) - n, y0 = (int)floorf(Y) - n; for (int j = 0; j < 2 * n + 2; j++) { int yy = y0 + j; if (yy < 0 || yy >= H) continue; for (int i = 0; i < 2 * n + 2; i++) { int xx = x0 + i; if (xx < 0 || xx >= W) continue; float r2 = (xx - X) * (xx - X) + (yy - Y) * (yy - Y); float rr = sqrtf(r2) / n; if (rr > 1) continue; float g = expf(-r2 / (2 * sg * sg)) + .012f * powf(1 + r2 / (hr * hr), -1.6f) * (1 - rr * rr); float* q = acc + 4 * (yy * W + xx); atomicAdd(q, I.x * g); atomicAdd(q + 1, I.y * g); atomicAdd(q + 2, I.z * g); } } }
+
+// ---------------------------------------------------------------- finished-looking picture through the film's own view
+extern "C" __global__ void view(const float4* in, unsigned char* out, int n, Tex lut) { int i = blockIdx.x * blockDim.x + threadIdx.x; if (i >= n) return; float4 a = in[i]; float3 u = f3(log2f(fmaxf(a.x, 0.f) + 1.220703125e-4f), log2f(fmaxf(a.y, 0.f) + 1.220703125e-4f), log2f(fmaxf(a.z, 0.f) + 1.220703125e-4f)); u = (u + f3(13, 13, 13)) * (64.f / 20 / 65) + f3(.5f / 65, .5f / 65, .5f / 65); float4 v = tex3D<float4>(lut, u.x, u.y, u.z); unsigned sd = hash(i); float d = rnd(sd); out[3 * i + 2] = (unsigned char)(sat(v.x) * 255 + d * .999f); out[3 * i + 1] = (unsigned char)(sat(v.y) * 255 + d * .999f); out[3 * i] = (unsigned char)(sat(v.z) * 255 + d * .999f); }

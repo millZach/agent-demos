@@ -1,0 +1,11 @@
+#!/bin/bash
+# g [light|cpu] script.py args      our own programs for the card (python with cupy), through the same queue as everybody. Blender has tools/b
+export WHO=planck; cd "${PLANCK:-.}" || exit 2; export PYTHONPATH=lib:src:cloud OPENCV_IO_ENABLE_OPENEXR=1 CUPY_CACHE_DIR=./out/cloud/cupy
+command -v gpu >/dev/null || gpu() { "$@"; }
+case "$1" in
+  light) shift; k=0; until exec 9>/tmp/planck-light.$((k % 3)).lock; flock -n 9; do k=$((k + 1)); [ $((k % 3)) = 0 ] && sleep 1; done; LIGHT=1 gpu py/bin/python "$@";;
+  cpu) shift; nice -n 10 py/bin/python "$@";;
+  many) shift; gpu bash -c 'for a in "$@"; do py/bin/python cloud/draw.py $a & done; wait' _ "$@";;        # one place on one card, several drawings side by side: cloud/g many "<words for draw.py>" "<words>" ...
+  seq) shift; gpu bash -c 'for a in "$@"; do py/bin/python cloud/draw.py $a; done' _ "$@";;        # one place on one card, several drawings one after another
+  *) gpu py/bin/python "$@";;
+esac

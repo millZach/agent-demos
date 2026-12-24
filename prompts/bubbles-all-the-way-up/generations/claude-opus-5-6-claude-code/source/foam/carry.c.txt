@@ -1,0 +1,76 @@
+/* Points that go along with the moving foam. bind: once, where everything is at rest: which points of the moving net carry this point, and how much (exact for every even movement, turning and stretching).
+   carry: for every picture. Built by foam/move.py: gcc -O3 -march=native -ffast-math -fopenmp -shared -fPIC */
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+static int solve4(double M[4][4], double *x) {            /* M x = (1,0,0,0) by Cholesky */
+    double L[4][4] = {{0}}, y[4];
+    for (int i = 0; i < 4; i++) for (int j = 0; j <= i; j++) { double s = M[i][j]; for (int k = 0; k < j; k++) s -= L[i][k] * L[j][k]; if (i == j) { if (s <= 1e-14) return 0; L[i][i] = sqrt(s); } else L[i][j] = s / L[j][j]; }
+    for (int i = 0; i < 4; i++) { double s = i == 0; for (int k = 0; k < i; k++) s -= L[i][k] * y[k]; y[i] = s / L[i][i]; }
+    for (int i = 3; i >= 0; i--) { double s = y[i]; for (int k = i + 1; k < 4; k++) s -= L[k][i] * x[k]; x[i] = s / L[i][i]; }
+    return 1;
+}
+void bind(const float *P, long n, const float *X, long m, double rho, int K, int *idx, float *w) {
+    float lo[3] = {1e9, 1e9, 1e9}, hi[3] = {-1e9, -1e9, -1e9}; long d[3];
+    for (long i = 0; i < m; i++) for (int a = 0; a < 3; a++) { if (X[3 * i + a] < lo[a]) lo[a] = X[3 * i + a]; if (X[3 * i + a] > hi[a]) hi[a] = X[3 * i + a]; }
+    for (int a = 0; a < 3; a++) d[a] = (long)((hi[a] - lo[a]) / rho) + 1;
+    long nc = d[0] * d[1] * d[2], *st = calloc(nc + 2, sizeof(long)), *c = malloc(m * sizeof(long)); int *li = malloc(m * sizeof(int));
+    for (long i = 0; i < m; i++) { long k = 0; for (int a = 0; a < 3; a++) { long q = (long)((X[3 * i + a] - lo[a]) / rho); if (q >= d[a]) q = d[a] - 1; k = k * d[a] + q; } c[i] = k; st[k + 2]++; }
+    for (long k = 0; k < nc; k++) st[k + 2] += st[k + 1];
+    for (long i = 0; i < m; i++) li[st[c[i] + 1]++] = (int)i;
+#pragma omp parallel for schedule(dynamic, 4096)
+    for (long i = 0; i < n; i++) {
+        const float *p = P + 3 * i; int id[512]; double dd[512]; int k = 0; long q[3]; int *ox = idx + i * K; float *ow = w + i * K; double R = rho;
+        for (int j = 0; j < K; j++) { ox[j] = 0; ow[j] = 0; }
+        for (int a = 0; a < 3; a++) { q[a] = (long)floor((p[a] - lo[a]) / rho); }
+        for (int ring = 1; ring <= 3 && k < 4; ring++) {
+            k = 0; R = rho * ring;
+            for (long x = q[0] - ring; x <= q[0] + ring; x++) for (long y = q[1] - ring; y <= q[1] + ring; y++) for (long z = q[2] - ring; z <= q[2] + ring; z++) {
+                if (x < 0 || y < 0 || z < 0 || x >= d[0] || y >= d[1] || z >= d[2]) continue; long g = (x * d[1] + y) * d[2] + z;
+                for (long s = st[g]; s < st[g + 1]; s++) { const float *r = X + 3L * li[s]; double e = (r[0] - p[0]) * (r[0] - p[0]) + (r[1] - p[1]) * (r[1] - p[1]) + (r[2] - p[2]) * (r[2] - p[2]); if (e < R * R && k < 512) { id[k] = li[s]; dd[k++] = e; } }
+            }
+        }
+        if (!k) continue;                                  /* outside the piece that moves */
+        if (k > K) {                                       /* only the nearest K: the reach shrinks to the first one left out */
+            for (int a = 0; a <= K; a++) { int b = a; for (int s = a + 1; s < k; s++) if (dd[s] < dd[b]) b = s; double e = dd[a]; dd[a] = dd[b]; dd[b] = e; int g = id[a]; id[a] = id[b]; id[b] = g; }
+            R = sqrt(dd[K]) + 1e-6; k = K;
+        }
+        double M[4][4] = {{0}}, u[512], x[4], sum = 0;
+        for (int s = 0; s < k; s++) { const float *r = X + 3L * id[s]; double e = 1 - dd[s] / (R * R); u[s] = e * e + 1e-9; sum += u[s]; double b[4] = {1, (r[0] - p[0]) / R, (r[1] - p[1]) / R, (r[2] - p[2]) / R}; for (int a = 0; a < 4; a++) for (int c2 = 0; c2 <= a; c2++) M[a][c2] += u[s] * b[a] * b[c2]; }
+        for (int a = 1; a < 4; a++) M[a][a] += .02 * sum;
+        if (!solve4(M, x)) { x[0] = 1 / sum; x[1] = x[2] = x[3] = 0; }
+        for (int s = 0; s < k; s++) { const float *r = X + 3L * id[s]; ox[s] = id[s]; ow[s] = (float)(u[s] * (x[0] + (x[1] * (r[0] - p[0]) + x[2] * (r[1] - p[1]) + x[3] * (r[2] - p[2])) / R)); }
+    }
+    free(st); free(c); free(li);
+}
+void carry(const float *D, const int *idx, const float *w, int K, long n, float *out) {
+#pragma omp parallel for schedule(static)
+    for (long i = 0; i < n; i++) { float x = 0, y = 0, z = 0; const int *a = idx + i * K; const float *b = w + i * K; for (int k = 0; k < K; k++) { const float *d = D + 3L * a[k]; x += b[k] * d[0]; y += b[k] * d[1]; z += b[k] * d[2]; } out[3 * i] = x; out[3 * i + 1] = y; out[3 * i + 2] = z; }
+}
+/* growth of the whole foam and bend of the sheet (foam/plan.py: bend, grown), as move.Foam.finish did it in Python, thirty times quicker. P: is added first (or 0). q: middle x, z; six numbers of nest's wall; centre x, y, z (mm); size */
+void finish(const float *P, float *X, long n, const double *q) {
+#pragma omp parallel for schedule(static)
+    for (long i = 0; i < n; i++) {
+        double a = X[3 * i], b = X[3 * i + 1], c = X[3 * i + 2]; if (P) { a += P[3 * i]; b += P[3 * i + 1]; c += P[3 * i + 2]; }
+        double x = a - q[0], z = c - q[1], r = sqrt(x * x + z * z), u = (r - 14.) / 76.; u = u < 0 ? 0 : (u > 1 ? 1 : u);
+        b += u * u * (3 - 2 * u) * (q[2] + q[3] * x + q[4] * z + q[5] * x * x + q[6] * z * z + q[7] * x * z);
+        u = (r - 30.) / 60.; u = u < 0 ? 0 : (u > 1 ? 1 : u); u = .15 * u * u * (3 - 2 * u); a += u * x; c += u * z;
+        X[3 * i] = (float)((a - q[8]) * q[11] + q[8] * 1e-3); X[3 * i + 1] = (float)((b - q[9]) * q[11] + q[9] * 1e-3); X[3 * i + 2] = (float)((c - q[10]) * q[11] + q[10] * 1e-3);
+    }
+}
+/* which way a surface of four-cornered faces looks in every point (length 1). around: once, which faces lie round each point; looks: for every picture */
+void around(const int *F, long nf, long nv, int *start, int *list) {
+    memset(start, 0, (nv + 1) * sizeof(int)); for (long i = 0; i < 4 * nf; i++) start[F[i] + 1]++;
+    for (long i = 0; i < nv; i++) start[i + 1] += start[i];
+    int *p = malloc(nv * sizeof(int)); memcpy(p, start, nv * sizeof(int)); for (long i = 0; i < 4 * nf; i++) list[p[F[i]]++] = (int)(i / 4);
+    free(p);
+}
+void looks(const float *X, const int *F, long nf, long nv, const int *start, const int *list, float *fn, float *out) {
+#pragma omp parallel for schedule(static)
+    for (long i = 0; i < nf; i++) {
+        const float *a = X + 3L * F[4 * i], *b = X + 3L * F[4 * i + 1], *c = X + 3L * F[4 * i + 2], *d = X + 3L * F[4 * i + 3]; double p[3], q[3]; for (int k = 0; k < 3; k++) { p[k] = (c[k] - a[k]) * 1e4; q[k] = (d[k] - b[k]) * 1e4; }
+        fn[3 * i] = (float)(p[1] * q[2] - p[2] * q[1]); fn[3 * i + 1] = (float)(p[2] * q[0] - p[0] * q[2]); fn[3 * i + 2] = (float)(p[0] * q[1] - p[1] * q[0]);
+    }
+#pragma omp parallel for schedule(static)
+    for (long i = 0; i < nv; i++) { double x = 0, y = 0, z = 0; for (int k = start[i]; k < start[i + 1]; k++) { const float *f = fn + 3L * list[k]; x += f[0]; y += f[1]; z += f[2]; } double l = 1 / (sqrt(x * x + y * y + z * z) + 1e-20); out[3 * i] = (float)(x * l); out[3 * i + 1] = (float)(y * l); out[3 * i + 2] = (float)(z * l); }
+}

@@ -1,0 +1,38 @@
+"""Two discs of stars swing past each other: heavy halos that lose speed as they pass, light stars that follow. Real tides pull the long tails.
+  galaxy/g light galaxy/pair.py [try]    -> look/galaxy/pair.jpg (several passes, several moments)     galaxy/g light galaxy/pair.py save <pass> <moment>  -> out/galaxy/pair.npy"""
+import sys, time, os, numpy as np, cupy as cp, cv2; cp.get_default_memory_pool().set_limit(size=int(1.9 * 2 ** 30)); G = cp.float32; rs = cp.random.RandomState(4); t_ = time.time(); save = sys.argv[1:2] == ["save"]
+K = cp.ElementwiseKernel("float32 m0,float32 m1,float32 s0,float32 s1,raw float32 c,float32 dt", "float32 x,float32 y,float32 z,float32 u,float32 v,float32 w", "float ax=0,ay=0,az=0; for(int j=0;j<2;j++){ float dx=c[3*j]-x,dy=c[3*j+1]-y,dz=c[3*j+2]-z,s=j?s1:s0,M=j?m1:m0; float r=sqrtf(dx*dx+dy*dy+dz*dz)+1e-4f; float q=M*fminf(1.f,(r/(r+s)))/(r*r*r+.02f*s*s*s); ax+=q*dx; ay+=q*dy; az+=q*dz; } u+=ax*dt; v+=ay*dt; w+=az*dt; x+=u*dt; y+=v*dt; z+=w*dt;", "fall")
+def acc(r, M, s): return M * min(1., r / (r + s)) / (r ** 3 + .02 * s ** 3) * r
+PASS = [dict(rp=1.0, m=(1., .9), inc=((12., 0.), (55., 60.)), fr=.55), dict(rp=1.5, m=(1., .75), inc=((5., 20.), (25., -40.)), fr=.6), dict(rp=.8, m=(1., 1.), inc=((25., 90.), (15., 200.)), fr=.5), dict(rp=1.3, m=(1., .5), inc=((0., 0.), (80., 30.)), fr=.55)]
+def knots(Q, l, w, blue, dist):
+    """young stars stand in groups, most of them where the tails begin"""
+    N = len(Q); k = cp.nonzero(blue & (rs.random_sample(N) < .16))[0]; c = cp.nonzero(blue & (rs.random_sample(N) < .02) & (cp.abs(dist - .85) < .42))[0][:420]; m = cp.minimum((1 - rs.random_sample(len(c))) ** (-1 / 1.3), 9.); i = cp.minimum(cp.searchsorted(cp.cumsum(m), rs.random_sample(len(k)) * m.sum()), len(c) - 1); Q[k] = Q[c[i]] + rs.standard_normal((len(k), 3), G) * (.006 + .014 * rs.random_sample((len(k), 1), G)); l[k] *= 1.6; w[k] = .06 + .12 * rs.random_sample(len(k)); return Q, l, w
+def wound(Q, own, mids, RR):
+    """lumps that the turning of each disc has wound into spiral threads"""
+    from cupyx.scipy.ndimage import gaussian_filter as blur, map_coordinates as at
+    T = rs.standard_normal((512, 512), G); T = [(lambda q: q / q.std())(blur(T, s, mode="wrap")) for s in (1.6, 3.4)]; r = cp.zeros(len(Q), G)
+    for j in (0, 1): k = own == (j > 0); X = (Q[k] - cp.asarray(mids[j], G)) @ RR[j]; q = 2.3 * cp.log(cp.maximum(cp.hypot(X[:, 0], X[:, 1]), .03) / .3); a, b = X[:, 0] * cp.cos(q) - X[:, 1] * cp.sin(q), X[:, 0] * cp.sin(q) + X[:, 1] * cp.cos(q); r[k] = sum(at(t, cp.stack([a, b]) * f % 512, order=1, mode="wrap") for t, f in zip(T, (75., 60.)))
+    return r
+def lanes(Q, l, w, dist, lump):
+    """dust: where the discs are denser than round about, a little inside of it. Everything behind it, seen from the film's own direction, gets darker and redder"""
+    from cupyx.scipy.ndimage import gaussian_filter as blur, map_coordinates as at
+    d = np.array([0, -.58, -.813]); d /= np.linalg.norm(d); u = np.array([1., 0, 0]); v = np.cross(d, u); B = cp.asarray(np.stack([u, v, d]), G); X = Q @ B.T; n = (384, 384, 160); h = 3.6; idx = lambda X: [((X[:, i] / h + .5) * n[i]) for i in range(3)]; g = [cp.clip(q, 0, n[i] - 1).astype(int) for i, q in enumerate(idx(X))]; inside = (dist > .05) & (dist < 1.15); r = cp.bincount((g[0] * n[1] * n[2] + g[1] * n[2] + g[2])[inside], cp.exp(1.15 * lump[inside] - .9).astype(cp.float64), minlength=n[0] * n[1] * n[2]).reshape(n).astype(G)
+    f = blur(r, 1.3); s_ = blur(f, 5.); D = cp.maximum(f - .9 * s_, 0) * .8 + .12 * f; D *= (1.9 / float(cp.percentile(D.sum(2)[D.sum(2) > 0], 97))); T = cp.cumsum(D, 2) - .5 * D; t = at(T, cp.stack([q - .5 for q in idx(X)]), order=1, mode="nearest"); t *= cp.clip((dist - .03) / .12, 0, 1); t = 1.35 * (1 - cp.exp(-t / 1.1)); return l * cp.exp(-1.0 * t), w + .10 * cp.minimum(t, 1.6) * (w > .3)
+MOM = (5., 7.5, 10.); n = 1500000 if save else 250000; dt = .01; rows = []; HAL = .55
+for ip, p in enumerate(PASS):
+    if save and ip != int(sys.argv[2]): continue
+    m = p["m"]; mu = sum(m); RR = []; s = (HAL, HAL * m[1] ** .5); d0 = 5.; v = np.sqrt(2 * mu / d0); L = np.sqrt(2 * mu * p["rp"]); vt = L / d0; vr = np.sqrt(v * v - vt * vt); c = [np.array([-d0 * m[1] / mu, 0, 0]), np.array([d0 * m[0] / mu, 0, 0])]; rel = np.array([-vr, vt, 0]); V = [-rel * m[1] / mu, rel * m[0] / mu]; P = []
+    for j in (0, 1):
+        q = m[j] ** .5; u = rs.random_sample(n); t = np.linspace(0, 1, 3000); cum = 1 - np.exp(-t / .24) * (1 + t / .24); r = (cp.interp(u * cum[-1], cp.asarray(cum), cp.asarray(t)) * q).astype(G); f = rs.random_sample(n).astype(G) * 6.28318; rt = np.linspace(0, 1.05, 600); vc = cp.interp(r.astype(cp.float64), cp.asarray(rt), cp.asarray([np.sqrt(max(acc(x, m[j], s[j]) * x, 0)) for x in rt])).astype(G); i, o = np.radians(p["inc"][j]); R = cp.asarray(np.array([[np.cos(o), -np.sin(o), 0], [np.sin(o), np.cos(o), 0], [0, 0, 1]]) @ np.array([[1, 0, 0], [0, np.cos(i), -np.sin(i)], [0, np.sin(i), np.cos(i)]]), G); RR.append(R); g3 = rs.standard_normal((n, 3), G) * .03; X = cp.stack([r * cp.cos(f), r * cp.sin(f), rs.standard_normal(n, G) * .012], 1) @ R.T + cp.asarray(c[j], G); W = (cp.stack([-vc * cp.sin(f), vc * cp.cos(f), 0 * r], 1) + g3) @ R.T + cp.asarray(V[j], G); P.append(cp.c_[X, W])
+    P = cp.concatenate(P).astype(G); a = [cp.ascontiguousarray(P[:, i]) for i in range(6)]; row = []; tp = None; t = 0.
+    for st in range(1400):
+        K(np.float32(m[0]), np.float32(m[1]), np.float32(s[0]), np.float32(s[1]), cp.asarray(np.concatenate(c), G), np.float32(dt), *a); dd = c[1] - c[0]; r = np.linalg.norm(dd); q = acc(r, 1., .5 * (s[0] + s[1])) / r * dt; V = [V[0] + dd * m[1] * q, V[1] - dd * m[0] * q]; rel = V[1] - V[0]; vm = (V[0] * m[0] + V[1] * m[1]) / mu; k = p["fr"] * dt * np.exp(-(r / 1.3) ** 2); V = [vm + (x - vm) * (1 - k) for x in V]; c = [c[0] + V[0] * dt, c[1] + V[1] * dt]; t += dt
+        if tp is None and rel @ dd > 0: tp = t
+        for im, M in enumerate(MOM):
+            if tp is not None and abs(t - (M if False else tp + M * .62)) < dt / 2:
+                Q = cp.stack(a[:3], 1); mid = (c[0] * m[0] + c[1] * m[1]) / mu; Q = Q - cp.asarray(mid, G)
+                if save and im == int(sys.argv[3]):
+                    N = 2 * n; own = cp.arange(N) >= n; dist = cp.minimum(cp.linalg.norm(Q - cp.asarray(c[0] - mid, G), axis=1), cp.linalg.norm(Q - cp.asarray(c[1] - mid, G), axis=1)); l = cp.exp(rs.standard_normal(N, G) * .8 - .32) / N; blue = rs.random_sample(N) < .10 + .42 * cp.exp(-((dist - .75) / .40) ** 2) + .18 * (dist > 1); w = cp.where(blue, .10, .72 + .12 * cp.exp(-dist / .25)) + .05 * rs.standard_normal(N, G); l = l * cp.where(blue, 1.3, .8) * (.42 + .58 * cp.clip((dist - .15) / .5, 0, 1) + 1.5 * cp.exp(-dist / .055)); Q = Q + rs.standard_normal(Q.shape, G) * .016; Q, l, w = knots(Q, l, w, blue, dist); l, w = lanes(Q, l, w, dist, wound(Q, own, [c[0] - mid, c[1] - mid], RR)); os.makedirs("out/galaxy", exist_ok=True); A = cp.c_[Q, l, cp.clip(w, 0, .84)].astype(G); cp.save("out/galaxy/pair.npy", A[rs.permutation(N)]); print("saved", A.shape, "distance", round(float(r), 2), "reach", [round(float(x), 1) for x in cp.percentile(cp.linalg.norm(Q, axis=1), cp.asarray([50, 90, 99]))])
+                for ax in ((0, 1), (0, 2)): h = cp.histogram2d(Q[:, ax[1]], Q[:, ax[0]], bins=300, range=[[-4.5, 4.5]] * 2)[0]; row.append((cp.clip(cp.log10(h / n * 2.5e5 + .3) / 2.6 + .1, 0, 1) * 255).astype(cp.uint8).get()[::-1])
+    rows.append(np.concatenate(row, 1)); print(f"{time.time() - t_:.1f} s pass {ip} nearest at {tp:.1f}, now {r:.2f} apart", flush=True)
+if not save: cv2.imwrite("look/galaxy/pair.jpg", np.concatenate(rows, 0))

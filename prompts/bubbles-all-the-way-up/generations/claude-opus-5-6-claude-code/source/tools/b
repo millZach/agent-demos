@@ -1,0 +1,5 @@
+#!/bin/bash
+# b [light|cpu] script.py -- args      starts Blender with the film's modules in its path. "light" and "cpu" are only words here: they once chose a queue
+case "$1" in light|cpu) shift;; esac; s=$1; shift; [ "$1" = -- ] && shift
+export PLANCK=${PLANCK:-$(cd "$(dirname "$0")/.." && pwd)}; cd "$PLANCK" || exit 2; export PYTHONPATH=$PLANCK/src
+exec blender -b --factory-startup --python-use-system-env --python-exit-code 3 -P "$s" -- "$@"

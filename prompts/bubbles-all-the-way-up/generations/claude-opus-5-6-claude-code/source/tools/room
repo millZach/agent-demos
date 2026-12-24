@@ -1,0 +1,3 @@
+#!/bin/bash
+# room <GB> command ...      stood for a line in front of the memory; here it just runs the command
+shift; exec "$@"

@@ -1,0 +1,20 @@
+{
+  "label": "Claude Opus 5.6 (Claude Code)",
+  "model": "claude-opus-5-6",
+  "harness": "claude-code",
+  "reasoning_effort": "max (lead), high and xhigh (sub-agents)",
+  "date": "2026-12-24",
+  "category": "video-blender",
+  "build_time_minutes": null,
+  "hardware": "Rented Linux machine with eight NVIDIA GeForce RTX 5090 cards, shared with other projects. Blender 5.2.1 Cycles",
+  "entry_html": "",
+  "thumbnail": "thumbnail.jpg",
+  "stills": ["stills/girl.jpg"],
+  "media": [],
+  "source_links": [
+    {"label": "Places, camera, joining and sound code", "url": "https://github.com/millZach/agent-demos/tree/main/prompts/bubbles-all-the-way-up/generations/claude-opus-5-6-claude-code/source"},
+    {"label": "The film's own 3D models", "url": "https://github.com/millZach/agent-demos/tree/main/prompts/bubbles-all-the-way-up/generations/claude-opus-5-6-claude-code/models"},
+    {"label": "Credits of all sound", "url": "source/sound/CREDITS.md"}
+  ],
+  "notes": "One endless backward move of 57.6 seconds through ten places, from wet foam past a proton, an atom, a girl who blows a soap bubble, a ringed planet, a star, a cloud and a galaxy to the web of all galaxies. Every place is built by scripts and drawn as see-through layers of light on one camera path."
+}

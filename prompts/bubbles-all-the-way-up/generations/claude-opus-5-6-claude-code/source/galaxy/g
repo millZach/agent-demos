@@ -1,0 +1,9 @@
+#!/bin/bash
+# g [light|cpu] script.py args      our own programs for the card (python with cupy), through the same queue as everybody. Blender has tools/b
+export WHO=planck; cd "${PLANCK:-.}" || exit 2; export PYTHONPATH=lib:src:galaxy PYTHONWARNINGS=ignore CUPY_CACHE_DIR=./out/galaxy/cupy PYTHONUNBUFFERED=1
+command -v gpu >/dev/null || gpu() { "$@"; }
+case "$1" in
+  light) shift; LIGHT=1 gpu py/bin/python "$@";;
+  cpu) shift; nice -n 10 py/bin/python "$@";;
+  *) gpu py/bin/python "$@";;
+esac

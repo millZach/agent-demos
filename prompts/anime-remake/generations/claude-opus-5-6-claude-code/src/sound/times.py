@@ -1,0 +1,20 @@
+"""Master picture cues in film seconds. Edit, then run python build.py."""
+T = dict(
+    start=0, slide=0., stance=1.12, close=3.38, fist=3.36, whip=4.82,
+    hand=5.10, beckon1=5.68, beckon2=6.06, back=6.30, crouch=7.00, leap=7.26,
+    step1=7.583, step2=7.875, step3=8.167, step4=8.458, step5=8.708, step6=8.958,
+    caught=9.21, grip=9.78, shove=10.42, land=10.92, lunge=11.18, blow1=11.40, blow2=11.76,
+    pivot=12.32, sweep=12.53, kick=13.07, forearm=13.56, release=13.708, plant=13.875, near=14.16,
+    parry=14.38, deflect=14.445, frontfoot=14.56, hold=14.71, push=14.92, fly=15.86, skip1=16.14, flip=16.41, skip2=16.76,
+    skid=16.80, sprayend=17.42,
+    stopped=17.60, breath1=17.58, slip=17.76, slipend=17.92, brace=18.00, breath2=18.24,
+    up=18.67, mouth=19.042, openarms=19.208, fists=19.50, light=19.68,
+    flash=20.92, hands=21.22, glide=21.80, glidemid=22.06, glideend=22.42,
+    launch=22.60, wings=22.94, flutter=23.42, dive=24., low=24.50, skim=25.04, clash=25.50, stream=25.54,
+    beat=25.64, beatend=26.04, tear=25.98, torn=26.40, gone=27.10,
+    toe1=25.96, toe2=26.08, toe3=26.33, toe4=26.58, toe5=26.83,
+    apart=27.14, jump1=27.22, jump2=27.58, sky1=28.30, sky2=28.70, down=29.12,
+    lake=29.88, rise=30.52, ready=31.42, frontlift=31.50, upper=31.58, backlift=31.68, backclear=31.80, hang=32.30,
+    crack1=32.41, crack2=32.73, crack3=32.95, mask=33.12, smile=34.34, falls=35.08,
+    horn=35.95, calm=36.30, salute=36.81, greeting=36.85, bow1=37.55, palm_bow=37.79, bow2=38.10,
+    last=40.25, fade=40.45, end=41.)

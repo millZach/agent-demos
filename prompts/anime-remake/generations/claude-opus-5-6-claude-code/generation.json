@@ -1,0 +1,46 @@
+{
+  "label": "Claude Opus 5.6 (Claude Code)",
+  "model": "claude-opus-5-6",
+  "harness": "claude-code",
+  "reasoning_effort": "max (lead), high and xhigh (sub-agents)",
+  "date": "2026-12-24",
+  "category": "video-blender",
+  "build_time_minutes": 1119,
+  "hardware": "Rented Linux machine with eight NVIDIA GeForce RTX 5090 cards, shared with other projects. Blender 5.2.1 Cycles with OptiX",
+  "entry_html": "",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [],
+  "media": [
+    {
+      "label": "The fighter: body, clothes and skeleton (Blender, 11 MB)",
+      "path": "models/hero_body.blend"
+    },
+    {
+      "label": "The fighter: head, hair and expressions (Blender, 2 MB)",
+      "path": "models/hero_head.blend"
+    },
+    {
+      "label": "The master with robe and mask (Blender, 31 MB)",
+      "path": "models/teacher.blend"
+    },
+    {
+      "label": "Lake, islands, clouds and sky (Blender, 69 MB)",
+      "path": "models/lake_islands_sky.blend"
+    },
+    {
+      "label": "Broken moon and dragon's skeleton (Blender, 58 MB)",
+      "path": "models/moon_dragon.blend"
+    }
+  ],
+  "source_links": [
+    {
+      "label": "Code for fighters, world, fight, cloth, light effects and sound",
+      "url": "https://github.com/millZach/agent-demos/tree/main/prompts/anime-remake/generations/claude-opus-5-6-claude-code/src"
+    },
+    {
+      "label": "Sources and credits",
+      "url": "src/SOURCES.md"
+    }
+  ],
+  "notes": "A 41-second duel at 2560x1440, made in Blender with toon materials, drawn ink lines and hand-set keys, without motion capture. A young fighter runs across a mirror lake, is turned aside with one hand, comes back on wings of light and cracks the master's mask with an uppercut. Under it an old man smiles, and both bow. Robe and sleeves move with a cloth solver written for the film. All music and sound effects were made with Astra 6.3."
+}

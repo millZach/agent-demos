@@ -56,6 +56,7 @@ The sound is mixed from 47 real recordings, all public domain or CC0, cut, slowe
 ## Where it differs from the prompt
 
 - There is no blink, and the film is 1440p at 60 frames per second. Both were asked for in the follow-ups.
+- In the prompt the runner splits in two in front of us. The first version showed that. Since the repair it happens outside the picture.
 - The edge of the alien's own face is not in view. In tests it looked like a brown smudge in the corner.
 - There are no herds on the far steps. All the giants are on the valley floor.
 - There is no Blender file. Two were made and tested, but the rented machine was deleted before they were copied. The code that makes them is here.

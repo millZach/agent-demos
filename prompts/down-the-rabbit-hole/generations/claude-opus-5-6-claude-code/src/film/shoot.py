@@ -11,6 +11,7 @@ def opt(n, d=None): return argv[argv.index(n) + 1] if n in argv else d
 
 
 bpy.ops.wm.open_mainfile(filepath=os.path.abspath(blend)); sc = bpy.context.scene; cy = sc.cycles
+if '--asbuilt' not in argv: sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import repair; repair.apply()
 W, H = map(int, opt('--res', '1280x720').split('x')); sc.render.resolution_x = W; sc.render.resolution_y = H; sc.render.resolution_percentage = 100
 cy.texture_limit_render = opt('--tex', cy.texture_limit_render); cy.samples = int(opt('--spp', '64')); cy.adaptive_threshold = float(opt('--thr', '0.02')); sc.render.use_motion_blur = '--noblur' not in argv
 TX = '/root/work/alice/cache/tx'

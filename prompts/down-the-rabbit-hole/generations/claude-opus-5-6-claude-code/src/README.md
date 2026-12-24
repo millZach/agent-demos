@@ -28,6 +28,8 @@ python src/film/qc.py out/film/final_g png
 src/film/assemble.sh out/film/final_g png assets/sound.wav out/alice.mp4
 ```
 
+`shoot.py` calls `repair.py` on every section it opens: it holds the corrections made after the first version (the watch's path, softer metal, flatter glass, varnish without shine edge on). `--asbuilt` leaves them out. `src/tools/join.py` puts newly rendered pictures into an existing film with a short fade at both ends.
+
 Her hands and her dress only exist while they are needed. They appear and leave out of the picture, but their shadows on the walls are in it. For those moments (frames 378-400, 640-668, 712-750, 1710-1770 and 1980-2012) `fades.sh` makes copies of the sections in which they turn solid or clear over about half a second, so the light never jumps. `drive.py --over` uses these copies first.
 
 A few steps of light come from the renderer itself: it chooses among many lamps, and that choice can change from one frame to the next. `src/tools/stepmap.py` measures such a step in the raw pictures and writes `build/film_FINAL_even.npz`. `grade.py` finds that file by its name and spreads the step over 24 frames. `src/tools/evenup.sh` does both for finished pictures: it measures the listed steps, writes the file and grades the pictures around them again.

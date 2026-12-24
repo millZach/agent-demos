@@ -29,3 +29,5 @@ make it a vibrant blue and white dress. REally got to make sure the hands are ri
 transisitions should be fluid and smooth not knee jerk fast cuts that dont make sense
 
 Yes and yes (render the final; keep the White Rabbit's lantern)
+
+okay I just noticed some issues with the final film. Alice hand goes through the watch at some points also, some of the lighting on the objects is not right it makes them have a weird like glare or wobble on the outside of them if that makes sense. Can you correct that stuff please?

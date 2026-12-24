@@ -36,8 +36,18 @@ The music is a small original piece written in `src/sound/music.py`. Wind, cloth
 - The path of the falling lamps was tested in the scene itself. They touch neither her hands nor the walls on the way down.
 - The finished master has 2,400 frames at 2560x1440 and 60 frames per second and lasts exactly 40 seconds. It was decoded from start to end, and every frame in it was compared with its source picture. Sound and picture start on the same sample. Loudness is -18.4 LUFS with a -2.1 dB peak.
 
+## Corrections, December 24
+
+After the first version was handed over, two faults were reported and corrected. The code here makes the corrected film. The film and master linked above are still the first version.
+
+- **Hand and watch:** The pocket watch hung inside her hand for part of the weightless moment. It now floats just beyond her fingertips. Two drops of tea and a loose wheel made room for it. `src/tools/hands.py` and `src/tools/watchhit.py` test the real surfaces against everything that floats: neither hand touches the watch, and the watch touches nothing.
+- **Glare and wobble on edges:** Tiny sharp reflections on polished metal, old glass and varnished wood were noise that the noise remover turned into lumps, different in every picture. Metal is now a little softer, the glass nearly flat, and varnish no longer shines when a board is seen edge on. In tests at final quality the unsteadiness fell by about 40 percent on a clock rim, on bookcase glass and in the view down the library, and by about 5 percent on a brass lamp.
+
+Both corrections are in `src/film/repair.py`. Frames 744 to 2070 were rendered again. The rest of the picture and all of the sound are unchanged.
+
 ## Known limits
 
+- At 35.5 seconds a floating leaf passes through her left sleeve for nine frames.
 - The final sound mix was measured. No person had listened to it when the film was handed over.
 - For about ten dark frames at 35.6 seconds the edge of the apron looks torn where it sinks into the leaves.
 - The White Rabbit is seen only from behind and from far away.

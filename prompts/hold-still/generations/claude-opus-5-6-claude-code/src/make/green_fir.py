@@ -1,0 +1,8 @@
+import sys,pickle; sys.path.insert(0,"src"); import numpy as np, film, green
+green._all, green._tab = pickle.load(open("tmp/pop_trees3.pkl","rb")); T=green._all; i=int(np.argmin(np.hypot(T["x"]+5.8,T["y"]-7.2)+99*(T["end"]>9000))); print("fir", i, {k: round(float(T[k][i]),2) for k in ("x","y","top","born","end","cap")})
+hr=49.; x,y=T["x"][i],T["y"][i]; w=.105*hr
+for t in np.arange(12.6,21.3,.3):
+    p,yaw,pit,l=film.camera(t); e=np.array(p); P=np.array([x,y,0.])+np.linspace(0,1,9)[:,None]*np.array([0,0,hr]); s,a=green._seen(P[:,None],np.array([hr]),np.array([w]),(e,yaw,pit,l)); q=1-(x*e[0]+y*e[1])/(e[0]**2+e[1]**2); side=abs(x*e[1]-y*e[0])/np.hypot(e[0],e[1]); print(round(t,2), "year",round(film.year(t)), "eye",np.round(e,1), "d",round(float(np.hypot(x-e[0],y-e[1])),1), "seen",bool(s[0]), "area",round(float(a[0]),1), "along",round(float(q),2),"side",round(float(side),1))
+print('neighbours 750 to 1640:'); d=np.hypot(T["x"]-x,T["y"]-y); [print("  ", green.KINDS[T["kind"][j]], round(float(d[j]),1),"m", round(float(T["born"][j])), round(float(T["end"][j])), round(float(T["top"][j]))) for j in np.where((d<5.5)&(T["born"]<1640)&(T["end"]>750)&(np.arange(len(d))!=i))[0]]
+for t in np.arange(15.6,16.4,1/15):
+    p,yaw,pit,l=film.camera(t); e=np.array(p); L=np.hypot(e[0],e[1]); a=np.degrees(np.arctan2(x-e[0],y-e[1])-np.arctan2(-e[0],-e[1])); a=(a+180)%360-180; r=float(film.radius(10., film.age(film.year(t)))) if hasattr(film,"radius") else 3.; print(round(t,3),"angle beside the middle of the trunk",round(float(a),1),"crown half",round(float(np.degrees(np.arctan(w/np.hypot(x-e[0],y-e[1])))),1),"trunk half",round(float(np.degrees(np.arcsin(min(r/L,1)))),1),"radius",round(r,2))

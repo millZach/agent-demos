@@ -1,0 +1,2 @@
+"""roll_finish.py with the two additions of green_fin2.crest() (haze of far ridges, no line at eye level), without changing finish.py: py/bin/python src/green_ridge.py draw in=... out=... (same words as roll_finish.py)"""
+import sys, os, runpy; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import green_fin2; green_fin2.crest(); runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'roll_finish.py'), run_name='__main__')

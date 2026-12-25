@@ -1,0 +1,6 @@
+"""which large young firs are the fine model with firs2=1, and that nothing else changes: py/bin/python src/green_firfine.py firs2=1"""
+import sys, os, numpy as np; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import film, green, pickle; green._all, green._tab = pickle.load(open('tmp/pop_trees3.pkl', 'rb')); T = green.trees(); ids = set()
+for t in (8., 16., 21., 25., 29., 31.1, 32., 32.5, 33., 34., 36., 38., 41., 44.):
+    F = green.forest(film.year(t), t); n = len(F['x']); idx = np.array([0 if k == 9 else green.NAMES.index(f'green_{green.KINDS[k]}_{j}') for k, j in zip(F['kind'], F['model'])]); scl = np.ones((n, 3)) * F['scale'][:, None]; sh = green._share(F, t); a, b, c = idx.copy(), scl.copy(), sh.copy(); green.firs2(F, idx, scl, sh); q = np.array([x[:-2] for x in green.NAMES])[idx] == 'green_zfir'
+    H = np.array(green.MODELS['zfir'])[[int(green.NAMES[i][-1]) for i in idx[q]]] * scl[q, 2] - F['h'][q]; f = np.flatnonzero(sh != c); ids |= set(F['id'][f]); print(t, 'firs', int(q.sum()), 'height error', round(float(np.abs(H).max(initial=0)), 3), 'others changed', int((idx[~q] != a[~q]).sum() + (scl[~q] != b[~q]).any(1).sum() + (sh[~q] != c[~q]).sum()), 'made fine', [(int(F['id'][i]), round(float(c[i]), 2), round(float(F['h'][i]), 1)) for i in f])
+print('fine ones', len(green._fine), 'used', sorted(int(i) for i in ids))

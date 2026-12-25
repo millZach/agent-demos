@@ -1,0 +1,2 @@
+# all round from the middle of the place, as the drops see it. STATE = which moment
+EXPO = 0.; camera((0., -.9, Z0 + .75), (5., -.9, Z0 + .75), 30, 5., 64.); light(dict(night=.0015, snow=.006, dusk=.010, autumn=.008, blossom=.006).get(STATE, .004)); c = S.camera.data; c.type = "PANO"; c.panorama_type = "EQUIRECTANGULAR"; c.dof.use_dof = False; S.camera.rotation_euler = (math.pi / 2, 0, -math.pi / 2)

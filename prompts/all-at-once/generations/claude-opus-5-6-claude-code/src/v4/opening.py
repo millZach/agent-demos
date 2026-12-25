@@ -1,0 +1,20 @@
+"""python opening.py FISHDIR OUTDIR FROM TO [WxH] [PLAINDIR] : the way out of the black, 40.4 to 43.6 s. FISHDIR = square fisheye pictures of the utopia (equidistant, FOV degrees wide, same camera as the film), counted from the first light on (00000 = 40.4 s).
+The mouth of the hole is a ball that shows the whole other side, squeezed at its rim like in a glass ball; it grows until its rim leaves the picture and what is left is the plain view of the camera."""
+import numpy as np, cv2, sys, os, math
+FPS = float(os.environ.get("FPS", 30)); FOV = 230.; T0, T1 = 40.4, 43.6; LENS = 24.
+sm = lambda a, b, t: (lambda u: u * u * (3 - 2 * u))(min(max((t - a) / (b - a), 0.), 1.))
+def mouth(t): return 78. * (max(t - T0, 0.) / (T1 - T0)) ** 2.7 + .22 * sm(T0, T0 + .12, t)      # half angle of the mouth in degrees
+def frame(fish, t, W, Hh, lens=LENS, plain=None):
+    n = fish.shape[0]; f = lens / 36 * W; x, y = np.meshgrid(np.arange(W) - W / 2 + .5, np.arange(Hh) - Hh / 2 + .5); rr = np.hypot(x, y); th = np.degrees(np.arctan(rr / f)); w = mouth(t); u = np.clip(th / max(w, 1e-3), 0, 1); g = sm(18., 66., w); p = 1.7 + 6. * g; psi = th + (112. - w) * u ** p * (1 - g ** 3) if w < 112 else th; psi = np.where(th > w, 0, psi); r_ = psi / (FOV / 2) * (n / 2); k = r_ / np.maximum(rr, 1e-6)
+    im = cv2.remap(fish, (x * k + n / 2 - .5).astype("f4"), (y * k + n / 2 - .5).astype("f4"), cv2.INTER_AREA if w < 12 else cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE).astype("f4") / 255
+    if w < 14:      # so small that one pixel holds a lot of the picture: soften the source first
+        q = max(1, int(round(n / 2 * (112 / (FOV / 2)) / max(w / 45 * W / 2, 1) / 2))); s = cv2.resize(fish, (max(n // q, 8),) * 2, interpolation=cv2.INTER_AREA); m = s.shape[0]; im = cv2.remap(s, (x * k * m / n + m / 2 - .5).astype("f4"), (y * k * m / n + m / 2 - .5).astype("f4"), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE).astype("f4") / 255
+    if plain is not None:      # what the film camera itself sees is taken from its own picture, which is twice as sharp; soft border to the round one
+        pw, ph = plain.shape[1], plain.shape[0]; fp = lens / 36 * pw; kp = fp * np.tan(np.radians(np.minimum(psi, 80.))) / np.maximum(rr, 1e-6); X, Y = x * kp + pw / 2 - .5, y * kp + ph / 2 - .5; sh = np.minimum(np.minimum(X, pw - 1 - X), np.minimum(Y, ph - 1 - Y)); m_ = np.clip(sh / (pw * .02), 0, 1); m_ = (m_ * m_ * (3 - 2 * m_) * (psi < 78) * sm(20., 34., w))[..., None]
+        if t >= T1 - 1e-6: m_ = np.ones_like(m_)
+        im = im * (1 - m_) + cv2.remap(plain, X.astype("f4"), Y.astype("f4"), cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE).astype("f4") / 255 * m_
+    lin = np.clip(im, 0, 1) ** 2.2; col = (fish[::16, ::16].reshape(-1, 3).astype("f4") / 255) ** 2.2; c = col.mean(0); px = 1 / f * 57.3 * np.cos(np.radians(th)) ** 2; ins = np.clip((w - th) / np.maximum(px, 1e-3) + .5, 0, 1)[..., None]; e = np.maximum(th - w, 0); s0 = .10 + .06 * w; halo = (np.exp(-e / s0) * .30 + np.exp(-e / (s0 * 6 + .8)) * .05)[..., None] * c * (1 - sm(40, 74, w)); rim = np.exp(-((th - w * .992) / (.03 + .008 * w)) ** 2)[..., None] * (c * .8 + .1) * (.8 * (1 - sm(14, 50, w))); gain = 1 + 1.5 * (1 - sm(T0 + .3, T1 - .7, t)); o = lin * ins * gain + (halo + rim) * gain; o = np.where(o > .5, .5 + .5 * (1 - np.exp(-(o - .5) / .5)), o); mix = sm(T1 - 1.2, T1 - .2, t); o = o * (1 - mix) + (lin * ins) * mix; return (np.clip(o, 0, 1) ** (1 / 2.2) * 255 + .5).astype(np.uint8)
+if __name__ == "__main__":
+    A, B, a, b = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]); W, Hh = map(int, (sys.argv[5] if len(sys.argv) > 5 else "960x540").split("x")); P = sys.argv[6] if len(sys.argv) > 6 else None; os.makedirs(B, exist_ok=True)      # P = directory of the film camera's own pictures; both directories count from the first light on (film picture 1212 = 0000)
+    for i in range(a, b + 1):
+        j = i - round(T0 * FPS); F = cv2.imread(f"{A}/{j:05d}.jpg"); Q = cv2.imread(f"{P}/{j:05d}.jpg") if P else None; assert F is not None, j; cv2.imwrite(f"{B}/{i:04d}.jpg", frame(F, i / FPS, W, Hh, plain=Q), [cv2.IMWRITE_JPEG_QUALITY, 98])

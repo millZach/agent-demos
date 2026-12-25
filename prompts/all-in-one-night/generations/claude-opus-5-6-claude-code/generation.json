@@ -1,0 +1,68 @@
+{
+  "label": "Claude Opus 5.6 (Claude Code)",
+  "model": "claude-opus-5-6",
+  "harness": "claude-code",
+  "reasoning_effort": "xhigh",
+  "date": "2026-12-24",
+  "category": "video-blender",
+  "build_time_minutes": 570,
+  "hardware": "Rented Linux machine with eight NVIDIA GeForce RTX 5090 cards, shared with other projects. Blender 5.2.1 Cycles with OptiX",
+  "entry_html": "",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "stills/gingerbread.jpg",
+    "stills/workshop.jpg",
+    "stills/star.jpg",
+    "stills/tree.jpg",
+    "stills/ending.jpg"
+  ],
+  "media": [
+    {
+      "label": "Submarine (Blender, 6 MB)",
+      "path": "models/submarine.blend"
+    },
+    {
+      "label": "Harbour without its firs (Blender, 27 MB)",
+      "path": "models/harbour.blend"
+    },
+    {
+      "label": "Steam train (Blender, 4 MB)",
+      "path": "models/train.blend"
+    },
+    {
+      "label": "Balloons (Blender, 9 MB)",
+      "path": "models/balloon.blend"
+    },
+    {
+      "label": "Toy workshop with elves (Blender, 29 MB)",
+      "path": "models/workshop.blend"
+    },
+    {
+      "label": "Carousel with carved animals (Blender, 25 MB)",
+      "path": "models/carousel.blend"
+    },
+    {
+      "label": "Astronaut (Blender, 13 MB)",
+      "path": "models/astronaut.blend"
+    },
+    {
+      "label": "Glass star (Blender, 4 MB)",
+      "path": "models/star.blend"
+    },
+    {
+      "label": "Santa's coat, hat, sack and sleigh (Blender, 38 MB)",
+      "path": "models/sleigh_and_coat.blend"
+    }
+  ],
+  "source_links": [
+    {
+      "label": "Code for the worlds, tree, star, camera and final",
+      "url": "https://github.com/millZach/agent-demos/tree/main/prompts/all-in-one-night/generations/claude-opus-5-6-claude-code/source"
+    },
+    {
+      "label": "Sources and credits",
+      "url": "source/CREDITS.md"
+    }
+  ],
+  "notes": "One camera move of 60 seconds at 2560x1440: ten worlds in blown-glass globes, a star with a living room inside, then every light on a tree with 3,283 bulbs, and Santa's breath in the cold. Everything is one Blender scene, built and drawn by scripts. All music and sound effects were made with GPT-6.3 Astra."
+}

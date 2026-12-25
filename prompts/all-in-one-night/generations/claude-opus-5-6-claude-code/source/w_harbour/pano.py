@@ -1,0 +1,39 @@
+"""far fjord: a real landscape 12 km wide, drawn once into pano.png and projected flat on the back of the dome"""
+import sys; sys.path.insert(0, "/root/work/christmas/w_harbour"); from geo import *
+s = clean(); c = s.collection; n = 1500; x = np.linspace(-7000, 7000, n); y = np.linspace(600, 14000, n); X, Y = np.meshgrid(x, y, indexing="ij")
+def ridged(x, y, o=7, sd=3):
+    r = 0; a = 1; w = 1; t = 0
+    for k in range(o): v = 1 - np.abs(2 * noise(x * 2 ** k + 31 * k, y * 2 ** k + 7 * k, sd + k) - 1); v = v ** 2 * w; w = np.clip(v * 1.6, 0, 1); r = r + a * v; t += a; a *= .5
+    return r / t
+wx = X + 500 * (noise(X / 1500, Y / 1500, 50) - .5); wy = Y + 500 * (noise(X / 1500, Y / 1500, 51) - .5)
+R_ = ridged(wx / 1900, wy / 1900, 8); mid = 420 + 380 * np.sin(Y / 2900 + 1.1) + Y * .05 ; w = 820 + 60 * np.sin(Y / 900)                      # fjord winds away to the right of the middle
+side_ = np.abs(X - mid) - w; env = sm(0, 1000, side_) ** .75 * sm(2300, 4200, Y + .25 * np.abs(X - mid)); H = -25 + env * (150 + 1750 * R_) * (1 - .3 * sm(9000, 14000, Y)) + sm(-40, 160, side_) * sm(1500, 2600, Y) * 45 * fbm(X / 180, Y / 180, 5, 8)
+H += sm(11000, 13500, Y) * (500 + 1100 * ridged(X / 2000, Y / 2000, 6, 77))
+H += env * 150 * (ridged(X / 420, Y / 420, 5, 91) - .35) * sm(0, 300, side_)
+i, j = np.meshgrid(np.arange(n - 1), np.arange(n - 1), indexing="ij"); a = i * n + j; o = quads("land", np.stack([X, Y, H], -1).reshape(-1, 3), np.stack([a, a + n, a + n + 1, a + 1], -1).reshape(-1, 4), c)
+def haze(q, sh, dens, col): dist = q("CameraData").outputs[2]; f = q.math("SUBTRACT", 1.0, q.math("EXPONENT", q.math("MULTIPLY", dist, -dens))); return q("MixShader", None, Fac=f, i1=sh, i2=q("Emission", None, Color=col, Strength=1.0))
+HZ = (.0125, .024, .046)
+q = N("land"); g = q("NewGeometry"); P = g.outputs["Position"]; nz = q("SeparateXYZ", None, Vector=g.outputs["Normal"]).outputs[2]; z = q("SeparateXYZ", None, Vector=P).outputs[2]; n1 = q("TexNoise", None, Vector=P, Scale=.012, Detail=10, Roughness=.65).outputs[0]; n2 = q("TexNoise", None, Vector=P, Scale=.09, Detail=6, Roughness=.7).outputs[0]
+sn = q.ramp(q.math("ADD", nz, q.math("MULTIPLY", q.math("SUBTRACT", n1, .5), .55)), [(.44, 0.0), (.58, 1.0)]); wood = q.math("MULTIPLY", q.ramp(q.math("ADD", q.math("DIVIDE", z, 760.0), q.math("MULTIPLY", q.math("SUBTRACT", n1, .5), 1.1)), [(.30, 1.0), (.62, 0.0)]), q.ramp(n2, [(.42, 0.0), (.52, 1.0)]))
+col = q("Mix", dict(data_type="RGBA"), i0=sn, i6=(.035, .037, .042), i7=(.78, .82, .88)).outputs[2]; col = q("Mix", dict(data_type="RGBA"), i0=q.math("MULTIPLY", wood, .18), i6=col, i7=(.018, .024, .024)).outputs[2]
+o.data.materials.append(q.out(haze(q, q("BsdfDiffuse", None, Color=col, Normal=q("Bump", None, Height=n2, Strength=.6, Distance=9.0).outputs[0]), 1 / 11000., HZ)))
+q = N("sea"); f = q("TexNoise", None, Vector=q("Mapping", None, Vector=q("NewGeometry").outputs["Position"], Scale=(.004, .0015, 1)), Scale=3, Detail=8).outputs[0]
+sea = quads("sea", [[-9000, 50, 0], [9000, 50, 0], [9000, 16000, 0], [-9000, 16000, 0]], [[0, 1, 2, 3]], c, q.out(haze(q, q("BsdfPrincipled", None, Base_Color=q.ramp(f, [(.45, (.01, .02, .025)), (.56, (.45, .5, .56))]), Roughness=q.ramp(f, [(.45, .15), (.56, .8)])), 1 / 11000., HZ)))
+rt = np.random.default_rng(12); k_ = 560000; tx = rt.uniform(-4500, 4500, k_); ty = 2300 + 5200 * rt.random(k_) ** 1.5; ok = np.abs(tx) < ty * .56; tx, ty = tx[ok], ty[ok]; ix = np.clip(((tx + 7000) / 14000 * (n - 1)).astype(int), 0, n - 2); iy = np.clip(((ty - 600) / 13400 * (n - 1)).astype(int), 0, n - 2); fx = (tx + 7000) / 14000 * (n - 1) - ix; fy = (ty - 600) / 13400 * (n - 1) - iy; tz = H[ix, iy] * (1 - fx) * (1 - fy) + H[ix + 1, iy] * fx * (1 - fy) + H[ix, iy + 1] * (1 - fx) * fy + H[ix + 1, iy + 1] * fx * fy
+sl = np.hypot(H[ix + 1, iy] - H[ix, iy], H[ix, iy + 1] - H[ix, iy]) / 9.0; dn = fbm(tx / 260, ty / 260, 5, 44); ok = (tz > 6) & (sl < 1.15) & (rt.random(len(tx)) < sm(.40, .56, dn) * (1 - sm(260, 620, tz + 260 * (dn - .5)))); tx, ty, tz = tx[ok], ty[ok], tz[ok]; print("far trees", len(tx))
+sc_ = bpy.data.collections.new("far fir"); q = N("far fir"); g = q("NewGeometry"); nz_ = q("SeparateXYZ", None, Vector=g.outputs["Normal"]).outputs[2]; rn = q("ObjectInfo").outputs["Random"]; q.out(haze(q, q("BsdfDiffuse", None, Color=q("Mix", dict(data_type="RGBA"), i0=q.ramp(q.math("ADD", nz_, q.math("MULTIPLY", rn, .25)), [(.42, 0.0), (.60, 1.0)]), i6=(.012, .020, .018), i7=(.50, .55, .62)).outputs[2]), 1 / 11000., HZ))
+V, F = [], []; b_ = np.linspace(0, 2 * pi, 9, endpoint=False)
+for lo, hi, r0 in ((.10, .52, .20), (.32, .76, .155), (.56, 1.0, .11)): m0 = len(V); V += [(r0 * np.cos(q_) * (1 if m % 2 else .72), r0 * np.sin(q_) * (1 if m % 2 else .72), lo - (.03 if m % 2 else 0)) for m, q_ in enumerate(b_)] + [(0, 0, hi)]; F += [(m0 + m, m0 + (m + 1) % 9, m0 + 9) for m in range(9)]
+mesh("far fir 0", V, F, sc_, q.m, False); instancer("forest", np.stack([tx, ty, tz], -1), np.broadcast_to(np.eye(3), (len(tx), 3, 3)), rt.uniform(11, 21, len(tx)), np.zeros(len(tx)), sc_, c)
+fm = lambda st, cl: (lambda q: q.out(q("Emission", None, Color=cl, Strength=st)))(N("far lamp"))
+def hgt(px, py): return H[np.abs(x - px).argmin(), np.abs(y - py).argmin()]
+for px, py, r, st in [(-640, 3900, 6.5, 26), (-618, 3900, 3.5, 9), (1270, 5600, 6, 9)]: ball("farm", r, c, fm(st, (1, .55, .2)), 12, 8, (px, py, max(hgt(px, py), 5) + 9))
+moonlight(s); s.objects["moon key"].data.energy = 3.6; v = Vector((.80, -.10, .46)).normalized(); s.objects["moon key"].rotation_euler = v.to_track_quat("Z", "Y").to_euler()
+nt = s.world.node_tree; L = nt.links.new; bg = nt.nodes["Background"]; tc = nt.nodes.new("ShaderNodeTexCoord"); sp = nt.nodes.new("ShaderNodeSeparateXYZ"); L(tc.outputs["Generated"], sp.inputs[0]); rp = nt.nodes.new("ShaderNodeValToRGB"); L(sp.outputs[2], rp.inputs[0]); e = rp.color_ramp.elements; e[0].position = 0; e[0].color = (.020, .036, .064, 1); e[1].position = .62; e[1].color = (.0022, .0045, .012, 1); m = e.new(.2); m.color = (.0085, .0165, .034, 1); L(rp.outputs[0], bg.inputs[0])
+# stars as small discs far away, thinner near the horizon
+r2 = np.random.default_rng(5); k = 5200; az_ = r2.uniform(-.85, .85, k); el = r2.uniform(.10, .95, k); D = np.stack([np.sin(az_) * np.cos(el), np.cos(az_) * np.cos(el), np.sin(el)], -1) * 30000; mg = r2.pareto(1.6, k) * .3 + .25; ok_ = el > .30 + .12 * r2.random(k); D, mg, el = D[ok_], mg[ok_], el[ok_]; k = len(D); q = N("star"); q.out(q("Emission", None, Color=q("Attribute", dict(attribute_name="c")).outputs[0], Strength=1.0))
+sz = 6 + 7 * np.clip(mg, 0, 1.6); Rm = frames(D); T4 = np.array([[-1, -1, 0], [1, -1, 0], [1, 1, 0], [-1, 1, 0]], float); V = D[:, None] + np.einsum("nij,kj->nki", Rm, T4) * sz[:, None, None]; o = quads("stars", V.reshape(-1, 3), np.arange(4 * k).reshape(-1, 4), c, q.m)
+cc = np.stack([np.ones(k), r2.uniform(.75, 1, k), r2.uniform(.6, 1.2, k)], -1) * (np.clip(mg, 0, 5) * sm(.2, .5, el) * .16)[:, None]; o.data.attributes.new("c", "FLOAT_COLOR", "POINT").data.foreach_set("color", np.repeat(np.c_[cc, np.ones(k)], 4, 0).astype(np.float32).ravel())
+d = bpy.data.cameras.new("p"); d.lens_unit = "FOV"; d.angle = 2 * math.atan(1.375 * math.tan(math.radians(20.5))); d.clip_end = 90000; d.shift_y = .205 / 1.375; cam = bpy.data.objects.new("p", d); c.objects.link(cam); cam.location = (0, 0, 55); cam.rotation_euler = (pi / 2, 0, 0); s.camera = cam
+s.render.resolution_x = 2816; s.render.resolution_y = 2048; cycles(s, 96, False); s.view_settings.view_transform = "Raw"; s.view_settings.look = "None"; s.render.image_settings.file_format = "OPEN_EXR"; s.render.image_settings.color_depth = "16"; s.render.filepath = "/root/work/christmas/w_harbour/pano.exr"; bpy.ops.render.render(write_still=True)
+s.view_settings.view_transform = "AgX"; s.render.image_settings.file_format = "PNG"; im = bpy.data.images["Render Result"]; im.save_render("/root/work/christmas/w_harbour/tmp/pano.png")

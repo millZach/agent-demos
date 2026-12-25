@@ -1,0 +1,7 @@
+"""how near do the two people come to the trunk, for every direction and height, over all keys -> reach.npy (36 directions, 50 heights of 4 cm)"""
+import sys; sys.path[:0] = ["/root/work/christmas/common", "/root/work/christmas/star"]; from people import *
+s = clean(); c = coll("T"); Q.c = c; V, F, W, N0, ad, ch, C, PO, hd, isarm, sarm = cast(); nb = len(BN); T_ = np.full((36, 50), 9.0)
+pv, pf, pw = C["pyjamas"]; jv, jf, jw = C["jumper"]; tv, tf, tw = C["trousers"]; P = dressed("pyjamas", np.array([ch.skin(pv, pw, q[2], q[3]) for q in PO])); J_ = dressed("jumper", np.array([ad.skin(jv, jw, q[0], q[1]) for q in PO])); K_ = dressed("trousers", np.array([ad.skin(tv, tw, q[0], q[1]) for q in PO])); hm = np.where(W[:, [BN.index("hand.L"), BN.index("hand.R")]].sum(1) + W[:, nb:nb + 30].sum(1) > .5)[0]; ft = np.where(G(W, "foot") + W[:, -2:].sum(1) > .5)[0]; hdv = np.where(hd > .5)[0]
+for i in range(len(PO)):
+    p = PO[i]; X = np.concatenate([P[i], J_[i], K_[i], ad.skin(V[hm], W[hm], p[0], p[1]), ad.skin(V[ft], W[ft], p[0], p[1]), ch.skin(V[hdv], W[hdv], p[2], p[3])]) @ RZ.T + P0; d = X[:, :2] - TREE[:2]; r = np.hypot(d[:, 0], d[:, 1]); a = ((np.degrees(np.arctan2(d[:, 1], d[:, 0])) % 360) // 10).astype(int); z = np.clip(X[:, 2] / .04, 0, 49).astype(int); np.minimum.at(T_, (a, z), r)
+np.save(R0 + "reach.npy", T_); print("REACH nearest by height", [(round(k * .04, 2), round(float(T_[:, k].min()), 3), int(T_[:, k].argmin()) * 10) for k in range(0, 50, 3)])

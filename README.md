@@ -12,6 +12,7 @@ Built and deployed automatically via GitHub Actions on every push to `main`. Int
 <!-- CATALOG:START -->
 | Prompt | What it tests / builds | Generations | Live Demo |
 |---|---|---:|---|
+| [All in One Night](prompts/all-in-one-night/) | A 60-second Christmas film in Blender: one unbroken climb up a giant fir where every ornament holds a living world, to a glass star with a family inside. | 1 | [View Demo](https://millzach.github.io/agent-demos/prompts/all-in-one-night/) |
 | [Anime Remake](prompts/anime-remake/) | A 41-second anime duel in Blender: a young fighter tests himself against a masked master on a mirror lake. A remake of an earlier short, with new characters, movement and world. | 1 | [View Demo](https://millzach.github.io/agent-demos/prompts/anime-remake/) |
 | [Ash at the Dyehouse Drawing](prompts/ash-at-the-dyehouse-drawing/) | 4K procedural JavaScript dry-media canvas drawing set inside a sunlit dyehouse. | 1 | [View Demo](https://millzach.github.io/agent-demos/prompts/ash-at-the-dyehouse-drawing/) |
 | [Lamborghini Aventador Black Studio](prompts/aventador-black-studio/) | 25-second procedural Blender film showcasing a Lamborghini Aventador in a moody black studio with engine audio. | 1 | [View Demo](https://millzach.github.io/agent-demos/prompts/aventador-black-studio/) |

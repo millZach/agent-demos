@@ -1,0 +1,13 @@
+// The page as a person uses it: node tour.mjs dist out part [width height]. Presses the colour button, drags the cell round, travels to a view, and takes a picture at every step
+import { chromium } from 'playwright-core'; import http from 'http'; import fs from 'fs'; import path from 'path';
+const [dist, out, part, W = '1280', H = '720'] = process.argv.slice(2); fs.mkdirSync(out, { recursive: true });
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json' };
+const srv = http.createServer((q, r) => { const f = path.join(dist, decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html')); fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' }); r.end(d); }); }).listen(0);
+const b = await chromium.launch({ executablePath: '/root/.cache/ms-playwright/chromium-1260/chrome-linux64/chrome', headless: true, args: ['--no-sandbox', '--headless=new', '--use-angle=vulkan', '--ignore-gpu-blocklist'] });
+const phone = +W < 700, p = await b.newPage({ viewport: { width: +W, height: +H }, deviceScaleFactor: phone ? 2 : 1, isMobile: phone, hasTouch: phone }); p.on('pageerror', (e) => console.log('page error:', e.message.slice(0, 300))); p.on('console', (m) => { if (m.type() === 'error') console.log('error:', m.text().slice(0, 300)); });
+await p.goto(`http://localhost:${srv.address().port}/?dpr=1&webgl&fps&part=${part}`); await p.waitForFunction('window.ready', null, { timeout: 30000 }); await p.waitForTimeout(500); let n = 0;
+const shot = async () => p.screenshot({ path: `${out}/${part}_${W}_${String(n++).padStart(2, '0')}.jpg`, type: 'jpeg', quality: 86 }), press = (t) => p.getByRole('button', { name: t, exact: true }).click();
+await shot(); await press('Realistic colors'); await p.waitForTimeout(250); await shot(); await p.waitForTimeout(1000); await shot(); await press('Realistic colors'); await p.waitForTimeout(1200); await shot();
+if (!phone) { await p.mouse.move(+W * 0.75, +H * 0.45); await p.mouse.down(); for (let i = 0; i < 24; i++) { await p.mouse.move(+W * (0.75 - i * 0.02), +H * 0.45); await p.waitForTimeout(16); if (i % 8 === 7) await shot(); } await p.mouse.up(); await p.waitForTimeout(2500); await shot(); }
+const views = await p.evaluate('[...document.querySelectorAll("#views button")].map((b) => b.textContent)'); await press(views[2] || views[1]); for (let i = 0; i < 6; i++) { await p.waitForTimeout(480); await shot(); } await p.waitForTimeout(1200); await shot();
+console.log(part, W, n, 'pictures', await p.evaluate('document.getElementById("fps").textContent'), 'wide', await p.evaluate('document.documentElement.scrollWidth')); await b.close(); srv.close();

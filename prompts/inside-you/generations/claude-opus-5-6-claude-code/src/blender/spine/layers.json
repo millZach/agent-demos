@@ -1,0 +1,390 @@
+{
+ "nm_per_unit": 100,
+ "layers": [
+  {
+   "name": "glia_membrane",
+   "cap": "membrane",
+   "colour": [
+    0.7,
+    0.64,
+    0.54
+   ],
+   "em_grey": 0.22,
+   "cap_order": 9,
+   "group": "Bergmann glia"
+  },
+  {
+   "name": "glia_cytosol",
+   "cap": "filling",
+   "colour": [
+    0.62,
+    0.57,
+    0.49
+   ],
+   "em_grey": 0.8,
+   "cap_order": 1,
+   "group": "Bergmann glia"
+  },
+  {
+   "name": "axon_membrane",
+   "cap": "membrane",
+   "colour": [
+    0.36,
+    0.35,
+    0.33
+   ],
+   "em_grey": 0.18,
+   "cap_order": 9,
+   "group": "parallel fibre"
+  },
+  {
+   "name": "axon_cytosol",
+   "cap": "filling",
+   "colour": [
+    0.33,
+    0.32,
+    0.3
+   ],
+   "em_grey": 0.7,
+   "cap_order": 1,
+   "group": "parallel fibre"
+  },
+  {
+   "name": "release_zone",
+   "cap": "solid",
+   "colour": [
+    0.2,
+    0.105,
+    0.075
+   ],
+   "em_grey": 0.12,
+   "cap_order": 8,
+   "group": "parallel fibre"
+  },
+  {
+   "name": "neuron_membrane",
+   "cap": "membrane",
+   "colour": [
+    0.62,
+    0.52,
+    0.39
+   ],
+   "em_grey": 0.18,
+   "cap_order": 9,
+   "group": "Purkinje neuron"
+  },
+  {
+   "name": "neuron_cytosol",
+   "cap": "filling",
+   "colour": [
+    0.5,
+    0.335,
+    0.285
+   ],
+   "em_grey": 0.68,
+   "cap_order": 1,
+   "group": "Purkinje neuron"
+  },
+  {
+   "name": "psd",
+   "cap": "solid",
+   "colour": [
+    0.2,
+    0.105,
+    0.075
+   ],
+   "em_grey": 0.1,
+   "cap_order": 8,
+   "group": "Purkinje neuron"
+  },
+  {
+   "name": "er_membrane",
+   "cap": "membrane",
+   "colour": [
+    0.44,
+    0.285,
+    0.145
+   ],
+   "em_grey": 0.25,
+   "cap_order": 7,
+   "group": "smooth ER"
+  },
+  {
+   "name": "er_lumen",
+   "cap": "filling",
+   "colour": [
+    0.5,
+    0.36,
+    0.2
+   ],
+   "em_grey": 0.82,
+   "cap_order": 2,
+   "group": "smooth ER"
+  },
+  {
+   "name": "mito_outer",
+   "cap": "membrane",
+   "colour": [
+    0.26,
+    0.14,
+    0.1
+   ],
+   "em_grey": 0.22,
+   "cap_order": 7,
+   "group": "mitochondria (simple)"
+  },
+  {
+   "name": "mito_inner",
+   "cap": "membrane",
+   "colour": [
+    0.2,
+    0.105,
+    0.075
+   ],
+   "em_grey": 0.22,
+   "cap_order": 6,
+   "group": "mitochondria (simple)"
+  },
+  {
+   "name": "mito_matrix",
+   "cap": "filling",
+   "colour": [
+    0.24,
+    0.13,
+    0.095
+   ],
+   "em_grey": 0.45,
+   "cap_order": 3,
+   "group": "mitochondria (simple)"
+  },
+  {
+   "name": "microtubules",
+   "cap": "solid",
+   "colour": [
+    0.7,
+    0.64,
+    0.54
+   ],
+   "em_grey": 0.3,
+   "cap_order": 7,
+   "group": "microtubules"
+  }
+ ],
+ "instances": [
+  {
+   "name": "vesicles",
+   "mesh": "vesicle",
+   "file": "vesicles",
+   "colour": [
+    0.66,
+    0.6,
+    0.5
+   ],
+   "em_grey": 0.18,
+   "inside_grey": 0.74,
+   "spin": true,
+   "shake": 0.012,
+   "group": "parallel fibre",
+   "size_nm": 40.9,
+   "docked_first": 8
+  },
+  {
+   "name": "ampa_receptors",
+   "mesh": "ampar",
+   "file": "ampa_receptors",
+   "colour": [
+    0.44,
+    0.285,
+    0.145
+   ],
+   "em_grey": 0.38,
+   "spin": false,
+   "shake": 0.004,
+   "group": "Purkinje neuron",
+   "credit": "PDB 5WEO"
+  },
+  {
+   "name": "bridges",
+   "mesh": "glud2",
+   "file": "bridges",
+   "colour": [
+    0.36,
+    0.35,
+    0.33
+   ],
+   "em_grey": 0.4,
+   "spin": false,
+   "shake": 0.003,
+   "group": "Purkinje neuron",
+   "credit": "PDB 6LU9 and 5KC5"
+  },
+  {
+   "name": "calcium_channels",
+   "mesh": "cav21",
+   "file": "calcium_channels",
+   "colour": [
+    0.3,
+    0.16,
+    0.12
+   ],
+   "em_grey": 0.38,
+   "spin": false,
+   "shake": 0.003,
+   "group": "parallel fibre",
+   "credit": "PDB 8X90"
+  },
+  {
+   "name": "transporters",
+   "mesh": "eaat",
+   "file": "transporters",
+   "colour": [
+    0.55,
+    0.47,
+    0.36
+   ],
+   "em_grey": 0.35,
+   "spin": false,
+   "shake": 0.004,
+   "group": "Purkinje neuron",
+   "credit": "PDB 8CTC"
+  },
+  {
+   "name": "actin",
+   "mesh": "actin",
+   "file": "actin",
+   "colour": [
+    0.62,
+    0.56,
+    0.47
+   ],
+   "em_grey": 0.42,
+   "spin": false,
+   "shake": 0.004,
+   "group": "Purkinje neuron",
+   "credit": "PDB 6BNO"
+  },
+  {
+   "name": "camkii",
+   "mesh": "camkii",
+   "file": "camkii",
+   "colour": [
+    0.44,
+    0.285,
+    0.145
+   ],
+   "em_grey": 0.45,
+   "spin": true,
+   "shake": 0.012,
+   "group": "proteins",
+   "credit": "PDB 5U6Y"
+  },
+  {
+   "name": "ribosomes",
+   "mesh": "ribosome",
+   "file": "ribosomes",
+   "colour": [
+    0.3,
+    0.27,
+    0.24
+   ],
+   "em_grey": 0.15,
+   "spin": true,
+   "shake": 0.01,
+   "group": "Purkinje neuron",
+   "credit": "PDB 4UG0"
+  },
+  {
+   "name": "aldolase",
+   "mesh": "aldolase",
+   "file": "aldolase",
+   "colour": [
+    0.36,
+    0.33,
+    0.3
+   ],
+   "em_grey": 0.52,
+   "spin": true,
+   "shake": 0.02,
+   "group": "proteins",
+   "credit": "PDB 1XFB"
+  },
+  {
+   "name": "calbindin",
+   "mesh": "calbindin",
+   "file": "calbindin",
+   "colour": [
+    0.52,
+    0.43,
+    0.32
+   ],
+   "em_grey": 0.56,
+   "spin": true,
+   "shake": 0.028,
+   "group": "proteins",
+   "credit": "PDB 2G9B"
+  }
+ ],
+ "views": [
+  {
+   "name": "whole",
+   "position": [
+    58,
+    -40,
+    26
+   ],
+   "target": [
+    0,
+    0,
+    4.5
+   ],
+   "fov": 38
+  },
+  {
+   "name": "synapse",
+   "position": [
+    24,
+    -19,
+    19
+   ],
+   "target": [
+    0,
+    0,
+    14.5
+   ],
+   "fov": 34
+  },
+  {
+   "name": "cut",
+   "position": [
+    46,
+    -9,
+    12
+   ],
+   "target": [
+    0,
+    0,
+    10.5
+   ],
+   "fov": 34,
+   "cut": {
+    "point": [
+     0,
+     0,
+     0
+    ],
+    "normal": [
+     1,
+     0,
+     0
+    ]
+   }
+  }
+ ],
+ "notes": [
+  "Fillings are solid bodies that also run through the organelles inside them. Draw cap faces in cap_order, low numbers first.",
+  "The flat ends of dendrite and fibre are where the piece stops, not real ends.",
+  "vesicles: the first 8 are the docked ones.",
+  "The cytosol holds about one protein in 30 of the real number; see facts.md."
+ ],
+ "slice_nm": 50
+}

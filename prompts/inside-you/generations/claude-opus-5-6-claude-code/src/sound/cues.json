@@ -1,0 +1,164 @@
+{
+  "sample_rate_hz": 48000,
+  "channels": 2,
+  "length_s": 26.25,
+  "frames": 1260000,
+  "source": "Sound",
+  "tempo_bpm": 96,
+  "time_signature": "4/4",
+  "pickup_beats": 2,
+  "notes": "Choose one music file at unity, then sum every event at its start_s and gain_db. Fades are half-cosine amplitude ramps including both endpoints. Music and internal gain changes are printed. sync_s marks a picture target inside a sound. Round times to the nearest sample frame.",
+  "music": [
+    {
+      "file": "music_A.wav",
+      "start_s": 0,
+      "duration_s": 26.25,
+      "gain_db": 0,
+      "fade_in_s": 0,
+      "fade_out_s": 0
+    },
+    {
+      "file": "music_B.wav",
+      "start_s": 0,
+      "duration_s": 26.25,
+      "gain_db": 0,
+      "fade_in_s": 0,
+      "fade_out_s": 0
+    }
+  ],
+  "cues": [
+    {
+      "file": "fluid.wav",
+      "start_s": 0,
+      "duration_s": 26.25,
+      "gain_db": -17,
+      "fade_in_s": 0.028,
+      "fade_out_s": 0.52,
+      "action": "Water around the fan, receding in both rests"
+    },
+    {
+      "file": "dive_v2.wav",
+      "start_s": 1.25,
+      "duration_s": 2.75,
+      "gain_db": -12,
+      "fade_in_s": 0.21,
+      "fade_out_s": 0.43,
+      "action": "Rush through the branches, crest at frame 62",
+      "sync_s": 2.583333333
+    },
+    {
+      "file": "section_1.wav",
+      "start_s": 5.35,
+      "duration_s": 1.2,
+      "gain_db": -14,
+      "fade_in_s": 0.14,
+      "fade_out_s": 0.2,
+      "action": "Glass across the nerve ending",
+      "sync_s": 5.95
+    },
+    {
+      "file": "fusion.wav",
+      "start_s": 8.7,
+      "duration_s": 0.58,
+      "gain_db": -19.5,
+      "fade_in_s": 0.023,
+      "fade_out_s": 0.18,
+      "action": "Membranes meet and release",
+      "sync_s": 8.75
+    },
+    {
+      "file": "grains.wav",
+      "start_s": 8.81,
+      "duration_s": 1.39,
+      "gain_db": -13,
+      "fade_in_s": 0.033,
+      "fade_out_s": 0.15,
+      "action": "Messenger spreads into the gap"
+    },
+    {
+      "file": "gate.wav",
+      "start_s": 11.46,
+      "duration_s": 0.39,
+      "gain_db": -12,
+      "fade_in_s": 0.014,
+      "fade_out_s": 0.125,
+      "action": "Receptor opens",
+      "sync_s": 11.5
+    },
+    {
+      "file": "ions.wav",
+      "start_s": 11.56,
+      "duration_s": 2.44,
+      "gain_db": -12.5,
+      "fade_in_s": 0.064,
+      "fade_out_s": 0.22,
+      "action": "Fine grain passes through the open gate"
+    },
+    {
+      "file": "draw_back.wav",
+      "start_s": 13.2,
+      "duration_s": 2.3,
+      "gain_db": -13,
+      "fade_in_s": 0.2,
+      "fade_out_s": 0.31,
+      "action": "Pull back down the neck"
+    },
+    {
+      "file": "section_2_v2.wav",
+      "start_s": 15.6,
+      "duration_s": 2.3,
+      "gain_db": -14,
+      "fade_in_s": 0.32,
+      "fade_out_s": 0.42,
+      "action": "Longer, softer slide as the branch opens",
+      "sync_s": 16.75
+    },
+    {
+      "file": "section_3.wav",
+      "start_s": 18.55,
+      "duration_s": 1.2,
+      "gain_db": -21.5,
+      "fade_in_s": 0.17,
+      "fade_out_s": 0.22,
+      "action": "Close slide, giving way to grey",
+      "sync_s": 19.15
+    },
+    {
+      "file": "silk.wav",
+      "start_s": 22.5,
+      "duration_s": 3.75,
+      "gain_db": -18,
+      "fade_in_s": 0.24,
+      "fade_out_s": 0.35,
+      "action": "Faint friction along the ridge"
+    },
+    {
+      "file": "ticks.wav",
+      "start_s": 22.5,
+      "duration_s": 3.75,
+      "gain_db": -14,
+      "fade_in_s": 0.08,
+      "fade_out_s": 0.25,
+      "action": "Scattered neighbouring shaft movements"
+    },
+    {
+      "file": "step.wav",
+      "start_s": 23.708,
+      "duration_s": 0.32,
+      "gain_db": -13,
+      "fade_in_s": 0.012,
+      "fade_out_s": 0.15,
+      "action": "One shaft in profile",
+      "sync_s": 23.75
+    }
+  ],
+  "version": 2,
+  "mix_files": [
+    "mix_A2.wav",
+    "mix_B2.wav"
+  ],
+  "revision": {
+    "Version 2": "Picture check at 24 fps. Dive now peaks on frame 62. The second slide runs 15.60–17.90 s, peaks at 16.75 s and is 2 dB softer. Fusion is 3 dB softer and the foreground step is 2 dB softer. Music timing is unchanged.",
+    "previous": "cues_v1.json"
+  }
+}

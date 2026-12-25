@@ -1,0 +1,51 @@
+{
+  "label": "Claude Opus 5.6 (Claude Code)",
+  "model": "claude-opus-5-6",
+  "harness": "claude-code",
+  "reasoning_effort": "xhigh",
+  "date": "2026-12-25",
+  "category": "3d-webgl",
+  "build_time_minutes": 846,
+  "hardware": "Rented Linux machine with eight NVIDIA GeForce RTX 5090 cards, shared with other projects. Blender 5.2.1 Cycles with OptiX, Three.js r188",
+  "entry_html": "",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "stills/neuron.jpg",
+    "stills/branch.jpg",
+    "stills/connection.jpg",
+    "stills/release.jpg",
+    "stills/membrane.jpg",
+    "stills/mitochondrion.jpg",
+    "stills/microscope.jpg",
+    "stills/motors.jpg"
+  ],
+  "media": [
+    {
+      "label": "Purkinje neuron (Blender, 65 MB)",
+      "path": "models/purkinje-neuron.blend"
+    },
+    {
+      "label": "Connection between two cells (Blender, 86 MB)",
+      "path": "models/synapse.blend"
+    },
+    {
+      "label": "Outer membrane with receptors (Blender, 74 MB)",
+      "path": "models/membrane.blend"
+    },
+    {
+      "label": "Mitochondrion, cut open (Blender, 58 MB)",
+      "path": "models/mitochondrion.blend"
+    }
+  ],
+  "source_links": [
+    {
+      "label": "Code for the models, the film and the viewer",
+      "url": "https://github.com/millZach/agent-demos/tree/main/prompts/inside-you/generations/claude-opus-5-6-claude-code/src"
+    },
+    {
+      "label": "Fact sheets with sources",
+      "url": "https://github.com/millZach/agent-demos/tree/main/prompts/inside-you/generations/claude-opus-5-6-claude-code/src/facts"
+    }
+  ],
+  "notes": "One Purkinje neuron, modelled from published measurements: 60.7 mm of branches with about 376,000 bumps, one connection with its vesicles, a patch of membrane built from single fat molecules, and a dividing mitochondrion with its turning motors. A browser viewer cuts all of it open live and turns any cut into a microscope picture. A film of 26 seconds at 2560x1440 flies through it in one move. Made in code with Blender Cycles and Three.js; music and sounds by Astra 6.3. The working signals and six more cells are still to come."
+}

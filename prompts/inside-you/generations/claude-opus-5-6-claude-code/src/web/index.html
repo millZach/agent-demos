@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Inside You</title><link rel="icon" href="data:,">
+<style>
+:root{--t:max(16px,1.65vh);--ink:#e9dfd0;--dim:#a99c8a;--pane:rgba(20,16,13,.72)}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#0b0908;color:var(--ink);font:400 var(--t)/1.4 "Segoe UI",system-ui,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#left{position:fixed;left:2.4vh;top:2vh;display:flex;flex-direction:column;gap:1.6vh;align-items:flex-start;pointer-events:none}#left>*,#low>*{pointer-events:auto}
+#line{max-width:min(46ch,88vw);text-shadow:0 1px 6px #000;background:rgba(11,9,8,.45);border-radius:.5em;padding:.5em .9em}#line b{display:block;font-weight:600;font-size:1.35em}
+#views{display:flex;flex-direction:column;gap:.8vh;align-items:flex-start}#low{position:fixed;left:2.4vh;bottom:2.4vh;right:22vh;display:flex;flex-direction:column;gap:1.4vh;pointer-events:none}
+#parts,#tools{display:flex;gap:1vh;flex-wrap:wrap;align-items:center}
+button,label{font:inherit;color:var(--ink);background:var(--pane);border:1px solid rgba(233,223,208,.18);border-radius:.5em;padding:.45em .9em;min-height:2.6em;cursor:pointer;display:flex;align-items:center;gap:.7em}
+button[aria-pressed=true]{background:#e9dfd0;color:#17120e}button:focus-visible,input:focus-visible{outline:2px solid #e9dfd0;outline-offset:2px}
+input[type=range]{accent-color:#c99a62;width:16vh}#scale{position:fixed;right:3vh;bottom:3vh;text-align:right;text-shadow:0 1px 6px #000}#scale i{display:block;height:3px;background:var(--ink);margin:.35em 0 0 auto}
+label[hidden]{display:none}#fps{position:fixed;right:3vh;top:2.6vh;color:var(--dim)}
+@media(max-width:700px),(max-height:620px){#views{flex-direction:row;flex-wrap:wrap}#line{font-size:.92em}button,label{padding:.3em .6em;min-height:2.3em}input[type=range]{width:min(26vw,16vh)}}
+@media(max-width:700px){#low{right:2.4vh}#scale{display:none}#tools,#parts{display:grid;grid-template-columns:1fr 1fr;gap:.45em}#tools label{display:flex;align-items:center;justify-content:space-between;gap:.6em;margin:0}#tools button,#parts button{margin:0}input[type=range]{width:auto;flex:1;min-width:0;max-width:24vw}#fps{top:auto;bottom:.2vh;left:2.4vh;font-size:.7em}}
+</style></head><body><canvas id="c"></canvas><div id="left"><div id="line" aria-live="polite"></div><div id="views"></div></div><div id="low"><div id="tools"></div><nav id="parts"></nav></div><div id="scale"></div><div id="fps" hidden></div>
+<script type="module" src="main.js"></script></body></html>

@@ -1,0 +1,12 @@
+numpy
+scipy
+scikit-image
+trimesh
+pillow
+numba==0.68.1
+gemmi==0.7.5
+meshoptimizer
+mapbox_earcut
+shapely
+manifold3d==4.0.0
+fast-simplification

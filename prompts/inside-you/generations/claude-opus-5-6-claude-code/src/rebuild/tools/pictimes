@@ -1,0 +1,3 @@
+#!/bin/sh
+# pictimes <from s> <to s> <0|1>: picture times at 60 a second, 0 = every second picture (30 a second), 1 = the ones between
+python3 -c "import sys; a, b, o = float(sys.argv[1]), float(sys.argv[2]), int(sys.argv[3]); print(*[k/60 for k in range(int(a*60//2*2)+o, int(b*60)+3, 2)])" "$@"

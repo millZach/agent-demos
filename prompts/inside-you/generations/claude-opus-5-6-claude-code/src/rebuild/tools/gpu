@@ -1,0 +1,4 @@
+#!/bin/bash
+# stand-in for the old machine's queue for cards. gpu --status: the free memory; gpu <command ...>: runs it on the card with the most free video memory
+if [ "$1" = --status ]; then awk '/MemAvailable/{printf "free memory %d GB\n", $2/1048576}' /proc/meminfo; exit; fi
+exec 9> /tmp/insideyou_gpu.lock; flock 9; c=$(nvidia-smi --query-gpu=index,memory.free --format=csv,noheader,nounits | sort -t, -k2 -nr | head -1 | cut -d, -f1); export CUDA_VISIBLE_DEVICES=$c; ( sleep 25 ) & exec 9>&-; exec "$@"

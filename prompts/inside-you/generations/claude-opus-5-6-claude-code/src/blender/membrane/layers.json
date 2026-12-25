@@ -1,0 +1,523 @@
+{
+ "nm_per_unit": 100,
+ "slice_nm": 50,
+ "layers": [
+  {
+   "name": "outer_leaflet",
+   "cap": "solid",
+   "colour": [
+    0.62,
+    0.52,
+    0.39
+   ],
+   "em_grey": 0.22,
+   "cap_order": 5,
+   "group": "membrane"
+  },
+  {
+   "name": "inner_leaflet",
+   "cap": "solid",
+   "colour": [
+    0.44,
+    0.3,
+    0.17
+   ],
+   "em_grey": 0.24,
+   "cap_order": 5,
+   "group": "membrane"
+  }
+ ],
+ "instances": [
+  {
+   "name": "head_pc",
+   "mesh": "head_pc",
+   "file": "head_pc",
+   "colour": [
+    0.52,
+    0.44,
+    0.33
+   ],
+   "em_grey": 0.2,
+   "spin": false,
+   "shake": 0.0012,
+   "group": "lipids"
+  },
+  {
+   "name": "head_pe",
+   "mesh": "head_pe",
+   "file": "head_pe",
+   "colour": [
+    0.4,
+    0.38,
+    0.35
+   ],
+   "em_grey": 0.2,
+   "spin": false,
+   "shake": 0.0012,
+   "group": "lipids"
+  },
+  {
+   "name": "head_ps",
+   "mesh": "head_ps",
+   "file": "head_ps",
+   "colour": [
+    0.46,
+    0.32,
+    0.27
+   ],
+   "em_grey": 0.2,
+   "spin": false,
+   "shake": 0.0012,
+   "group": "lipids"
+  },
+  {
+   "name": "head_sm",
+   "mesh": "head_sm",
+   "file": "head_sm",
+   "colour": [
+    0.6,
+    0.5,
+    0.38
+   ],
+   "em_grey": 0.2,
+   "spin": false,
+   "shake": 0.0012,
+   "group": "lipids"
+  },
+  {
+   "name": "head_pip",
+   "mesh": "head_pip",
+   "file": "head_pip",
+   "colour": [
+    0.44,
+    0.285,
+    0.145
+   ],
+   "em_grey": 0.2,
+   "spin": false,
+   "shake": 0.0012,
+   "group": "lipids"
+  },
+  {
+   "name": "head_gm1",
+   "mesh": "head_gm1",
+   "file": "head_gm1",
+   "colour": [
+    0.62,
+    0.57,
+    0.48
+   ],
+   "em_grey": 0.2,
+   "spin": false,
+   "shake": 0.0012,
+   "group": "lipids"
+  },
+  {
+   "name": "cholesterol",
+   "mesh": "cholesterol",
+   "file": "cholesterol",
+   "colour": [
+    0.27,
+    0.26,
+    0.24
+   ],
+   "em_grey": 0.55,
+   "spin": false,
+   "shake": 0.0012,
+   "group": "lipids"
+  },
+  {
+   "name": "tail_1",
+   "mesh": "tail_1",
+   "file": "tail_1",
+   "colour": [
+    0.42,
+    0.27,
+    0.135
+   ],
+   "em_grey": 0.55,
+   "spin": false,
+   "shake": 0.0012,
+   "group": "lipids"
+  },
+  {
+   "name": "tail_2",
+   "mesh": "tail_2",
+   "file": "tail_2",
+   "colour": [
+    0.42,
+    0.27,
+    0.135
+   ],
+   "em_grey": 0.55,
+   "spin": false,
+   "shake": 0.0012,
+   "group": "lipids"
+  },
+  {
+   "name": "tail_3",
+   "mesh": "tail_3",
+   "file": "tail_3",
+   "colour": [
+    0.42,
+    0.27,
+    0.135
+   ],
+   "em_grey": 0.55,
+   "spin": false,
+   "shake": 0.0012,
+   "group": "lipids"
+  },
+  {
+   "name": "tail_4",
+   "mesh": "tail_4",
+   "file": "tail_4",
+   "colour": [
+    0.42,
+    0.27,
+    0.135
+   ],
+   "em_grey": 0.55,
+   "spin": false,
+   "shake": 0.0012,
+   "group": "lipids"
+  },
+  {
+   "name": "tail_5",
+   "mesh": "tail_5",
+   "file": "tail_5",
+   "colour": [
+    0.42,
+    0.27,
+    0.135
+   ],
+   "em_grey": 0.55,
+   "spin": false,
+   "shake": 0.0012,
+   "group": "lipids"
+  },
+  {
+   "name": "nav16",
+   "mesh": "nav16",
+   "file": "nav16",
+   "colour": [
+    0.33,
+    0.21,
+    0.18
+   ],
+   "em_grey": 0.3,
+   "spin": false,
+   "shake": 0.0015,
+   "group": "proteins",
+   "credit": "PDB 8GZ1"
+  },
+  {
+   "name": "cav21",
+   "mesh": "cav21",
+   "file": "cav21",
+   "colour": [
+    0.32,
+    0.17,
+    0.12
+   ],
+   "em_grey": 0.3,
+   "spin": false,
+   "shake": 0.0015,
+   "group": "proteins",
+   "credit": "PDB 8X90"
+  },
+  {
+   "name": "bk_open",
+   "mesh": "bk_open",
+   "file": "bk_open",
+   "colour": [
+    0.48,
+    0.32,
+    0.27
+   ],
+   "em_grey": 0.3,
+   "spin": false,
+   "shake": 0.0015,
+   "group": "proteins",
+   "credit": "PDB 6V38"
+  },
+  {
+   "name": "pump_na",
+   "mesh": "pump_na",
+   "file": "pump_na",
+   "colour": [
+    0.32,
+    0.31,
+    0.29
+   ],
+   "em_grey": 0.3,
+   "spin": false,
+   "shake": 0.0015,
+   "group": "proteins",
+   "credit": "PDB 7E1Z"
+  },
+  {
+   "name": "pump_k",
+   "mesh": "pump_k",
+   "file": "pump_k",
+   "colour": [
+    0.27,
+    0.26,
+    0.245
+   ],
+   "em_grey": 0.3,
+   "spin": false,
+   "shake": 0.0015,
+   "group": "proteins",
+   "credit": "PDB 7E20"
+  },
+  {
+   "name": "ampar_open",
+   "mesh": "ampar_open",
+   "file": "ampar_open",
+   "colour": [
+    0.44,
+    0.285,
+    0.145
+   ],
+   "em_grey": 0.3,
+   "spin": false,
+   "shake": 0.0015,
+   "group": "proteins",
+   "credit": "PDB 5WEO"
+  },
+  {
+   "name": "eaat",
+   "mesh": "eaat",
+   "file": "eaat",
+   "colour": [
+    0.42,
+    0.385,
+    0.32
+   ],
+   "em_grey": 0.3,
+   "spin": false,
+   "shake": 0.0015,
+   "group": "proteins",
+   "credit": "PDB 8CTC"
+  },
+  {
+   "name": "gabaa",
+   "mesh": "gabaa",
+   "file": "gabaa",
+   "colour": [
+    0.38,
+    0.21,
+    0.15
+   ],
+   "em_grey": 0.3,
+   "spin": false,
+   "shake": 0.0015,
+   "group": "proteins",
+   "credit": "PDB 6HUO"
+  },
+  {
+   "name": "mglur1",
+   "mesh": "mglur1",
+   "file": "mglur1",
+   "colour": [
+    0.22,
+    0.215,
+    0.2
+   ],
+   "em_grey": 0.3,
+   "spin": false,
+   "shake": 0.0015,
+   "group": "proteins",
+   "credit": "PDB 7DGE"
+  },
+  {
+   "name": "pmca",
+   "mesh": "pmca",
+   "file": "pmca",
+   "colour": [
+    0.42,
+    0.28,
+    0.235
+   ],
+   "em_grey": 0.3,
+   "spin": false,
+   "shake": 0.0015,
+   "group": "proteins",
+   "credit": "PDB 6A69"
+  },
+  {
+   "name": "glycan_1",
+   "mesh": "glycan_1",
+   "file": "glycan_1",
+   "colour": [
+    0.62,
+    0.57,
+    0.47
+   ],
+   "em_grey": 0.45,
+   "spin": false,
+   "shake": 0.003,
+   "group": "sugar chains",
+   "credit": "modelled"
+  },
+  {
+   "name": "glycan_2",
+   "mesh": "glycan_2",
+   "file": "glycan_2",
+   "colour": [
+    0.62,
+    0.57,
+    0.47
+   ],
+   "em_grey": 0.45,
+   "spin": false,
+   "shake": 0.003,
+   "group": "sugar chains",
+   "credit": "modelled"
+  },
+  {
+   "name": "glycan_3",
+   "mesh": "glycan_3",
+   "file": "glycan_3",
+   "colour": [
+    0.62,
+    0.57,
+    0.47
+   ],
+   "em_grey": 0.45,
+   "spin": false,
+   "shake": 0.003,
+   "group": "sugar chains",
+   "credit": "modelled"
+  },
+  {
+   "name": "spectrin",
+   "mesh": "spectrin",
+   "file": "spectrin",
+   "colour": [
+    0.32,
+    0.31,
+    0.29
+   ],
+   "em_grey": 0.45,
+   "spin": false,
+   "shake": 0.003,
+   "group": "net below",
+   "credit": "PDB 1U4Q"
+  },
+  {
+   "name": "actin",
+   "mesh": "actin",
+   "file": "actin",
+   "colour": [
+    0.36,
+    0.2,
+    0.14
+   ],
+   "em_grey": 0.45,
+   "spin": false,
+   "shake": 0.003,
+   "group": "net below",
+   "credit": "PDB 6BNO"
+  },
+  {
+   "name": "cytosol_large",
+   "mesh": "cytosol_large",
+   "file": "cytosol_large",
+   "colour": [
+    0.32,
+    0.21,
+    0.18
+   ],
+   "em_grey": 0.45,
+   "spin": true,
+   "shake": 0.012,
+   "group": "proteins of the cytosol",
+   "credit": "PDB 1XFB"
+  },
+  {
+   "name": "cytosol_small",
+   "mesh": "cytosol_small",
+   "file": "cytosol_small",
+   "colour": [
+    0.4,
+    0.33,
+    0.25
+   ],
+   "em_grey": 0.45,
+   "spin": true,
+   "shake": 0.012,
+   "group": "proteins of the cytosol",
+   "credit": "PDB 2G9B"
+  }
+ ],
+ "views": [
+  {
+   "name": "whole",
+   "position": [
+    0.88,
+    -0.74,
+    0.46
+   ],
+   "target": [
+    0,
+    0,
+    -0.02
+   ],
+   "fov": 37
+  },
+  {
+   "name": "close",
+   "position": [
+    0.3,
+    -0.52,
+    0.17
+   ],
+   "target": [
+    0.05,
+    -0.12,
+    0.02
+   ],
+   "fov": 34
+  },
+  {
+   "name": "cut",
+   "position": [
+    0.52,
+    -0.16,
+    0.1
+   ],
+   "target": [
+    -0.145,
+    -0.005,
+    -0.012
+   ],
+   "fov": 33,
+   "cut": {
+    "point": [
+     -0.145,
+     0,
+     0
+    ],
+    "normal": [
+     1,
+     0,
+     0
+    ]
+   }
+  }
+ ],
+ "notes": [
+  "outer_leaflet and inner_leaflet are for cut faces and the microscope view. Hide them when the single lipids are drawn.",
+  "z = 0 is near the middle of the membrane, outside of the cell is up.",
+  "poses: second shape of the same protein, same origin, for opening and closing.",
+  "Tails and heads are separate meshes at the same positions, so a lipid can carry any pair."
+ ],
+ "poses": {
+  "bk_open": "bk_closed",
+  "ampar_open": "ampar_closed",
+  "pump_na": "pump_k",
+  "pump_k": "pump_na"
+ }
+}

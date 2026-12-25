@@ -1,0 +1,252 @@
+{
+ "whole": {
+  "layers": [
+   "neuron_membrane",
+   "neuron_cytosol",
+   "axon_membrane",
+   "axon_cytosol",
+   "glia_membrane",
+   "glia_cytosol",
+   "er_membrane",
+   "er_lumen",
+   "mito_outer",
+   "mito_inner",
+   "mito_matrix",
+   "microtubules",
+   "psd",
+   "release_zone"
+  ],
+  "instances": [
+   "transporters",
+   "ampa_receptors",
+   "bridges",
+   "calcium_channels",
+   "ribosomes",
+   "end_a",
+   "end_b",
+   "fend_a",
+   "fend_b"
+  ],
+  "mol": "web",
+  "position": [
+   57,
+   -44,
+   27
+  ],
+  "target": [
+   0,
+   0,
+   4.6
+  ],
+  "fov": 44,
+  "size": 36
+ },
+ "noglia": {
+  "layers": [
+   "neuron_membrane",
+   "neuron_cytosol",
+   "axon_membrane",
+   "axon_cytosol",
+   "er_membrane",
+   "er_lumen",
+   "mito_outer",
+   "mito_inner",
+   "mito_matrix",
+   "microtubules",
+   "psd",
+   "release_zone"
+  ],
+  "instances": [
+   "transporters",
+   "ampa_receptors",
+   "bridges",
+   "calcium_channels",
+   "ribosomes",
+   "end_a",
+   "end_b",
+   "fend_a",
+   "fend_b"
+  ],
+  "mol": "web",
+  "position": [
+   57,
+   -44,
+   27
+  ],
+  "target": [
+   0,
+   0,
+   4.6
+  ],
+  "fov": 44,
+  "size": 36
+ },
+ "synapse": {
+  "layers": [
+   "neuron_membrane",
+   "neuron_cytosol",
+   "axon_membrane",
+   "axon_cytosol",
+   "glia_membrane",
+   "glia_cytosol",
+   "er_membrane",
+   "er_lumen",
+   "mito_outer",
+   "mito_inner",
+   "mito_matrix",
+   "microtubules",
+   "psd",
+   "release_zone"
+  ],
+  "instances": [
+   "transporters",
+   "ampa_receptors",
+   "bridges",
+   "calcium_channels"
+  ],
+  "position": [
+   21.5,
+   -19.5,
+   21
+  ],
+  "target": [
+   0,
+   0.3,
+   16.0
+  ],
+  "fov": 37,
+  "size": 15
+ },
+ "cut": {
+  "dir": "cut",
+  "layers": [
+   "neuron_membrane",
+   "neuron_cytosol",
+   "axon_membrane",
+   "axon_cytosol",
+   "glia_membrane",
+   "glia_cytosol",
+   "er_membrane",
+   "er_lumen",
+   "mito_outer",
+   "mito_inner",
+   "mito_matrix",
+   "microtubules",
+   "psd",
+   "release_zone",
+   "vesicle_cut",
+   "vesicle_lumen_cut",
+   "ribosome_cut"
+  ],
+  "instances": [
+   "transporters",
+   "ampa_receptors",
+   "bridges",
+   "calcium_channels",
+   "vesicles",
+   "ribosomes",
+   "actin",
+   "slab_a",
+   "slab_b"
+  ],
+  "position": [
+   49,
+   -8,
+   14.6
+  ],
+  "target": [
+   0,
+   0.4,
+   11.9
+  ],
+  "fov": 36,
+  "size": 24
+ },
+ "cutclose": {
+  "dir": "cut",
+  "layers": [
+   "neuron_membrane",
+   "neuron_cytosol",
+   "axon_membrane",
+   "axon_cytosol",
+   "glia_membrane",
+   "glia_cytosol",
+   "er_membrane",
+   "er_lumen",
+   "mito_outer",
+   "mito_inner",
+   "mito_matrix",
+   "microtubules",
+   "psd",
+   "release_zone",
+   "vesicle_cut",
+   "vesicle_lumen_cut",
+   "ribosome_cut"
+  ],
+  "instances": [
+   "transporters",
+   "ampa_receptors",
+   "bridges",
+   "calcium_channels",
+   "vesicles",
+   "ribosomes",
+   "actin",
+   "slab_a",
+   "slab_b"
+  ],
+  "position": [
+   14.5,
+   -3.4,
+   18.6
+  ],
+  "target": [
+   -0.1,
+   0.1,
+   16.9
+  ],
+  "fov": 33,
+  "size": 8
+ },
+ "end": {
+  "layers": [
+   "neuron_membrane",
+   "neuron_cytosol",
+   "axon_membrane",
+   "axon_cytosol",
+   "glia_membrane",
+   "glia_cytosol",
+   "er_membrane",
+   "er_lumen",
+   "mito_outer",
+   "mito_inner",
+   "mito_matrix",
+   "microtubules",
+   "psd",
+   "release_zone"
+  ],
+  "instances": [
+   "transporters",
+   "ampa_receptors",
+   "bridges",
+   "calcium_channels",
+   "ribosomes",
+   "end_a",
+   "end_b",
+   "fend_a",
+   "fend_b"
+  ],
+  "mol": "web",
+  "position": [
+   26,
+   -7,
+   5
+  ],
+  "target": [
+   7.5,
+   0,
+   -0.5
+  ],
+  "fov": 30,
+  "size": 12
+ }
+}

@@ -1,0 +1,3 @@
+#!/bin/sh
+# stand-in for the old machine's queue for memory: room <GB> <command ...>   (build.py watches the memory itself)
+shift; exec "$@"

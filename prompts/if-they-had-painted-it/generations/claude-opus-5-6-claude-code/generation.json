@@ -1,0 +1,25 @@
+{
+  "label": "Claude Opus 5.6 (Claude Code)",
+  "model": "claude-opus-5-6",
+  "harness": "claude-code",
+  "reasoning_effort": "xhigh",
+  "date": "2026-12-26",
+  "category": "video-blender",
+  "build_time_minutes": 87,
+  "hardware": "Windows laptop with an NVIDIA GeForce RTX 5070 Laptop GPU (8 GB)",
+  "entry_html": "",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [],
+  "media": [],
+  "source_links": [
+    {
+      "label": "Movement, marks and drawing code",
+      "url": "https://github.com/millZach/agent-demos/tree/main/prompts/if-they-had-painted-it/generations/claude-opus-5-6-claude-code/src"
+    },
+    {
+      "label": "Prompts for the twelve repaints",
+      "url": "src/PROMPTS.md"
+    }
+  ],
+  "notes": "Three 21-second films. A famous painting turns, stroke by stroke, into the way four other artists might have painted it: The Starry Night by Monet, Hokusai, Dalí and Klimt, the Mona Lisa by Vermeer, Van Gogh, Kahlo and Picasso, the Great Wave by Turner, Seurat, Matisse and Pollock. Every artist takes over with their own mark: dabs, wood-block cuts, wax drips, gold leaf, dots, cut paper, thrown paint. All movement is our own Python and OpenGL code. The twelve repaints and the music were made by Astra 6.3."
+}

@@ -1,0 +1,5 @@
+moderngl==5.13.0
+numpy==2.4.6
+opencv-python-headless==5.1.0.95
+pillow==13.0.0
+scipy==1.17.1

@@ -1,0 +1,47 @@
+{
+  "label": "GPT-6.3 Astra (new checklist, run 2)",
+  "model": "gpt-6.3-astra",
+  "harness": "codex",
+  "reasoning_effort": "xhigh",
+  "date": "2026-12-29",
+  "category": "3d-webgl",
+  "build_time_minutes": 64,
+  "hardware": "Linux desktop, NVIDIA GeForce RTX 4060 (8 GB), Blender 5.2.1",
+  "entry_html": "index.html",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "stills/01-front.jpg",
+    "stills/02-left.jpg",
+    "stills/03-back.jpg",
+    "stills/04-face.jpg",
+    "stills/05-face34.jpg",
+    "stills/06-faceside.jpg",
+    "stills/07-handL_palm.jpg",
+    "stills/08-handL_back.jpg",
+    "stills/09-fist_palm.jpg",
+    "stills/10-waist.jpg",
+    "stills/11-boots.jpg",
+    "stills/12-blink.jpg",
+    "stills/13-mouth.jpg",
+    "stills/14-pose_run.jpg",
+    "stills/15-pose_crouch.jpg",
+    "stills/16-wire.jpg"
+  ],
+  "media": [
+    {
+      "label": "The pilot for any 3D viewer or game engine (GLB)",
+      "path": "pilot.glb"
+    }
+  ],
+  "source_links": [
+    {
+      "label": "Build scripts",
+      "url": "https://github.com/millZach/agent-demos/tree/main/prompts/harbour-pilot/generations/gpt-6.3-astra-codex-skill-checklist-new-2/src"
+    },
+    {
+      "label": "Exact prompt, reference picture and results",
+      "url": "https://github.com/millZach/agent-demos/blob/main/prompts/harbour-pilot/prompt.md"
+    }
+  ],
+  "notes": "Picked first by all four blind reviewers: the best hands and head, in the smallest file. 49,670 triangles, 70 bones, 8.3 MB and a looping walk. Built in 64 minutes with the new checklist."
+}

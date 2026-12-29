@@ -1,0 +1,111 @@
+file,start_second,sync_inside_file_s,level_db_relative_to_bed,perspective,what_we_see
+b/b01_air.wav,0.000,0.000,0,far,"Valley air, open at the wide, very low around the click and last pulse."
+b/b02_snap.wav,0.000,0.000,13,near,One close linen snap already in progress.
+b/b03_shirts.wav,0.180,0.000,4,near,Dry shirts and trousers brushing by.
+b/b04_pulley.wav,0.580,0.000,1,far,"Small pulley squeak ahead, left."
+b/b05_wool.wav,1.260,0.000,3,near,Soft wool flap as red passes.
+b/b06_sheet.wav,2.100,0.000,9,near,Second sheet lifts above the bore.
+b/b07_wheel.wav,2.765,0.055,2,near,Pulley wheel rolls to a stop in view.
+b/b08_mint.wav,3.240,0.000,-6,near,Mint leaves flutter inside the hollow gun.
+b/b09_hens.wav,4.450,0.000,-3,far,"Hens in the square, distant below."
+b/b10_river.wav,5.400,0.000,-9,far,"Far river, low and broad under the village."
+b/b11_corn.wav,7.600,0.000,-3,far,Wind through crops ahead of the shadow.
+b/b12_spin.wav,9.350,0.000,1,near,Running pulley on the Ox side leads us to the balcony.
+b/b13_gust.wav,9.790,0.000,5,far,Gust hits and sustains against the line.
+b/b14_cracks.wav,10.030,0.000,10,near,Linen cracks in sequence along the span.
+b/b15_haul.wav,10.810,0.000,1,near,Rope hauled through wet palms.
+b/b16_board.wav,11.670,0.000,3,near,Deck boards under the woman's weight.
+b/b17_heel.wav,12.125,0.055,4,near,Bare heel plants on timber.
+b/b18_basket.wav,12.520,0.000,4,near,"Basket swings, wooden pins tumble inside it."
+b/b19_knock.wav,13.240,0.060,7,near,Basket hits rail once.
+b/b20_bundle.wav,13.424,0.076,3,near,Bundle slumps onto boards behind the people.
+b/b21_brake.wav,14.039,0.031,3,near,Pulley brake bites.
+b/b22_split.wav,14.330,0.000,4,near,Close strain of splitting grain.
+b/b23_break.wav,14.938,0.062,14,near,"Old peg tears apart with a brittle crack, distinct from the final dry click."
+b/b24_flutter.wav,15.050,0.000,4,near,"Sock flutters in free air, pitch and flutter rate falling on the descent."
+b/b25_rainfirst.wav,15.130,0.000,1,near,First spaced drops on the Ox gun.
+b/b26_run.wav,15.178,0.072,2,far,Adult feet hurry along the balcony into the attic.
+b/b27_skip.wav,15.383,0.037,1,far,Child's uneven wet and padded steps follow over the sill.
+a/a01_bed.wav,15.520,4.480,-2,far,Wind on the tower and fine rain. Crossfade clear of the other beds for the five-second excerpt.
+b/b28_rain.wav,15.520,0.000,-4,far,"Fine rain in air, thickest around 29, gone by 49.92."
+b/b29_slate.wav,15.730,0.000,-8,far,Rain patter on slate below.
+b/b30_steel.wav,15.920,0.000,-5,near,"Rain on steel, move perspective with the nearer machine."
+b/b31_shutter.wav,15.990,0.080,4,far,Near shutter folds shut behind the camera.
+b/b32_shutterfar.wav,16.462,0.078,-1,far,Far shutter answers below the roofline.
+b/b33_door.wav,16.633,0.077,1,far,Attic door settles into its frame behind us.
+b/b34_updraft.wav,16.800,0.000,3,far,Roof-edge wind rises into an updraft and then falls away.
+a/a10_string.wav,17.500,3.250,-4,far,For excerpt only. Cut at 20.750. Mute if using full score.
+b/b35_iris.wav,19.140,0.000,5,near,"Heron iris blades drag open, slightly late to the sock."
+a/a02_roots.wav,19.650,1.100,8,near,Ivy stretches then releases at 20.750.
+b/b36_neck.wav,19.950,0.000,0,far,Low neck sleeve follows the opening iris downward.
+a/a04_finger.wav,20.750,0.000,5,near,The bearing strains and stops at the catch.
+a/a05_water.wav,21.120,0.030,0,near,Rainwater runs out of the finger.
+a/a03_clods.wav,21.300,0.315,1,far,First clumps hit slabs about four metres below.
+a/a06_landing.wav,22.169,0.281,1,near,Wool touches rubber at 22.450.
+b/b43_ivy.wav,22.650,0.000,-6,near,One strip of ivy trails down past the lens.
+a/a07_nod.wav,22.680,0.170,-6,far,The lens tips toward the wool.
+a/a09_grit.wav,22.760,0.690,-5,near,A few last crumbs and drops.
+b/b44_drip.wav,23.375,0.075,-2,near,Single drop off the fingertip.
+a/a08_load.wav,24.010,0.030,1,near,The elbow takes the weight.
+b/b45_arm.wav,24.960,0.000,4,far,Heron forearm and elbow take the load and carry it.
+b/b46_cable.wav,25.160,0.000,-1,near,Wet cable draws tight as the elbow opens.
+b/b47_rail.wav,27.580,0.000,6,near,"First Ox rail slide, dry rollers behind wet glass."
+b/b48_check.wav,28.718,0.062,5,near,Rail checks against its brake.
+b/b49_chest.wav,29.180,0.000,3,far,Deep Ox drive turns over inside the chest.
+b/b50_lift.wav,30.050,0.000,9,far,"Ox gun rises, low cast bearing, right."
+b/b51_answer.wav,30.850,0.000,8,far,"Heron gun answers, higher sleeve strain, left."
+b/b52_rope.wav,31.040,0.000,3,near,Rope fibres draw taut across the stereo field.
+b/b54_corner1.wav,31.110,0.010,-13,far,"Far rope at x = -4.4 m. First wet corner jumps off its wooden pin at 31.120."
+b/b54_recoil1.wav,31.130,0.015,-6,far,The gun lifts pull the far line taut. A short damp twang follows the first pin.
+b/b54_slip.wav,31.175,0.105,-9,far,Wet hem slides across hemp and the first sheet billows below the gun.
+b/b53_squeeze.wav,31.310,0.000,1,far,Water squeezes from the stretched sheet.
+b/b54_free1.wav,31.370,0.010,-9,far,The last wooden pin lets go at 31.380. The first sheet sails down.
+b/b54_corner2.wav,31.540,0.010,-12,far,At x = -1.5 m the second sheet sheds its first pin at 31.550.
+b/b54_slip2.wav,31.604,0.049,-7,far,The second fold drags off the line and opens in the wind.
+b/b54_free2.wav,31.820,0.010,-11,far,The second sheet comes free at 31.830 with a smaller wooden snap.
+b/b54_recoil2.wav,31.825,0.018,-12,far,One softer recoil as the last weight leaves the line.
+b/b55_glass.wav,32.620,0.000,0,near,Close rain tracks down Ox glass.
+b/b56_bow.wav,33.220,0.000,2,far,Short neck bearing as the Ox dips toward its bore.
+b/b57_railback.wav,33.960,0.000,2,near,Rail travels back toward the finger.
+b/b54_yard1.wav,34.377,0.028,-8,far,The first wet sheet slaps paving in the yard below the rain and the moving rail.
+b/b58_bead.wav,34.777,0.043,-3,near,Drop runs past the held red reflection.
+b/b54_yard2.wav,34.905,0.060,-11,far,The second sheet lands farther away under the rain before the iris opens.
+b/b59_aperture.wav,35.170,0.000,3,near,Ox aperture widens gently.
+b/b60_shoulder.wav,35.800,0.000,5,far,Ox shoulder loads and carries the hand up.
+b/b61_reach.wav,36.020,0.000,0,far,Heron starts the last part of its reach.
+b/b62_pour.wav,36.580,0.000,0,far,Water pours from the turning palm.
+b/b63_track.wav,37.030,0.000,1,far,Heron follows the moving tool with a restrained barrel bearing sound.
+b/b64_hatch.wav,37.610,0.000,5,near,Palm hatch unseats and folds open.
+b/b65_extend.wav,38.100,0.000,3,near,"Nested fuse-setter extends, decreasing speed at full travel."
+b/b66_grasp.wav,39.520,0.170,4,near,"Jaws compress the spare peg, muffled in metal."
+b/b67_roll.wav,40.100,0.000,1,near,Wrist rotates and settles.
+b/b68_drop.wav,41.613,0.057,-1,near,One drop leaves the closed tool during the hold.
+b/b69_lower.wav,42.740,0.000,4,near,Heron finger lowers with continuous resisted bearing load.
+b/b70_cuff.wav,44.480,0.000,1,near,Damp cuff brushes line and slides into place.
+b/b73_jaws.wav,46.100,0.000,-6,near,The jaws settle around the cuff.
+b/b71_peel.wav,46.420,0.000,0,near,The pad steadies the cuff against the rope.
+b/b74_click_c1_beech.wav,46.880,0.120,6,near,One alternative only. The pin closes on wet wool at 47.000.
+b/b74_click_c2_ash.wav,46.880,0.120,6,near,One alternative only. The pin closes on wet wool at 47.000.
+b/b74_click_c3_pine.wav,46.880,0.120,6,near,One alternative only. The pin closes on wet wool at 47.000.
+b/b74_click_c4_oak.wav,46.880,0.120,6,near,One alternative only. The pin closes on wet wool at 47.000.
+b/b74_click_c5_cedar.wav,46.880,0.120,6,near,One alternative only. The pin closes on wet wool at 47.000.
+b/b75_release.wav,47.500,0.000,-4,near,The jaws part and clear the pinned cuff.
+b/b72_retreat.wav,47.580,0.000,-3,far,The hand withdraws after the pin holds.
+b/b76_stow.wav,47.750,0.000,-4,near,Tool folds back inside the departing palm.
+b/b77_return.wav,47.860,0.000,-2,far,"Ox hand returns toward the house, receding."
+b/b78_sink.wav,49.050,0.000,3,far,"Ox bearing unloads first, behind us."
+b/b79_sag.wav,49.340,0.000,1,near,Rope exhales into its old sag.
+b/b80_lowergun.wav,49.550,0.000,2,far,Heron bearing lowers in view.
+b/b81_runoff.wav,49.770,0.000,-16,far,Post-rain runoff from steel to roofs.
+b/b82_dripclose.wav,50.136,0.104,0,near,"Drop slips from the soaked cuff, very close."
+b/b83_stone.wav,51.292,0.078,1,far,Quiet Heron hand settles against old stone.
+b/b84_adult.wav,51.660,0.000,3,far,"Adult steps approach on attic boards, ahead of picture."
+b/b85_moss.wav,51.960,0.000,1,far,Last wet moss breaks off the almost-restored finger.
+b/b86_child.wav,52.160,0.000,2,far,"Child hurries after her, uneven feet again."
+b/b87_pat.wav,52.398,0.052,0,far,Damp clump pats the ledge.
+b/b88_hinge.wav,52.690,0.000,3,near,Attic door hinge moves inward before we see the opening.
+b/b89_step.wav,53.320,0.000,1,near,Familiar balcony board flexes under the first foot.
+b/b90_hensagain.wav,53.820,0.000,-4,far,Hens resume in the square.
+b/b91_sleeve.wav,54.420,0.000,-2,near,Wet sleeve shifts as she turns.
+b/b92_trickle.wav,55.710,0.000,-10,near,"Water trickles through the slit rim, heard just before it fills frame."
+b/b93_shut.wav,59.739,0.041,7,near,Fast metal iris contraction cut off mid-travel.

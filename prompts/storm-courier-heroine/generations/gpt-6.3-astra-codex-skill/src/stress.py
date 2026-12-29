@@ -1,0 +1,35 @@
+# Non-destructive rig tests. Run only after export in a transient scene.
+rig.animation_data_clear()
+def rel(k,x=0,y=0,z=0):
+ R=rig.data.bones[k].matrix_local.to_quaternion()
+ pose[k].rotation_quaternion=R.inverted()@q(x,y,z)@R
+def test(name,angle,el=0,focus=(0,0,446),size=900,res=(576,940)):
+ bpy.context.view_layer.update()
+ aim(angle,el,focus,size,res)
+ sc.render.filepath=os.path.abspath('tests/'+name+'.png')
+ bpy.ops.render.render(write_still=True)
+for b in pose:b.matrix_basis=Matrix.Identity(4)
+test('neutral',0);test('opposite',-90)
+rel('Pelvis',-5)
+rel('Spine',18)
+rel('Chest',10,3,12);rel('Neck',-16,0,4);rel('Head',0,6,19)
+rel('Bag',-15,9,2)
+for i in range(1,5):rel('Braid.0'+str(i),0,-2,-5)
+for s,a in [(1,'.L'),(-1,'.R')]:
+ rel('Thigh'+a,-47,-s*5,s*8);rel('Shin'+a,78);rel('Foot'+a,-26)
+ rel('Toe'+a,8)
+ rel('Clavicle'+a,-10,-10*s)
+ rel('Arm'+a,-39*s,-13*s)
+ rel('Forearm'+a,-55 if s==1 else -77,s*7)
+ rel('Hand'+a,-21,s*6,s*12)
+ for j,f in enumerate(FINGERS):
+  rel(f+'.01'+a,-33 if j!=4 else -12,s*3)
+  rel(f+'.02'+a,-49 if j!=4 else -25)
+pose['Pelvis'].location=rest['Pelvis'].matrix_local.to_quaternion().inverted()@vec(0,32,-100)
+test('reach',43);test('bend',-108);test('crouch',153)
+for b in pose:b.matrix_basis=Matrix.Identity(4)
+rel('Chest',0,0,-15);rel('Neck',-5,3,-7);rel('Head',-8,2,-21)
+for i in range(1,5):rel('Braid.0'+str(i),-8,-7,5)
+rel('Clavicle.L',0,-20,0);rel('Arm.L',0,-70,0);rel('Forearm.L',13,-32,0);rel('Hand.L',0,17,20)
+rel('Arm.R',-2,34,0);rel('Forearm.R',-66,14,-42)
+test('wave',-34,4,(0,0,377),965,(720,905))

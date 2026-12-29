@@ -1,0 +1,40 @@
+{
+  "label": "GPT-6.3 Astra (with the skill)",
+  "model": "gpt-6.3-astra",
+  "harness": "codex",
+  "reasoning_effort": "xhigh",
+  "date": "2026-12-28",
+  "category": "3d-webgl",
+  "build_time_minutes": 38,
+  "hardware": "Linux desktop, NVIDIA GeForce RTX 4060 (8 GB), Blender 5.2.1",
+  "entry_html": "index.html",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "stills/1-front.jpg",
+    "stills/2-left.jpg",
+    "stills/3-back.jpg",
+    "stills/4-face.jpg",
+    "stills/5-head34.jpg",
+    "stills/6-headside.jpg",
+    "stills/7-pose_run.jpg",
+    "stills/8-wire.jpg",
+    "stills/9-blink.jpg"
+  ],
+  "media": [
+    {
+      "label": "The heroine for any 3D viewer or game engine (GLB)",
+      "path": "heroine.glb"
+    }
+  ],
+  "source_links": [
+    {
+      "label": "Build scripts",
+      "url": "https://github.com/millZach/agent-demos/tree/main/prompts/storm-courier-heroine/generations/gpt-6.3-astra-codex-skill/src"
+    },
+    {
+      "label": "Exact prompt, reference picture and results",
+      "url": "https://github.com/millZach/agent-demos/blob/main/prompts/storm-courier-heroine/prompt.md"
+    }
+  ],
+  "notes": "The better equipped build: working blinks, a modelled hood and a fuller bag. 49,349 triangles, 47 bones, 4.2 MB and a looping walk. Built in 38 minutes with the skill."
+}

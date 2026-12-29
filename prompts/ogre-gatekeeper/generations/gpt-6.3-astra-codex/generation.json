@@ -1,0 +1,41 @@
+{
+  "label": "GPT-6.3 Astra (no skill)",
+  "model": "gpt-6.3-astra",
+  "harness": "codex",
+  "reasoning_effort": "xhigh",
+  "date": "2026-12-28",
+  "category": "3d-webgl",
+  "build_time_minutes": 31,
+  "hardware": "Linux desktop, NVIDIA GeForce RTX 4060 (8 GB), Blender 5.2.1",
+  "entry_html": "index.html",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "stills/01-front.jpg",
+    "stills/02-left.jpg",
+    "stills/03-back.jpg",
+    "stills/04-face.jpg",
+    "stills/05-face34.jpg",
+    "stills/06-faceR.jpg",
+    "stills/07-hand.jpg",
+    "stills/08-gear.jpg",
+    "stills/09-pose_run.jpg",
+    "stills/10-wire.jpg"
+  ],
+  "media": [
+    {
+      "label": "The ogre for any 3D viewer or game engine (GLB)",
+      "path": "ogre.glb"
+    }
+  ],
+  "source_links": [
+    {
+      "label": "Build scripts",
+      "url": "https://github.com/millZach/agent-demos/tree/main/prompts/ogre-gatekeeper/generations/gpt-6.3-astra-codex/src"
+    },
+    {
+      "label": "Exact prompt, reference picture and results",
+      "url": "https://github.com/millZach/agent-demos/blob/main/prompts/ogre-gatekeeper/prompt.md"
+    }
+  ],
+  "notes": "The closer match to the picture: dark red ragged skirt, green hands and a layered, battered shoulder plate. 49,808 triangles, 52 bones, 17.8 MB and a looping walk. Built in 31 minutes with no skill."
+}

@@ -15,6 +15,7 @@ Scripted cross-sections and surface offsets, with depth taken from the profile a
 
 - [Interactive viewer](index.html) with the walk playing
 - [ogre.glb](ogre.glb), the finished model with textures, skeleton and walk
+- [viewer.glb](viewer.glb), the same model for the web page, with its textures repacked without loss to fit the site's 15 MB file limit
 - [src](src), the run's own 36 script files. Paths were replaced with `/path/to/ogre`.
 
 The Blender working file is not in this archive.

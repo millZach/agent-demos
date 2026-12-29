@@ -1,0 +1,50 @@
+{
+  "label": "GPT-6.3 Astra (Codex)",
+  "model": "gpt-6.3-astra",
+  "harness": "codex",
+  "reasoning_effort": "persistent",
+  "date": "2026-12-29",
+  "category": "video-blender",
+  "build_time_minutes": 57,
+  "hardware": "Windows laptop, Intel Core Ultra 9 275HX. CPU-only ellipse fit, software rasterization and libx264 encoding.",
+  "entry_html": "",
+  "thumbnail": "",
+  "stills": [],
+  "media": [],
+  "source_links": [
+    {
+      "label": "Renderer and build instructions",
+      "url": "https://github.com/millZach/agent-demos/tree/main/prompts/nightbrew/generations/gpt-6.3-astra-codex/src"
+    },
+    {
+      "label": "ImageGen and Sound prompts",
+      "url": "src/ART-DIRECTION.md"
+    },
+    {
+      "label": "Moonbloom by ChetasLua, pinned revision",
+      "url": "https://github.com/ChetasLua/moonbloom/tree/41d6cd7acd43dd2da30c48fbdc21867c01d3ba59"
+    },
+    {
+      "label": "Real-ESRGAN model source",
+      "url": "https://github.com/xinntao/Real-ESRGAN"
+    }
+  ],
+  "notes": "The wizard pops the cork, pours a pink elixir and sets off a rainbow eruption. A custom CPU renderer animates the Moonbloom painting to Syrup, an original 96 BPM groove. Music and effects by GPT-6.3 Astra through Sound.",
+  "audio_source": "GPT-6.3 Astra in Codex through the Sound plugin. Syrup, 96 BPM, plus four original effects.",
+  "artwork_source": "User-supplied wizard illustration reimagined with built-in ImageGen, then fit with Moonbloom.",
+  "animation": {
+    "width": 1440,
+    "height": 1440,
+    "fps": 60,
+    "frames": 900,
+    "duration_seconds": 15,
+    "render_seconds": 674.7
+  },
+  "illustration": {
+    "width": 5760,
+    "height": 5760,
+    "ellipses": 10000000,
+    "passes": 128,
+    "fit_seconds": 218.8
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "label": "GPT-6.3 Astra (improved skill)",
+  "model": "gpt-6.3-astra",
+  "harness": "codex",
+  "reasoning_effort": "xhigh",
+  "date": "2026-12-28",
+  "category": "3d-webgl",
+  "build_time_minutes": 27,
+  "hardware": "Linux desktop, NVIDIA GeForce RTX 4060 (8 GB), Blender 5.2.1",
+  "entry_html": "index.html",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "stills/1-hero.jpg",
+    "stills/2-rear.jpg",
+    "stills/3-jaw.jpg",
+    "stills/4-raking.jpg",
+    "stills/5-legs.jpg",
+    "stills/6-wire_side.jpg"
+  ],
+  "media": [
+    {
+      "label": "The gecko for any 3D viewer or game engine (GLB)",
+      "path": "gecko.glb"
+    }
+  ],
+  "source_links": [
+    {
+      "label": "Build scripts",
+      "url": "https://github.com/millZach/agent-demos/tree/main/prompts/swamp-gecko/generations/gpt-6.3-astra-codex-skill-v2/src"
+    },
+    {
+      "label": "Exact prompt and results table",
+      "url": "https://github.com/millZach/agent-demos/blob/main/prompts/swamp-gecko/prompt.md"
+    }
+  ],
+  "notes": "Mallow, with a pink lily and gold spots. 13,596 triangles, 51 bones, 7.8 MB, and a working jaw, eyelids and tongue. Built in 27 minutes with the improved skill."
+}

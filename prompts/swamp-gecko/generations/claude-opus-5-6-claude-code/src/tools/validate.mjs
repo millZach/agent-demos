@@ -1,0 +1,1 @@
+import v from 'gltf-validator'; import fs from 'fs'; const r=await v.validateBytes(new Uint8Array(fs.readFileSync('/path/to/gecko/final/gecko.glb'))); console.log('VALIDATOR', r.validatorVersion, JSON.stringify({err:r.issues.numErrors,warn:r.issues.numWarnings,info:r.issues.numInfos}), r.issues.messages.slice(0,6).map(m=>m.code+': '+m.message));

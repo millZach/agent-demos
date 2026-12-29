@@ -1,0 +1,37 @@
+{
+  "label": "Claude Opus 5.6 (no skill)",
+  "model": "claude-opus-5-6",
+  "harness": "claude-code",
+  "reasoning_effort": "xhigh",
+  "date": "2026-12-28",
+  "category": "3d-webgl",
+  "build_time_minutes": 46,
+  "hardware": "Linux desktop, NVIDIA GeForce RTX 4060 (8 GB), Blender 5.2.1",
+  "entry_html": "index.html",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "stills/1-hero.jpg",
+    "stills/2-rear.jpg",
+    "stills/3-jaw.jpg",
+    "stills/4-raking.jpg",
+    "stills/5-legs.jpg",
+    "stills/6-wire_side.jpg"
+  ],
+  "media": [
+    {
+      "label": "The gecko for any 3D viewer or game engine (GLB)",
+      "path": "gecko.glb"
+    }
+  ],
+  "source_links": [
+    {
+      "label": "Build scripts",
+      "url": "https://github.com/millZach/agent-demos/tree/main/prompts/swamp-gecko/generations/claude-opus-5-6-claude-code/src"
+    },
+    {
+      "label": "Exact prompt and results table",
+      "url": "https://github.com/millZach/agent-demos/blob/main/prompts/swamp-gecko/prompt.md"
+    }
+  ],
+  "notes": "A sleepy-eyed gecko with dark saddles and a turnip tail. 5,106 triangles, 42 bones, 3.3 MB, and a waddling walk. Built in 46 minutes with no skill."
+}

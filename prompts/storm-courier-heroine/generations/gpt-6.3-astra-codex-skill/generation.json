@@ -1,5 +1,5 @@
 {
-  "label": "GPT-6.3 Astra (with the skill)",
+  "label": "GPT-6.3 Astra (workflow skill)",
   "model": "gpt-6.3-astra",
   "harness": "codex",
   "reasoning_effort": "xhigh",
@@ -36,5 +36,5 @@
       "url": "https://github.com/millZach/agent-demos/blob/main/prompts/storm-courier-heroine/prompt.md"
     }
   ],
-  "notes": "The better equipped build: working blinks, a modelled hood and a fuller bag. 49,349 triangles, 47 bones, 4.2 MB and a looping walk. Built in 38 minutes with the skill."
+  "notes": "The better equipped build: working blinks, a modelled hood and a fuller bag. 49,349 triangles, 47 bones, 4.2 MB and a looping walk. Built in 38 minutes with a workflow skill."
 }

@@ -1,12 +1,12 @@
 # Storm Courier Heroine
 
-One reference picture, one request, two builds. GPT-6.3 Astra in Codex first drew the picture of an original anime heroine. Then two fresh Astra agents, both on xhigh, each turned it into a rigged game character in Blender. One could load a short Blender skill (sculpt first, then a low-poly mesh, then baked textures, then a rig tested in hard poses). The other could not.
+One reference picture, one request, three builds. GPT-6.3 Astra in Codex first drew the picture of an original anime heroine. Then three fresh Astra agents, all on xhigh, each turned it into a rigged game character in Blender. One had no skill. One could load a 1,064-word Blender skill that taught a workflow (sculpt first, then a low-poly mesh, then baked textures, then a rig tested in hard poses). The last could load the same skill cut down to a 587-word checklist of faults that earlier builds had shipped with.
 
 ![The reference sheet](reference.png)
 
 ## The brief
 
-Both runs got this text. Only the folder name changed. Private paths and the machine name are replaced with placeholders.
+All three runs got this text. Only the folder name changed. Private paths and the machine name are replaced with placeholders.
 
 > I want the anime heroine in `<project>/reference.png` as a playable character for my third-person game, made in Blender. The picture shows her front, left side and back plus a close-up of her head. Match her face, hair, outfit, colours and proportions as closely as you can from every angle, and keep the clean anime look. It has to run well in the game, so keep the final model light, and it has to be ready to animate, with a walk loop I can play.
 >
@@ -29,20 +29,22 @@ Both runs got this text. Only the folder name changed. Private paths and the mac
 
 ## Result
 
-| | A: no skill | B: with the skill |
-|---|---|---|
-| Average score out of 40 | 27.3 | 24.8 |
-| Likeness, out of 10 | 7.3 | 6.5 |
-| Clean finish, out of 10 | 7.0 | 5.5 |
-| Other angles, out of 10 | 6.5 | 5.8 |
-| Ready for a game, out of 10 | 6.5 | 7.0 |
-| Triangles | 39,922 | 49,349 |
-| Bones | 47 | 47 |
-| Blinks | no | yes |
-| GLB | 2.2 MB | 4.2 MB |
-| Build time | 35 min | 38 min |
+| | A: no skill | B: workflow skill | C: checklist skill |
+|---|---|---|---|
+| Average score out of 40 | 27.3 | 25.2 | **32.7** |
+| Likeness, out of 10 | 7.5 | 6.7 | **8.2** |
+| Clean finish, out of 10 | 7.2 | 5.8 | **7.8** |
+| Other angles, out of 10 | 6.3 | 6.0 | **8.2** |
+| Ready for a game, out of 10 | 6.3 | 6.7 | **8.5** |
+| Triangles, outlines included | **39,922** | 49,349 | 45,290 |
+| Bones | 47 | 47 | 61 |
+| Face controls | none | blink | blink, look, open mouth |
+| GLB | **2.2 MB** | 4.2 MB | 2.3 MB |
+| Build time | **35 min** | 38 min | 40 min |
 
-Two AI reviewers scored unlabelled renders in opposite orders. Both picked the build without the skill, about 65% and 70% sure. This is one run per setup, so treat it as a hint.
+Three AI reviewers scored unlabelled renders, and each model appeared once in every position. All three ranked them C, A, B, and each was about 85% sure of the winner.
+
+Two cautions. This is one run per setup. The checklist was also written after builds A and B, and it names faults seen in them, so C had a head start on this character.
 
 ## The prompts behind the picture
 

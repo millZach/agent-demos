@@ -23,9 +23,9 @@ The Blender working file is not in this archive.
 
 - The walk loops with no gap, and the lowest foot stays on the ground.
 - Every vertex is weighted, with at most three bones each.
-- Hands do not pass through the bag or the legs in the walk.
+- Hands do not touch the bag or the legs in the walk.
 - Nothing tore or collapsed in run, reach, crouch and twist poses.
-- Two reviewers who did not know which build was which gave it 27.3 out of 40 on average.
+- Three reviewers who did not know which build was which gave it 27.3 out of 40 on average.
 
 What we saw:
 

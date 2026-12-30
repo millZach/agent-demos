@@ -1,0 +1,7 @@
+rig.data.pose_position='REST';scene.frame_set(1)
+render('portal',(0,0,96),184,0,0,730,730,samples=8)
+render('sideface',(0,0,91),164,86,4,640,640,samples=8)
+render('top',(0,0,38),127,0,90,480,480,samples=6)
+render('under',(0,0,55),145,25,-32,520,520,samples=6)
+render("three",(0,0,78),153,35,3,580,580,samples=6)
+render("rear",(0,0,78),153,180,4,580,580,samples=6)

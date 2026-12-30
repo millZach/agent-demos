@@ -1,0 +1,43 @@
+p='outfit.py';s=open(p).read()
+s=s.replace("t.grad([(0,'bc5025'),(.2,'da6b32'),(.63,'da6b32'),(.92,'d56931'),(1,'c45b2c')])","t.grad([(0,'d15e2c'),(.2,'db6b32'),(.63,'db6b32'),(.92,'d76a32'),(1,'c9602e')])")
+s=s.replace("t.poly(OR,'44 112 107 112 107 132 99 138 75 144 48 138')","""t.poly(OR,'34 110 114 110 114 140 104 141 86 142 62 142 47 142 34 142')
+ t.slash('ee853b','33 127 39 128 46 131 57 132',[.7,1.7,1.2,0])
+ t.slash('963d15','33 128 39 129 46 132 57 133',[.4,.58,.45,0])
+ t.slash('ec8439','93 133 106 131 114 129',[0,1.5,.82])
+ t.slash('963d15','93 134 106 132 114 130',[0,.5,.4])""")
+s=s.replace('(116,30,29,5,16.2),(122,43,32,3,17),(129,61,37,1,19),(135,76.6,40,0,21)','(116,30,29,5,17.3),(122,43,32,3,18.5),(129,61,37,1,21),(135,76.6,40,0,21.7)').replace("a=lerp(.57,2*pi-.57,u)","a=lerp(.60,2*pi-.60,u)")
+s=s.replace('107+3.5*d+8*max(0,d)**3+20.5*h','108+3.8*d+8*max(0,d)**3+19.5*h').replace('rx-2.55*smooth','rx-2.85*smooth').replace('ry-2.36*smooth','ry-2.65*smooth')
+s=s.replace('-.8*smooth','-.8*smooth').replace('*.86','*.86').replace('*off+A(.868','*(off*1.095)+A(.868')
+s=s.replace('m.v(v,w)\n  for j,(f,u)','''# Narrow the wrist gently without a hard transition at the carpus.
+   centre=A(s*151,-12,310)
+   ax=unit(A(.495*s,-.14,.86));along=(v-centre)@ax
+   delta=v-centre-ax*along
+   m.v(v-.057*math.exp(-((along+2)/19)**2)*delta,w)
+  for j,(f,u)''')
+s=s.replace("T2.slash('c67a5b','164 382 157 363 150 346',[0,2.8,0])","T2.slash('cc8765','164 381 157 358 150 329',[0,1.75,0])")
+# continuous stitched welt on front opening
+s=s.replace('  # hem lining','''  front=[m.V[r[0]]+A(0,-.26,0) for r in grid]
+  tube(m,front,.42,'511e10',4,b=torso)
+  # hem lining''')
+open(p,'w').write(s)
+p='head.py';s=open(p).read().replace('yy+=((1.2*smooth(386,403,h)+1.86*smooth(398,403,h))','yy+=((1.0*smooth(386,403,h)+1.56*smooth(398,403,h))').replace('403-52*max(0,(abs(q)-.175)/.825)','403-52*max(0,(abs(q)-.156)/.844)')
+s=s.replace('(.5','(.5').replace('p=lerp(f.V[ring[i]],p,.64)','p=lerp(f.V[ring[i]],p,.68)').replace('120 7 50 9 14 20 0 21 -16 20 -51 9 -120 8','120 4 50 7 14 17 0 19 -16 17 -51 7 -120 4').replace('643827','71402d')
+s=s.replace('1.6,0','1.6,0').replace('e78622','e8872b')
+# cleaner more readable edges to the smile
+s=s.replace('surf(x,h,.53)','surf(x,h,.4)').replace('42 333','42 333')
+open(p,'w').write(s)
+p='gear.py';s=open(p).read().replace('radians(59),44,59,25,.18','radians(55),44,59,24.2,.18').replace('(-77,-37,330)','(-75,-38,330)').replace('X*9','X*6.8').replace('h-15.6*U,h-18.4*U','h-14.4*U,h-17.0*U').replace('ccb99c','cfbda3').replace('ccbaa2','d1bfa7').replace('c9b499','ceba9e')
+s=s.replace('n=20','n=20')
+open(p,'w').write(s)
+p='lower.py';s=open(p).read().replace("t.poly(fold,'0 357 20 354 5 362 20 387 0 369')","t.poly('b09b83','0 357 21 354 4 362 20 387 0 368' if s==1 else '0 357 14 358 3 361 24 385 0 367')").replace("t.poly('8c755f','0 362 6 366 0 374')","t.poly('907960','0 362 4 366 0 371')").replace('384,36,-2,35,39','384,36.7,-2,34,39').replace('403,40,-3,36,39','403,40.6,-3,35,39').replace('444,48,-5,36,38','444,48.75,-5,35,38').replace('466,53,-6,36.9,37','466,53.5,-6,36.4,37')
+s=s.replace('x+(rx+dr)*d','x+(rx+dr)*d+2.05*max(0,-d)**3*smooth(384,423,z)*(1-smooth(448,502,z))')
+open(p,'w').write(s)
+p='hair.py';s=open(p).read().replace('110,164,42,14),(135,165,48,7),(145,152,49,.2)','110,164,44,15),(135,165,49,7),(145,152,51,.18)').replace('(154,149,43,14)','(154,149,44,14)').replace('144,144,42,12),(160,120,42,.36)','144,144,44,12),(160,120,45,.34)').replace('(163,205,47,.35)','(163,205,50,.35)').replace('112*s,351,14,.21','110*s,351,14,.21')
+s=s.replace('a=np.asarray(P,float);p=sample','a=np.asarray(P,float);p=sample')
+# suppress buried outline sections within the overlapping interior hair
+s=s.replace("m.grid(R,lambda i,j:paints[idx] if i<4 else '2a1823',ink,True,uv=lambda i,j:U[j][i%6],cap=('291822','190e15'))","m.grid(R,lambda i,j:paints[idx] if i<4 else '2a1823',lambda i,j:0 if (j<2 and bone not in ('Fringe','Crown')) else ink,True,uv=lambda i,j:U[j][i%6],cap=('291822','190e15'),capink=0)")
+open(p,'w').write(s)
+p='boots.py';s=open(p).read().replace('ef751d','e86c16')
+open(p,'w').write(s)
+p='build.py';s=open(p).read().replace("Y(23*s)","Y(26*s)").replace("('Index',2.5),('Middle',-2.25),('Ring',-3),('Little',-5)","('Index',3.2),('Middle',-2.25),('Ring',-3.3),('Little',-6)").replace('s*(32+9*sin','s*(34+9*sin')
+open(p,'w').write(s)

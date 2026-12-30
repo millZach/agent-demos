@@ -1,0 +1,51 @@
+{
+  "label": "GPT-6.3 Astra (updated skill, run 1)",
+  "model": "gpt-6.3-astra",
+  "harness": "codex",
+  "reasoning_effort": "xhigh",
+  "date": "2026-12-29",
+  "category": "3d-webgl",
+  "build_time_minutes": 39,
+  "hardware": "Linux desktop, NVIDIA GeForce RTX 4060 (8 GB), Blender 5.2.1",
+  "entry_html": "index.html",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "stills/01-front.jpg",
+    "stills/02-left.jpg",
+    "stills/03-back.jpg",
+    "stills/04-face.jpg",
+    "stills/05-face34.jpg",
+    "stills/06-faceside.jpg",
+    "stills/07-waist.jpg",
+    "stills/08-boots.jpg",
+    "stills/09-hand-open-palm.jpg",
+    "stills/10-hand-fist-back.jpg",
+    "stills/11-hand-point-thumb.jpg",
+    "stills/12-hand-relax-back.jpg",
+    "stills/13-walk1.jpg",
+    "stills/14-pose-run.jpg",
+    "stills/15-pose-crouch.jpg",
+    "stills/16-wire.jpg"
+  ],
+  "media": [
+    {
+      "label": "The kite flyer for any 3D viewer or game engine (GLB)",
+      "path": "kite.glb"
+    },
+    {
+      "label": "The same model with its hands fixed in the walk (GLB)",
+      "path": "kite-walk-fixed.glb"
+    }
+  ],
+  "source_links": [
+    {
+      "label": "Build scripts",
+      "url": "https://github.com/millZach/agent-demos/tree/main/prompts/kite-flyer/generations/gpt-6.3-astra-codex-skill-updated-1/src"
+    },
+    {
+      "label": "Exact prompt, reference picture and results",
+      "url": "https://github.com/millZach/agent-demos/blob/main/prompts/kite-flyer/prompt.md"
+    }
+  ],
+  "notes": "Picked as best overall of the eight. Its palms faced forward in the walk, so a fixed copy of the file is included. 49,189 triangles, 67 bones, a walk loop and a hands clip. Built in 39 minutes."
+}

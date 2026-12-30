@@ -1,0 +1,47 @@
+{
+  "label": "GPT-6.3 Astra (with the skill)",
+  "model": "gpt-6.3-astra",
+  "harness": "codex",
+  "reasoning_effort": "xhigh",
+  "date": "2026-12-30",
+  "category": "3d-webgl",
+  "build_time_minutes": 90,
+  "hardware": "Linux desktop, NVIDIA GeForce RTX 4060 (8 GB), Blender 5.2.1",
+  "entry_html": "index.html",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "stills/01-front.jpg",
+    "stills/02-left.jpg",
+    "stills/03-back.jpg",
+    "stills/04-face.jpg",
+    "stills/05-face34.jpg",
+    "stills/06-faceside.jpg",
+    "stills/07-waist.jpg",
+    "stills/08-boots.jpg",
+    "stills/09-hand-open-palm.jpg",
+    "stills/10-hand-fist-back.jpg",
+    "stills/11-hand-point-thumb.jpg",
+    "stills/12-hand-relax-back.jpg",
+    "stills/13-walk1.jpg",
+    "stills/14-pose-run.jpg",
+    "stills/15-pose-crouch.jpg",
+    "stills/16-wire.jpg"
+  ],
+  "media": [
+    {
+      "label": "The boat builder for any 3D viewer or game engine (GLB)",
+      "path": "woman.glb"
+    }
+  ],
+  "source_links": [
+    {
+      "label": "Build scripts",
+      "url": "https://github.com/millZach/agent-demos/tree/main/prompts/boat-builder/generations/gpt-6.3-astra-codex-skill/src"
+    },
+    {
+      "label": "Exact prompt, reference picture and results",
+      "url": "https://github.com/millZach/agent-demos/blob/main/prompts/boat-builder/prompt.md"
+    }
+  ],
+  "notes": "A face closer to the picture from the front and the side that can blink and open its mouth, natural hands and wrists in every pose, and an apron that follows the leg. The hair is heavy and looks like carved wood, the collar is plain, the boots are square, and the fist has a small gap under the thumb. 64,560 triangles, 75 bones, a walk loop and a hands clip. Built in 90 minutes."
+}

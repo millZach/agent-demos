@@ -1,0 +1,47 @@
+{
+  "label": "GPT-6.3 Astra (no skill)",
+  "model": "gpt-6.3-astra",
+  "harness": "codex",
+  "reasoning_effort": "xhigh",
+  "date": "2026-12-29",
+  "category": "3d-webgl",
+  "build_time_minutes": 47,
+  "hardware": "Linux desktop, NVIDIA GeForce RTX 4060 (8 GB), Blender 5.2.1",
+  "entry_html": "index.html",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "stills/01-front.jpg",
+    "stills/02-left.jpg",
+    "stills/03-back.jpg",
+    "stills/04-face.jpg",
+    "stills/05-face34.jpg",
+    "stills/06-faceside.jpg",
+    "stills/07-waist.jpg",
+    "stills/08-boots.jpg",
+    "stills/09-hand-open-palm.jpg",
+    "stills/10-hand-fist-back.jpg",
+    "stills/11-hand-point-thumb.jpg",
+    "stills/12-hand-relax-back.jpg",
+    "stills/13-walk1.jpg",
+    "stills/14-pose-run.jpg",
+    "stills/15-pose-crouch.jpg",
+    "stills/16-wire.jpg"
+  ],
+  "media": [
+    {
+      "label": "The boat builder for any 3D viewer or game engine (GLB)",
+      "path": "woman.glb"
+    }
+  ],
+  "source_links": [
+    {
+      "label": "Build scripts",
+      "url": "https://github.com/millZach/agent-demos/tree/main/prompts/boat-builder/generations/gpt-6.3-astra-codex-no-skill/src"
+    },
+    {
+      "label": "Exact prompt, reference picture and results",
+      "url": "https://github.com/millZach/agent-demos/blob/main/prompts/boat-builder/prompt.md"
+    }
+  ],
+  "notes": "A good likeness from the front, a well-made shirt collar and the lighter model. The skin smears at the side of the face, the ear is flat, the thumbs are straight tubes, and the knee goes through the apron in a run or a crouch. The face does not move. 48,620 triangles, 64 bones, a walk loop and a hands clip. Built in 47 minutes."
+}

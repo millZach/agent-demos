@@ -1,0 +1,47 @@
+{
+  "label": "GPT-6.3 Astra (with the skill)",
+  "model": "gpt-6.3-astra",
+  "harness": "codex",
+  "reasoning_effort": "xhigh",
+  "date": "2026-12-29",
+  "category": "3d-webgl",
+  "build_time_minutes": 78,
+  "hardware": "Linux desktop, NVIDIA GeForce RTX 4060 (8 GB), Blender 5.2.1",
+  "entry_html": "index.html",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "stills/01-front.jpg",
+    "stills/02-left.jpg",
+    "stills/03-back.jpg",
+    "stills/04-face.jpg",
+    "stills/05-face34.jpg",
+    "stills/06-faceside.jpg",
+    "stills/07-bust.jpg",
+    "stills/08-handleft-front.jpg",
+    "stills/09-handleft-back.jpg",
+    "stills/10-attack-rear-f.jpg",
+    "stills/11-attack-roar-f.jpg",
+    "stills/12-attack-roar-face.jpg",
+    "stills/13-attack-swipe-f.jpg",
+    "stills/14-attack-fist-handL.jpg",
+    "stills/15-walk1.jpg",
+    "stills/16-wire.jpg"
+  ],
+  "media": [
+    {
+      "label": "The bog monster for any 3D viewer or game engine (GLB)",
+      "path": "bog.glb"
+    }
+  ],
+  "source_links": [
+    {
+      "label": "Build scripts",
+      "url": "https://github.com/millZach/agent-demos/tree/main/prompts/bog-monster/generations/gpt-6.3-astra-codex-skill/src"
+    },
+    {
+      "label": "Exact prompt, reference picture and results",
+      "url": "https://github.com/millZach/agent-demos/blob/main/prompts/bog-monster/prompt.md"
+    }
+  ],
+  "notes": "Fingers that grow out of the palm with proper pads, mushrooms placed like the drawing, bigger teeth and claws, and eyelids that blink. The skin is yellower and blotchier than the drawing, there is a black patch on the back of each wrist, and the fist never closes. 44,616 triangles, 78 bones, a walk loop and an attack clip. Built in 78 minutes."
+}

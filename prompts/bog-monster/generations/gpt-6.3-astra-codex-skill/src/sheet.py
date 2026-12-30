@@ -1,0 +1,6 @@
+view('front',target=(0,662,362),w=500)
+view('side',90,target=(0,744,362),w=600)
+view('back',180,target=(0,662,362),w=500)
+view('above',0,90,target=(0,740,350),span=620,w=540,h=600)
+view('angle',38,6,target=(0,650,347),span=820,w=830,h=900,persp=7.6)
+view('bust',33,5,(0,560,98),240,1000,720)

@@ -1,0 +1,47 @@
+{
+  "label": "GPT-6.3 Astra (with the skill)",
+  "model": "gpt-6.3-astra",
+  "harness": "codex",
+  "reasoning_effort": "xhigh",
+  "date": "2026-12-29",
+  "category": "3d-webgl",
+  "build_time_minutes": 51,
+  "hardware": "Linux desktop, NVIDIA GeForce RTX 4060 (8 GB), Blender 5.2.1",
+  "entry_html": "index.html",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "stills/01-front.jpg",
+    "stills/02-left.jpg",
+    "stills/03-back.jpg",
+    "stills/04-face.jpg",
+    "stills/05-face34.jpg",
+    "stills/06-faceside.jpg",
+    "stills/07-waist.jpg",
+    "stills/08-boots.jpg",
+    "stills/09-hand-open-palm.jpg",
+    "stills/10-hand-fist-back.jpg",
+    "stills/11-hand-point-thumb.jpg",
+    "stills/12-hand-relax-back.jpg",
+    "stills/13-walk1.jpg",
+    "stills/14-pose-run.jpg",
+    "stills/15-pose-crouch.jpg",
+    "stills/16-wire.jpg"
+  ],
+  "media": [
+    {
+      "label": "The canal lamplighter for any 3D viewer or game engine (GLB)",
+      "path": "lamp.glb"
+    }
+  ],
+  "source_links": [
+    {
+      "label": "Build scripts",
+      "url": "https://github.com/millZach/agent-demos/tree/main/prompts/canal-lamplighter/generations/gpt-6.3-astra-codex-skill/src"
+    },
+    {
+      "label": "Exact prompt, reference picture and results",
+      "url": "https://github.com/millZach/agent-demos/blob/main/prompts/canal-lamplighter/prompt.md"
+    }
+  ],
+  "notes": "Hands, face, ponytail and gold trim closer to the drawing, a coat that follows the leg, and a face that can blink and talk. The ribbon ends look like thick tubes, the hair and boots have hard corners, and there is a small dark gap inside the fist. 67,964 triangles with ink outlines, 74 bones, a walk loop and a hands clip. Built in 51 minutes."
+}

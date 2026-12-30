@@ -1,0 +1,47 @@
+{
+  "label": "GPT-6.3 Astra (no skill)",
+  "model": "gpt-6.3-astra",
+  "harness": "codex",
+  "reasoning_effort": "xhigh",
+  "date": "2026-12-29",
+  "category": "3d-webgl",
+  "build_time_minutes": 30,
+  "hardware": "Linux desktop, NVIDIA GeForce RTX 4060 (8 GB), Blender 5.2.1",
+  "entry_html": "index.html",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [
+    "stills/01-front.jpg",
+    "stills/02-left.jpg",
+    "stills/03-back.jpg",
+    "stills/04-face.jpg",
+    "stills/05-face34.jpg",
+    "stills/06-faceside.jpg",
+    "stills/07-bust.jpg",
+    "stills/08-handleft-front.jpg",
+    "stills/09-handleft-back.jpg",
+    "stills/10-attack-rear-f.jpg",
+    "stills/11-attack-roar-f.jpg",
+    "stills/12-attack-roar-face.jpg",
+    "stills/13-attack-swipe-f.jpg",
+    "stills/14-attack-fist-handL.jpg",
+    "stills/15-walk1.jpg",
+    "stills/16-wire.jpg"
+  ],
+  "media": [
+    {
+      "label": "The bog monster for any 3D viewer or game engine (GLB)",
+      "path": "bog.glb"
+    }
+  ],
+  "source_links": [
+    {
+      "label": "Build scripts",
+      "url": "https://github.com/millZach/agent-demos/tree/main/prompts/bog-monster/generations/gpt-6.3-astra-codex-no-skill/src"
+    },
+    {
+      "label": "Exact prompt, reference picture and results",
+      "url": "https://github.com/millZach/agent-demos/blob/main/prompts/bog-monster/prompt.md"
+    }
+  ],
+  "notes": "Skin colour, bark plates and back fins close to the drawing, a fist that closes and a convincing roar. The fingers look plugged into the palm, the teeth are thin, and the right forearm passes through the body for a moment after the swipe. 47,704 triangles, 63 bones, a walk loop and an attack clip. Built in 30 minutes."
+}

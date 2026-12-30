@@ -1,0 +1,7 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Bog Monster</title>
+<script type="module" src="https://unpkg.com/@google/model-viewer@3.5.0/dist/model-viewer.min.js"></script>
+<style>html,body{margin:0;height:100%;background:#d6d6d6;font:16px/1.4 "Segoe UI",system-ui,sans-serif;color:#1b2229}model-viewer{width:100%;height:100%}div{position:fixed;left:16px;right:16px;bottom:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}p,button{margin:0;background:#ffffffd9;color:inherit;padding:8px 12px;border-radius:8px;border:0;font:inherit}button{cursor:pointer;font-weight:600}button[aria-pressed=true]{outline:2px solid #b4541a}@media (prefers-color-scheme:dark){html,body{background:#7d848b}p,button{background:#14181ce0;color:#e8ecef}}</style></head>
+<body><model-viewer src="bog.glb" camera-controls autoplay animation-name="Walk" camera-orbit="25deg 82deg auto" tone-mapping="neutral" exposure="0.9" alt="Bog Monster, moving"></model-viewer>
+<div><button data-a="Walk" aria-pressed="true">Walk</button><button data-a="Attack" aria-pressed="false">Attack</button><p>GPT-6.3 Astra (with the skill). Drag to turn, scroll to zoom.</p></div>
+<script>const m=document.querySelector('model-viewer'),b=[...document.querySelectorAll('button')];b.forEach(x=>x.onclick=()=>{m.animationName=x.dataset.a;b.forEach(y=>y.setAttribute('aria-pressed',y===x))})</script></body></html>

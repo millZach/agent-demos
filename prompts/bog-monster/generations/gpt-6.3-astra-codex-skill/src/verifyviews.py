@@ -1,0 +1,23 @@
+# imported, evaluate rest at first frame of Attack
+exec(open('skim.py').read().split('for a,frames')[0])
+choose('Attack',0)
+scene.cycles.samples=16
+view('front',target=(0,662,362),w=500)
+view('side',90,target=(0,744,362),w=600)
+view('back',180,target=(0,662,362),w=500)
+view('right',-90,target=(0,744,362),w=600)
+view('angle',38,7,target=(0,649,344),span=790,w=850,h=925,persp=7.6)
+view('top',0,90,(0,740,346),span=640,w=540,h=640)
+view('game',-23,-6,(0,652,310),824,840,840,persp=5.5)
+view('bust',24,3,(15,585,141),294,950,805)
+view('fo',0,0,(0,558,78),160,960,660)
+view('profile',90,0,(0,572,80),232,1000,500)
+for s,n in [(1,'L'),(-1,'R')]:
+ view('palm'+n,0,0,(203*s,580,477),185,445,545)
+ view('outer'+n,s*113,-8,(203*s,580,477),185,445,545)
+ view('inner'+n,s*-21,-9,(203*s,580,477),177,445,545)
+ view('dorsal'+n,s*173,0,(203*s,580,477),186,445,545)
+ view('foot'+n,31*s,10,(112*s,630,607),230,560,438)
+view('mantle',70,7,(115,646,182),215,630,600)
+view('rear',168,22,(0,735,197),318,640,740)
+view('ankle',90,0,(110,642,573),247,640,615)

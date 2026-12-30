@@ -1,0 +1,20 @@
+p='form.py'
+s=open('draft9/'+p).read()
+s=s.replace('q=A(79+j*6,650+sign*(46+rand(-3,3)),126+rand(-4,4))','q=A(79+j*6,650+sign*(41+rand(-4,4)),127+rand(-7,9))')
+s=s.replace('   pts=[root,q,mix(q,tip,.27)+A(2,sign*3,-4),mix(q,tip,.68)+Y*(sign*4.4),tip,tip+V*(14+rand(-1,19))]','''   pts=[root,q,mix(q,tip,.27)+A(2,sign*4,2*sin(j*4.23)),mix(q,tip,.68)+Y*(sign*5.4)+X*(3.82*sin(j*4)),tip,tip+V*(14+rand(-1,19))]
+   wfun=lambda f:ramp(f,[(0,chest),(.26,'Shoulder.L'),(.88,upper),(1,drape)])
+   for n0 in (2,3):
+    point=mix(pts[n0],pts[n0+1],.11)
+    leafdir=unit(pts[n0+1]-pts[n0]+A(8.7*cos(11*j+n0),sign*2,4))
+    tuft(point,leafdir,Y*sign,3.2+cos(j*n0*13),13+4.2*sin(j+3*n0),blend(wfun(n0/5),wfun((n0+1)/5),.11))''')
+s=s.replace('creeper(pts,rand(4.5,7.4),lambda f:ramp(f,[(0,chest),(.26,\'Shoulder.L\'),(.88,upper),(1,drape)]),rand(-2,2),True)','creeper(pts,rand(3.3,5.8),wfun,rand(-2,2),True)')
+open(p,'w').write(s)
+p='paint.py';s=open('draft9/'+p).read()
+s=s.replace('   base+=col([-5,-1,5])','   base+=col([-4,6,13])').replace('   val-=4*sm((v-.68)/.21)','   val-=6*sm((v-.68)/.21)')
+s=s.replace('   val+=18*sm((y-616)/42)*bell((z-661)/18)-12*sm((y-668)/24)','   val+=18*sm((y-616)/42)*bell((z-661)/18)-22*sm((y-661)/25)')
+s=s.replace('   val+=19*sm((z-582)/16)','   val+=28*sm((z-582)/16)')
+s=s.replace('   val+=9.5*sm((z-554)/48)','   val+=22*sm((z-554)/48)\n   base+=col([3,1,-4])*scalar(sm((z-554)/48))\n   base-=col([9,9,15])*scalar(sm((z-268)/32)*sm((415-z)/47))')
+s=s.replace('    val+=25*bell((u-.5)/.061)','    val+=40*bell((u-.5)/.084)')
+s=s.replace('  color-=col([9,1,7])','  color-=col([9,1,7])\n  color+=scalar(18*sm((.57-v)/.11))')
+s=s.replace('   relief*=1.45;rr-=.09;val+=9;base+=col([5,3,-9])','   relief*=1.54;rr-=.09;val+=8;base+=col([5,3,-9])')
+open(p,'w').write(s)

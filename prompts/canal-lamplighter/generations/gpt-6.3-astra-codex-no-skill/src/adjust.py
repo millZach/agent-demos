@@ -1,0 +1,8 @@
+p='rig.py';s=open(p).read().replace('(.468,-.371,.80),(.14,-.31,.94),(-.11,-.185,.97)','(.559,-.431,.715),(.211,-.31,.94),(-.135,-.15,.97)').replace('(-.83,-.16,.56)','(-.83,.196,.56)').replace('(-.75,-.14,.65)','(-.75,.137,.65)').replace('t*1.52','t*1.98')
+s=s.replace('[[77,94,59],[75,96,61],[73,96,64],[71,95,61]]','[[77,95,61],[75,99,65],[73,99,68],[71,98,65]]')
+s=s.replace("keyframe(handframe(f),f)","keyframe(handframe(f),f,allbones=True)")
+open(p,'w').write(s)
+p='arms.py';s=open(p).read().replace('p=p.lerp(at(root[j]),q)','''p=p.lerp(at(root[j]),q)
+                p.x+=max(0.,(16-p.x)*.45)*sstep((p.z-14)/6)
+                p.y-=max(0.,(16-p.x)*.3)*sstep((p.z-13)/6)''')
+open(p,'w').write(s)

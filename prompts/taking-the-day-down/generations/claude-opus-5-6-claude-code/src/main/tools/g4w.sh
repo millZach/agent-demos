@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+: "${FILM:?run setup.sh first, then: export FILM=<its folder>}"
+# G4w = movement g4 up to 12.6 s, from there the slower pull over the village (g4v, made by the village helper from the state kept at 12.6 s). Links only.
+cd $FILM/projects/taking-the-day-down/data/pull; [ -e ../../../tdd-village/data/pull/g4v/x_0758.npy ] || { echo "no movement g4v in the village project"; exit 1; }; rm -rf g4w; mkdir g4w; for f in g4/x_*.npy; do n=$(basename $f .npy | cut -c3- | sed 's/^0*//'); [ "${n:-0}" -le 756 ] && ln $f g4w/; done; for f in ../../../tdd-village/data/pull/g4v/x_*.npy; do [ -e g4w/$(basename $f) ] || ln "$(readlink -f $f)" g4w/$(basename $f); done; cp g4/meta.npz g4/fan.npz g4w/; ls g4w | wc -l; ls g4w | sort | sed -n '1p;$p'; ls g4w/x_0755.npy g4w/x_0756.npy g4w/x_0757.npy g4w/x_0758.npy 2>/dev/null

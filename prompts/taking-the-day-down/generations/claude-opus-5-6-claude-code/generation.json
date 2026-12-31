@@ -1,0 +1,34 @@
+{
+  "label": "Claude Opus 5.6 (Claude Code)",
+  "model": "claude-opus-5-6",
+  "harness": "claude-code",
+  "reasoning_effort": "max",
+  "date": "2026-12-31",
+  "category": "video-blender",
+  "build_time_minutes": 3719,
+  "hardware": "Rented Linux machines with one NVIDIA GeForce RTX 5090 each, shared with other films, and a home computer with an RTX 4060. Blender 5.2.1 Cycles with OptiX",
+  "entry_html": "",
+  "thumbnail": "thumbnail.jpg",
+  "stills": [],
+  "media": [
+    {
+      "label": "Blender file of the rock needle with the torn silk",
+      "path": "models/needle.blend"
+    },
+    {
+      "label": "Blender file of the village in the last sun",
+      "path": "models/village.blend"
+    }
+  ],
+  "source_links": [
+    {
+      "label": "Land, silk, village, camera, sound and drawing code",
+      "url": "https://github.com/millZach/agent-demos/tree/main/prompts/taking-the-day-down/generations/claude-opus-5-6-claude-code/src"
+    },
+    {
+      "label": "Sources and credits",
+      "url": "src/SOURCES.md"
+    }
+  ],
+  "notes": "One take of 28 seconds without words. Daylight is a cloth: miles of thin gold silk that slides off a mountain range, and night is already underneath. It tears on a needle of rock, drags its hem through a lake, slips off a village and turns the weathercock. Its last scrap becomes the moon. Mountains, village and silk are made in code, with one cloth simulation from the first ridge to the horizon, and drawn in Blender Cycles. All sound and music by Astra 6.3."
+}

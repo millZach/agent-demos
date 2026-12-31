@@ -46,4 +46,4 @@ Both are made by `src/main/tools/models.py` from the film's own data.
 
 ## Credits
 
-All models, surfaces and the sky are made in code. No downloaded models, photographs or recordings of movement. Details: [SOURCES.md](src/SOURCES.md).
+All models, surfaces and the sky are made in code. No downloaded models, photographs or recordings of movement. Details: [SOURCES.md](https://github.com/millZach/agent-demos/blob/main/prompts/taking-the-day-down/generations/claude-opus-5-6-claude-code/src/SOURCES.md).

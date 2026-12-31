@@ -21,6 +21,10 @@
       "url": "src/README.md"
     },
     {
+      "label": "Animated right shoulder and underarm",
+      "url": "src/shoulder.py"
+    },
+    {
       "label": "ImageGen and Sound prompts",
       "url": "src/ART-DIRECTION.md"
     },
@@ -70,7 +74,9 @@
     "fps": 60,
     "frames": 900,
     "duration_seconds": 15,
-    "render_seconds": 1443.2
+    "render_seconds": 1622.0,
+    "revision": "The right underarm fold follows the lifted arm. Hand paths, hip motion and soundtrack are unchanged.",
+    "original_render_seconds": 1443.2
   },
   "illustration": {
     "width": 4320,

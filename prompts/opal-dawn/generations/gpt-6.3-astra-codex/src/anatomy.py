@@ -15,6 +15,7 @@ from numba import njit
 from gestures import cross, unit
 from kinematics import unit as normalized
 from pose import ease
+from shoulder import fill_light, mantle
 from stage import V, cos, f32, sin
 
 
@@ -363,6 +364,8 @@ class Armature:
         upper += (
             -self.dist[:, None] * U + (arch**2)[:, None] * (3.7 * shoulder + 1.4 * n)
         )[:, None]
+        if h.side < 0:
+            mantle(upper, self.dist, h)
         return np.concatenate((skin, upper.reshape(-1, 3))).astype("f", copy=False)
 
     def draw(self, st, h, c, ids, fade):
@@ -371,6 +374,8 @@ class Armature:
         xyz = self.pose(h)
         n = vertex_normals(xyz, self.tri, f32(-h.side))
         tone = skin_color(n, c)
+        if h.side < 0:
+            fill_light(tone, n, h, c, self.dist, len(self.ring))
         tone -= self.crease[:, None] * V(3.6, 11.3, 10.0)
         tone += self.terminal[:, None] * V(7, -6, 19)
         # Shoulder light is shared with the portrait, so the roots blend in the same key.

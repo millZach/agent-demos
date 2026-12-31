@@ -21,7 +21,7 @@ Run from the folder containing `src`, `paint`, `sources` and `blender`. The deli
 
 ```sh
 python -m pip install -r src/requirements.txt
-python src/rebuild.py still --at 0 2.8125 5.1 7.25 8.41 12.1875
+python src/rebuild.py still --at 0 2.8125 5.1 7.25 8.41 9.15 12.1875
 python src/rebuild.py preview
 python src/rebuild.py master
 ```
@@ -43,6 +43,7 @@ Pass the actual executable with `--blender` if Blender is outside PATH. The danc
 - [figure.py](figure.py), [plumage.py](plumage.py) and [heavens.py](heavens.py) map the colored ellipse replays onto a posed relief, a separate ponytail, feather fans and a celestial pool. Separate paint behind the arms lets the hands move away from the reference silhouette. The moving pearl reflects in the irises and silk.
 - [gestures.py](gestures.py) sets the wrist targets and rolls the fingers in alternating directions. [kinematics.py](kinematics.py) solves bounded arm rotations and small wrist offsets over the full cycle. [motion_table.py](motion_table.py) contains the checked solution. Running `python src/kinematics.py` replaces that table after a choreography change.
 - [bake_hands.py](bake_hands.py) builds a neutral Mesh Wizard forearm and hand. [anatomy.py](anatomy.py) skins the geometry, shares a ring at the elbow and distributes forearm roll. [hands.py](hands.py) renders the separate nail surfaces, contact shadows and fingertip paths. The far shoulder uses both contours to suppress the old painted rim where the moving upper arm covers it. The hand starts farther out on screen right to keep it clear of the hip.
+- [shoulder.py](shoulder.py) rebuilds the skin hidden in the illustration behind her right upper arm. As the elbow rises, the fold moves along the posed side of her rib cage. The shoulder rolls toward the collarbone. The golden fill light follows the arm's rotation, and shadow coverage fades across the joint. The clearest view is 9.15 seconds into the dance, on the left of the picture.
 - [orbit.py](orbit.py) registers the figure eight to the actual index positions on beats 2, 6, 10, 14, 22, 26 and 30, counting the opening as beat 0. [filament.py](filament.py) samples an analytic trail across the loop boundary. Each frame can render independently.
 - [export_motion.py](export_motion.py), [blender_action.py](blender_action.py) and [blender_light.py](blender_light.py) transfer bone directions, plant the feet, distribute twist and rebuild the light path against the sculpt's fingertips. [upper_twist.py](upper_twist.py) spreads upper-arm roll across twelve extra joints to keep the shoulders rounded. Ordinary animation curves drive the saved objects. Playback needs no script execution.
 
@@ -75,7 +76,7 @@ python src/check_master.py build/master/Opal-Dawn.mp4 paint build/master/music/v
 blender --factory-startup -b blender/output/Opal-Dawn-Dance.blend -t 1 --python-exit-code 2 -P src/check_action.py -- action-audit.json --geometry 1 --soft 1
 ```
 
-The illustration audit independently reconstructs 660 pixels. The motion checks cover bone lengths, digit and arm clearance, frame borders and the posed skin against the torso depth buffer. The movie checks decode every frame, inspect the seam and audio, then compare selected frames and the stereo score to fresh renders and samples. Depth tests allow the shoulder to join the torso and the far upper arm to pass behind the outer silk seam. The Blender audit samples all 901 poses including the closing key. It checks finger clearance, arm contact beyond the shoulder joint, ponytail and wing clearance, fingertip alignment, planted feet and the return to the opening pose.
+The illustration audit independently reconstructs 660 pixels. The motion checks cover bone lengths, digit and arm clearance, frame borders and the posed skin against the torso depth buffer. The visibility check also tracks the underarm fold against the skinned upper arm, including at the loop boundary. The movie checks decode every frame, inspect the seam and audio, then compare selected frames and the stereo score to fresh renders and samples. Depth tests allow the shoulder to join the torso and the far upper arm to pass behind the outer silk seam. The Blender audit samples all 901 poses including the closing key. It checks finger clearance, arm contact beyond the shoulder joint, ponytail and wing clearance, fingertip alignment, planted feet and the return to the opening pose.
 
 ## Credits
 

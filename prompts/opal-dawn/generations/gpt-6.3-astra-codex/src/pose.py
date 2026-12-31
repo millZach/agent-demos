@@ -1,5 +1,7 @@
 """An articulated spine, ribcage, pelvis and skull, plus sockets in model coordinates."""
 
+from functools import cached_property
+
 import numpy as np
 
 from stage import V, cos, rot, sin
@@ -71,6 +73,13 @@ class Pose:
         # The light shoulder lift goes into the clavicle and upper arm together.
         s = self.chest(V(354, 514, 29) if side < 0 else V(692, 595, 84))
         return s + V(3 * side, 0, 0)
+
+    @cached_property
+    def right_arm(self):
+        # The ribcage and the skinned arm need the same elbow direction.
+        from gestures import Hand
+
+        return Hand(self.shoulder(-1), self.c, -1)
 
     def wing(self, side):
         root = self.chest(V(512 + 104 * side, 578 + 32 * side, -60))

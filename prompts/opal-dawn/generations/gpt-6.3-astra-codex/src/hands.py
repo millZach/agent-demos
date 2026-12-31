@@ -14,7 +14,8 @@ from gestures import Hand
 from kinematics import unit as normalized
 from light import points, ribbon
 from pose import Pose, ease
-from stage import V, f32, rgb_alpha, smooth
+from shoulder import join
+from stage import V, rgb_alpha, smooth
 
 
 def mix(a, b, t):
@@ -173,15 +174,17 @@ def contour(frame, depth, ids, cap, radius):
 
 
 @njit(cache=True, fastmath=True)
-def contact(frame, depth, ids, shadow, shade, scale):
+def contact(frame, depth, ids, shadow, shade, fade):
     # Shadows cast by the arms on the silk/face. Only nearby receiving
     # surfaces are included. The two scales give a hard core and penumbra.
     H, W = depth.shape
     for y in range(3, H - 3):
         for x in range(2, W - 2):
-            if ids[y, x] != 0 or depth[y, x] < -118:
+            if ids[y, x] > 0 or depth[y, x] < -118:
                 continue
             a = 0.152 * shadow[y // 4, x // 4] + 0.134 * shade[y // 4, x // 4]
+            if ids[y, x] < 0:
+                a *= fade[y, x]
             if a < 0.003:
                 continue
             frame[y, x, 0] *= 1 - 0.67 * a
@@ -206,7 +209,7 @@ def shadow_pass(st, ids, fade):
             flags=cv.INTER_LINEAR,
         )
 
-    contact(st.frame, st.depth, ids, lobe(6, 4.3), lobe(16, 15.0), f32(st.scale))
+    return lobe(6, 4.3), lobe(16, 15.0)
 
 
 class Arms:
@@ -230,7 +233,7 @@ class Arms:
 
     def draw(self, st, pose):
         c = pose.c
-        pair = [Hand(pose.shoulder(s), c, s) for s in (-1, 1)]
+        pair = [pose.right_arm, Hand(pose.shoulder(1), c, 1)]
         ids = np.zeros(st.depth.shape, "int8")
         fade = np.zeros_like(st.depth)
         st.far_seam = np.zeros(st.depth.shape, "uint8")
@@ -249,10 +252,17 @@ class Arms:
         for h in pair:
             self.model.draw(st, h, c, ids, fade)
         contour(st.frame, st.depth, ids, fade, max(1, round(st.scale * 0.86)))
+        # The upper arm casts less shadow as it meets the ribcage. Keep its
+        # visibility as a receiver separate from that falloff.
+        shadow, shade = shadow_pass(st, ids, fade)
         for box, old, depth, side in patches:
             m = (ids[box] == side) & (depth > -73) & (fade[box] > 0.001)
             amount = fade[box][m, None]
-            if side > 0:
+            if side < 0:
+                amount = join(amount, depth, ids[box], m, st.scale)
+                fade[box][ids[box] == -1] = 0
+                fade[box][m] = amount[:, 0]
+            else:
                 # Where the far deltoid rolls across the original portrait,
                 # the painted silhouette is now inside the arm. Keep one
                 # continuous rim. Weight by distance to *both* silhouettes
@@ -269,7 +279,7 @@ class Arms:
                 cover = ease(-0.8, 9.0, shoulder)
                 amount *= amount * (1 - (1 - interior) * cover)[:, None]
             st.frame[box][m] += amount * (old[m] - st.frame[box][m])
-        shadow_pass(st, ids, fade)
+        contact(st.frame, st.depth, ids, shadow, shade, fade)
         prev = self.history(
             c.t - np.linspace(0, 0.265 + 0.166 * max(c.wave, pair[0].flourish), 24)
         ).astype("f")

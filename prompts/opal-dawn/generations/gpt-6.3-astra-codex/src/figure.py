@@ -12,6 +12,7 @@ import numpy as np
 from light import points
 from orbit import active
 from pose import ease, spine_weights
+from shoulder import Axilla
 from stage import TAU, Relief, V, cos, mask, path, radial, sin, texture
 
 # Cutouts are in the study plane. Secondary locks and the hanging ornaments
@@ -35,8 +36,8 @@ C 240 1511 137 1342 170 1227
 Q 153 1201 178 1175 C 166 1141 165 1118 199 1109
 Q 221 1071 244 1019 Q 261 986 312 947
 Q 355 916 380 879 L 389 855 Q 387 815 359 757
-L 359 743 Q 337 699 332 650 Q 329 610 318 580
-Q 284 523 316 477 Q 340 437 389 454 Q 420 471 447 476
+L 359 743 Q 337 699 332 650 C 329 618 336 595 334 570
+C 332 543 295 522 316 477 Q 340 437 389 454 Q 420 471 447 476
 Q 469 478 473 461 Q 475 421 460 391 Q 431 397 414 370
 C 386 356 367 375 353 396 Q 339 421 294 450
 Q 324 413 321 349 Q 289 397 243 429 C 293 363 301 306 303 251
@@ -228,6 +229,7 @@ class Figure:
         im = texture(painting / "portrait.png", 3344)
         alpha = mask(len(im), [OUTLINE] + STRANDS + FILAMENTS, feather=0.55)
         self.body = body = Relief(im, sculpt, alpha, step=6.0)
+        self.axilla = Axilla(body)
         self.locks = Relief(im, 145, mask(len(im), LOCKS, 0.5), step=4.0)
         self.eyes = [Eyelid(body, True), Eyelid(body, False)]
         x, y, z = body.rest.T
@@ -339,6 +341,7 @@ class Figure:
             bias = 0.5 + 0.5 * sin(TAU * c.b / 8 - 0.39)
             radiance = V(29 + 24 * bias, 5 + 6 * bias, 72 - 13 * bias)
             s.shade[:, 3:] += falloff[:, None] * radiance
+        self.axilla.pose(s, p, pose)
         st.paint(s, p)
         uv = self.seam[:, None, :]
         geom = p.reshape(s.rows, s.cols, 3)

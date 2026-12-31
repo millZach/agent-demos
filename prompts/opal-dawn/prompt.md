@@ -47,3 +47,5 @@ Which soundtrack should I use for the finished 60 fps Opal Dawn loop? Both previ
 A but her arm movement is not right it merges into parts of her and stays behind in other parts where it shouldn’t plus she should have more hip sway if it’s easier with less are movement do that
 
 Actually her hips sway is fine but I don’t feel hypnotized by watching her which is what I want to feel
+
+So in opal dawn her right arm under her armpit looks wrong when she raises her arm can you fix that?

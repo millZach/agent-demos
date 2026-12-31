@@ -32,6 +32,10 @@ def check(root, samples=900, size=800):
     )
     regions = [np.flatnonzero(zones == k) for k in range(6)]
     losses = []
+    attachments = []
+    # The near-side fold starts on the rib cage. Compare its insertion
+    # against the independently skinned upper arm at the movie resolution.
+    upper = primary + np.flatnonzero(ring >= 68)
     for f in range(samples):
         c = Cue(15 * f / samples)
         pose = Pose(c)
@@ -41,6 +45,11 @@ def check(root, samples=900, size=800):
         for side in (-1, 1):
             h = Hand(pose.shoulder(side), c, side)
             skin = rig.pose(h)
+            if side < 0:
+                outline = cv.convexHull(st.project(skin[upper])[:, :2].copy())
+                anchor = st.project(figure.axilla.world[None, :])[0, :2]
+                overlap = cv.pointPolygonTest(outline, tuple(map(float, anchor)), True)
+                attachments.append((figure.axilla.root[1], overlap * 1920 / size))
             line = (
                 h.elbow
                 + (h.shoulder - h.elbow)
@@ -71,6 +80,19 @@ def check(root, samples=900, size=800):
         losses.append(row)
     data = np.asarray(losses)
     result = {"frames": samples, "raster_height": size}
+    track, overlap = np.array(attachments).T
+    steps = abs(track - np.roll(track, 1))
+    result["right_underarm"] = {
+        "fold_travel_in_study": round(float(np.ptp(track)), 3),
+        "largest_step_in_study": round(float(steps.max()), 3),
+        "projected_overlap_range_px": np.round(
+            [overlap.min(), overlap.max()], 3
+        ).tolist(),
+    }
+    if overlap.min() < -2.0 or overlap.max() > 9:
+        raise RuntimeError("The underarm fold left the projected upper arm")
+    if samples >= 900 and (np.ptp(track) < 50 or steps.max() > 3.0):
+        raise RuntimeError("The underarm fold is stationary or jumps between frames")
     names = [
         "hand",
         "forearm",

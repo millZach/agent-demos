@@ -24,6 +24,14 @@ A first pass allowed a forearm and thumb to disappear behind the portrait. The r
 
 The motion studies covered [finger rolls](https://www.youtube.com/watch?v=5FuMppADqQg), [figure eights](https://www.youtube.com/watch?v=tCICnGoLq7g), [Tranquil](https://www.youtube.com/watch?v=033pEmNiRP8&t=83s) and [Gummy](https://www.youtube.com/watch?v=VlKE7GrtpgE&t=60s). These were silent visual references. The movement is authored in the project. The gloving technique is translated to bare hands with ten individually animated nail colors. The pearl's path meets the index tips on beats 2, 6, 10, 14, 22, 26 and 30. Its reflection travels across the corneas and silk while the gaze stays on the viewer.
 
+## Right shoulder revision
+
+At the highest reach a piece of the painted arm remained on the torso. The old fold stayed in place and the contact shadow ended in a circle. The revised [right shoulder](src/shoulder.py) reconstructs the exposed side of the torso, rolls the deltoid and traces the underarm fold along the posed ribs. An additional warm light picks up the underside of the upper arm as it turns toward the camera. Shadow casting and shadow reception now fade independently at the joint. The affected shoulder is on the left of the picture. Its highest reach is frame 549, counting from zero, at 9.15 seconds.
+
+The fold moved 85.86 pixels vertically in the study plane. Its largest step between frames was 1.25 pixels, including the loop boundary. The original and revised AAC streams matched byte for byte. The revised render used one to three CPU workers. The recorded wall time includes pauses for other activity on the laptop.
+
+The original hand paths, facial timing, hip sway and music are unchanged. The repair is in the illustrated film renderer. The standalone 3D sculpt already has continuous skin over this region.
+
 ## Original music
 
 Velvet Orbit was take A of two original tracks generated with GPT-6.3 Astra in Codex through Sound. The selected 128 BPM passage runs for eight bars. A correlation-adjusted crossfade over 220 milliseconds folds the pre-roll into the end. The 48 kHz stereo source edit contains 720,000 sample frames. The delivery encoder receives a cyclic 44.1 kHz conversion for stereo AAC.
@@ -38,7 +46,7 @@ The dance file transfers the film's limb directions and retargets them to the sc
 
 The motion solver was sampled at 3,601 poses. A separate depth check verified visibility of both elbows, forearms, hands and nail centers at all 900 frame times. The shoulder roots share the body surface, and the far upper arm can pass behind the silk edge. The render integrates three samples per exposure and five over the fastest wing movement.
 
-Both encoded tracks last 15 seconds. The master decoded to 900 frames, with no adjacent duplicates. Twelve fresh exposures matched the decoded frames at 35.14–38.01 dB RGB PSNR. The opening exposure and the sample at exactly 15 seconds were pixel-identical. Correlation with the selected score was 0.999989 on the left and 0.999991 on the right.
+Both encoded tracks last 15 seconds. The master decoded to 900 frames, with no adjacent duplicates. Twelve fresh exposures matched the decoded frames at 35.15–38.02 dB RGB PSNR. The opening exposure and the sample at exactly 15 seconds were pixel-identical. Correlation with the selected score was 0.999989 on the left and 0.999991 on the right.
 
 The native dance was checked at all 901 poses including the return key. The tested arm, finger, ponytail and wing pairs had no intersections. Tests exclude the first 65 mm at the common shoulder joint. The closest tracked fingertip stayed over 114 pixels from a frame edge and the seven light catches fell within 0.51 pixel of the index tips in the camera view. A clean reopen confirmed that the public and studio builds have identical mesh vertices, skeletons and animation curves.
 

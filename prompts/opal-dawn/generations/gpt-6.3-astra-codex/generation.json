@@ -34,11 +34,11 @@
     },
     {
       "label": "15-second editable action, silent",
-      "url": "blender/output/Opal-Dawn-Dance.blend"
+      "url": "https://github.com/millZach/agent-demos/blob/main/prompts/opal-dawn/generations/gpt-6.3-astra-codex/blender/output/Opal-Dawn-Dance.blend"
     },
     {
       "label": "Blender character and three takes",
-      "url": "blender/output/Opal-Dawn.blend"
+      "url": "https://github.com/millZach/agent-demos/blob/main/prompts/opal-dawn/generations/gpt-6.3-astra-codex/blender/output/Opal-Dawn.blend"
     },
     {
       "label": "Rigged glTF character",

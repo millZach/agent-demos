@@ -10,8 +10,8 @@ Read the [exact prompt and selections](prompt.md), the [production notes](genera
 
 ## Editable character
 
-- [15-second Blender dance](generations/gpt-6.3-astra-codex/blender/output/Opal-Dawn-Dance.blend) with articulated hands, a traveling pearl and a wing reveal
-- [Blender portrait rig](generations/gpt-6.3-astra-codex/blender/output/Opal-Dawn.blend) and [GLB](generations/gpt-6.3-astra-codex/blender/output/Opal-Dawn.glb) with a four-second sway and two still poses
+- [15-second Blender dance](https://github.com/millZach/agent-demos/blob/main/prompts/opal-dawn/generations/gpt-6.3-astra-codex/blender/output/Opal-Dawn-Dance.blend) with articulated hands, a traveling pearl and a wing reveal
+- [Blender portrait rig](https://github.com/millZach/agent-demos/blob/main/prompts/opal-dawn/generations/gpt-6.3-astra-codex/blender/output/Opal-Dawn.blend) and [GLB](generations/gpt-6.3-astra-codex/blender/output/Opal-Dawn.glb) with a four-second sway and two still poses
 - [Controls and known limitations](generations/gpt-6.3-astra-codex/blender/output/NOTES.md) and [model attribution](generations/gpt-6.3-astra-codex/blender/src/hands/ATTRIBUTION.md)
 
 This archive contains the original prompt, code and 3D assets. The illustrated film, stills and soundtrack remain private.

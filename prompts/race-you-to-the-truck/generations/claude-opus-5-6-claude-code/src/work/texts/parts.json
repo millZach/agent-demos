@@ -1,0 +1,176 @@
+{
+ "negative": "hdr, oversaturated, plastic, cgi, 3d render, video game, illustration, painting, smooth waxy leaves, studio light, sunbeams, golden light",
+ "size": "1920x1088",
+ "parts": [
+  {
+   "part": "xa1",
+   "first": 0,
+   "pictures": 129,
+   "text": "xa1.txt",
+   "seed": 1,
+   "noise_first_pass": "0.85, 0.725, 0.421875, 0",
+   "noise_second_pass": "0.85, 0.7250, 0.4219, 0.0",
+   "clock": "steps, 48 a second"
+  },
+  {
+   "part": "xa2",
+   "first": 112,
+   "pictures": 145,
+   "text": "xa2.txt",
+   "seed": 1,
+   "noise_first_pass": "0.85, 0.725, 0.421875, 0",
+   "noise_second_pass": "0.85, 0.7250, 0.4219, 0.0",
+   "clock": "steps, 48 a second"
+  },
+  {
+   "part": "xa3",
+   "first": 240,
+   "pictures": 145,
+   "text": "xa3.txt",
+   "seed": 1,
+   "noise_first_pass": "0.85, 0.725, 0.421875, 0",
+   "noise_second_pass": "0.85, 0.7250, 0.4219, 0.0",
+   "clock": "steps, 48 a second"
+  },
+  {
+   "part": "xc4",
+   "first": 368,
+   "pictures": 145,
+   "text": "xc4.txt",
+   "seed": 1,
+   "noise_first_pass": "0.85, 0.725, 0.421875, 0",
+   "noise_second_pass": "0.85, 0.7250, 0.4219, 0.0",
+   "clock": "steps, 48 a second"
+  },
+  {
+   "part": "xc5",
+   "first": 496,
+   "pictures": 145,
+   "text": "xc5.txt",
+   "seed": 1,
+   "noise_first_pass": "0.85, 0.725, 0.421875, 0",
+   "noise_second_pass": "0.85, 0.7250, 0.4219, 0.0",
+   "clock": "steps, 48 a second"
+  },
+  {
+   "part": "xc6",
+   "first": 624,
+   "pictures": 113,
+   "text": "xc6.txt",
+   "seed": 1,
+   "noise_first_pass": "0.85, 0.725, 0.421875, 0",
+   "noise_second_pass": "0.85, 0.7250, 0.4219, 0.0",
+   "clock": "steps, 48 a second"
+  },
+  {
+   "part": "xc7",
+   "first": 720,
+   "pictures": 113,
+   "text": "xc7.txt",
+   "seed": 1,
+   "noise_first_pass": "0.82, 0.725, 0.421875, 0",
+   "noise_second_pass": "0.85, 0.7250, 0.4219, 0.0",
+   "clock": "steps, 48 a second"
+  },
+  {
+   "part": "xd1",
+   "first": 816,
+   "pictures": 161,
+   "text": "xd1.txt",
+   "seed": 1,
+   "noise_first_pass": "0.77, 0.725, 0.421875, 0",
+   "noise_second_pass": "0.85, 0.7250, 0.4219, 0.0",
+   "clock": "steps, 48 a second"
+  },
+  {
+   "part": "xd2",
+   "first": 960,
+   "pictures": 113,
+   "text": "xd2.txt",
+   "seed": 1,
+   "noise_first_pass": "0.77, 0.725, 0.421875, 0",
+   "noise_second_pass": "0.85, 0.7250, 0.4219, 0.0",
+   "clock": "steps, 48 a second"
+  },
+  {
+   "part": "xd3",
+   "first": 1056,
+   "pictures": 145,
+   "text": "xd3.txt",
+   "seed": 1,
+   "noise_first_pass": "0.75, 0.725, 0.421875, 0",
+   "noise_second_pass": "0.85, 0.7250, 0.4219, 0.0",
+   "clock": "steps, 48 a second"
+  },
+  {
+   "part": "xd8",
+   "first": 1184,
+   "pictures": 113,
+   "text": "xd8.txt",
+   "seed": 1,
+   "noise_first_pass": "0.85, 0.725, 0.421875, 0",
+   "noise_second_pass": "0.85, 0.7250, 0.4219, 0.0",
+   "clock": "steps, 48 a second"
+  },
+  {
+   "part": "xa9",
+   "first": 1280,
+   "pictures": 161,
+   "text": "xa9.txt",
+   "seed": 1,
+   "noise_first_pass": "0.85, 0.725, 0.421875, 0",
+   "noise_second_pass": "0.85, 0.7250, 0.4219, 0.0",
+   "clock": "steps, 48 a second"
+  },
+  {
+   "part": "xh10",
+   "first": 1424,
+   "pictures": 145,
+   "text": "xh10.txt",
+   "seed": 1,
+   "noise_first_pass": "0.85, 0.725, 0.421875, 0",
+   "noise_second_pass": "0.85, 0.7250, 0.4219, 0.0",
+   "clock": "steps, 48 a second"
+  },
+  {
+   "part": "xd11",
+   "first": 1552,
+   "pictures": 145,
+   "text": "xd11.txt",
+   "seed": 1,
+   "noise_first_pass": "0.85, 0.725, 0.421875, 0",
+   "noise_second_pass": "0.85, 0.7250, 0.4219, 0.0",
+   "clock": "steps, 48 a second"
+  },
+  {
+   "part": "xd12",
+   "first": 1680,
+   "pictures": 145,
+   "text": "xd12.txt",
+   "seed": 1,
+   "noise_first_pass": "0.85, 0.725, 0.421875, 0",
+   "noise_second_pass": "0.85, 0.7250, 0.4219, 0.0",
+   "clock": "steps, 48 a second"
+  },
+  {
+   "part": "xf13",
+   "first": 1808,
+   "pictures": 113,
+   "text": "xf13.txt",
+   "seed": 1,
+   "noise_first_pass": "0.85, 0.725, 0.421875, 0",
+   "noise_second_pass": "0.85, 0.7250, 0.4219, 0.0",
+   "clock": "steps, 48 a second"
+  },
+  {
+   "part": "xf14",
+   "first": 943,
+   "pictures": 137,
+   "text": "xf14.txt",
+   "seed": 1,
+   "noise_first_pass": "0.92, 0.909375, 0.725, 0.421875, 0",
+   "noise_second_pass": "0.85, 0.7250, 0.4219, 0.0",
+   "clock": "film pictures, 24 a second"
+  }
+ ]
+}

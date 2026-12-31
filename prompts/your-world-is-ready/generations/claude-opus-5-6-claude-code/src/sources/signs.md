@@ -1,0 +1,22 @@
+# signs: what did not come from our own code
+
+- Pictures and things on the signs (chips, bag, top, soda, shoe, phone, watch, coat, travel, airline, ink, coffee, small world, goldfish, snail, yarn, dusk, odd, sequel, lamps, painted wall, ribbons): nothing. Built in Blender or drawn in Python by the code in `src/signs`. No downloaded models, photographs, textures or skies, no AI pictures.
+- Names and brands on the signs: invented by us. The first round was not checked against registers of real names; whether anybody checked the second round (`p_loop` to `p_sequel`): unknown.
+- Moth on the sign FLAME: a copy of our own moth, see `moth.md`. Earth on the big screen: comes from the part `pixel` (`cache/pixel`), see the file of that part.
+- Picture on the telephone of the sign PHONE (`cache/signs/label_screen.png`): cut out of an early trial picture of our own square. That trial picture is gone, so this one file is kept as data; `labels.py screen` makes a similar one from a newer picture of the square.
+- Color table (`cache/signs/lut.npz`): measured by our code from the AgX view transform that comes with Blender 5.2.
+- Typefaces, all under the SIL Open Font License 1.1. Makers and addresses read from the font files; every file is the same, byte for byte, as the one in https://github.com/google/fonts (folder in brackets, the license text OFL.txt lies there). The license text is not beside them in `src/common/fonts` and has to be added if the fonts are published:
+  - Anton, Vernon Adams, The Anton Project Authors, https://github.com/googlefonts/AntonFont (ofl/anton) : headlines on chips, snail, painted wall, theatre, deli, parking, pizza and others
+  - Barlow Condensed SemiBold, Jeremy Tribby, The Barlow Project Authors, https://github.com/jpt/barlow (ofl/barlowcondensed) : all running ribbons, small print on many signs and labels
+  - Bebas Neue, Ryoichi Tsunekawa (Dharma Type), https://github.com/dharmatype/Bebas-Neue (ofl/bebasneue) : sequel, diner, jazz, keys, bar, hotel
+  - Playfair Display and its italic, Claus Eggers Sørensen, https://github.com/clauseggers/Playfair-Display (ofl/playfairdisplay), reserved font name "Playfair Display" : bank, theatre, watch, hats, open and others
+  - Limelight, Nicole Fally, Sorkin Type Co, https://github.com/google/fonts (ofl/limelight; no address of its own in the file), reserved font name "Limelight" : lamps, musical, shoes
+  - Pacifico, Vernon Adams, The Pacifico Project Authors, https://github.com/googlefonts/Pacifico (ofl/pacifico) : soda, diner, jazz, bar, labels on bag and can
+  - Jost, The Jost Project Authors, https://github.com/indestructible-type/Jost (ofl/jost) : dusk, goldfish, loop, unravel, airline, coat, phone, travel, poster and others
+  - Abril Fatface, TypeTogether (Veronika Burian, José Scaglione), http://www.type-together.com (ofl/abrilfatface), reserved font names "Abril" and "Abril Fatface" : unravel, ink, naps, painted wall, stamp
+  - Archivo Black, Hector Gatti, Omnibus-Type, https://github.com/Omnibus-Type/ArchivoBlack (ofl/archivoblack) : odd, small world, sneakers, top, hats, open, pool, umbrellas and others
+  - Inter, Rasmus Andersson, The Inter Project Authors, https://github.com/rsms/inter (ofl/inter) : the words on the screen with the Earth
+  - Cormorant Garamond, Christian Thalmann, Catharsis Fonts, https://github.com/CatharsisFonts/Cormorant (ofl/cormorantgaramond) : dusk, flame
+  - Libre Baskerville, Pablo Impallari, Rodrigo Fuenzalida, https://github.com/impallari/Libre-Baskerville (ofl/librebaskerville) : watch and its dial, bank
+  - Yeseva One, Jovanny Lemonad, http://jovanny.ru (ofl/yesevaone), reserved font name "Yeseva" : goldfish
+- Software: Blender 5.2 (GPL) with Cycles, Python 3.12 with numpy (BSD-3-Clause and others) and Pillow (MIT-CMU). Painting the wings of the moth also needs PyTorch (BSD-3-Clause).

@@ -1,0 +1,63 @@
+# Lines with # are remarks, every other line is one file, in the order in which one would run (or load) them. Commands stand in the remarks, from /root/worlds.
+# 0. what everything uses. Libraries, once: pip install --target cache/woman/pylib numba scipy scikit-image
+W
+src/common/W.py
+src/common/card.py
+src/common/film.py
+src/common/look.py
+src/common/move.py
+src/common/post.py
+src/woman/env.py
+# 1. body measures, only to make the table ANSUR in form.py again (it stands there already): python3 publish/sources/clothes/ansur.py <male.csv> <female.csv>
+publish/sources/clothes/ansur.py
+# 2. recordings, from the part people: ./W -p -m 2 -t 3 src/people/mocap.py  -> cache/people/clips (the BVH files go into dl/people/bvh, address in clothes.md)
+src/people/__init__.py
+src/people/clips.txt
+src/people/mocap.py
+src/people/body.py
+src/people/anim.py
+src/people/wear.py
+src/people/props.py
+src/people/hair.py
+src/people/person.py
+src/people/cast.py
+# 3. who stands where and wears what, and the bodies under the clothes
+src/crowd2/__init__.py
+src/crowd2/cast2.py
+src/crowd2/form.py
+# 4. of the other parts, needed here: heads, hair, hats, hands, bags, shoes, and join.py, which puts everybody together
+src/woman/handkit/skel.py
+src/woman/handkit/sculpt.py
+src/woman/handkit/kitmats.py
+src/woman/nets.py
+src/woman/jaw.py
+src/woman/touch.py
+src/woman/pose.py
+src/woman/hair.py
+src/woman/head.py
+src/crowd2/hands.py
+src/crowd2/heads.py
+src/crowd2/headform.py
+src/crowd2/hair2.py
+src/crowd2/hats.py
+src/crowd2/bags.py
+src/crowd2/shoes.py
+src/crowd2/join.py
+# 5. the stance in which every garment is settled: ./W -p -m 1 -t 2 src/crowd2/stances.py  -> cache/crowd2/stance_<seed>.npy
+src/crowd2/stances.py
+# 6. cut, sewn and settled: ./W -p -m 2 -t 6 src/crowd2/clothes.py n01 n02  and then  ./W -p -m 2 -t 6 src/crowd2/clothes.py all  -> cache/crowd2/clothes, cache/crowd2/steps
+#    sew.py is the cloth solver, coat.py coats, legs.py trousers, knit.py sweaters and scarves, jackets.py (part wallc) jackets, peek.py draws the picture at the end of the command
+src/crowd2/sew.py
+src/crowd2/peek.py
+src/crowd2/coat.py
+src/crowd2/legs.py
+src/crowd2/knit.py
+src/crowd2/jackets.py
+src/crowd2/clothes.py
+# 7. coats of those who walk swing after the recording. gait.py is called by clothes.walk while the people are put together: bash src/people/all_people.sh  -> cache/crowd2/walk, cache/people/A
+src/crowd2/gait.py
+src/people/drape.py
+src/people/all_people.sh
+# 8. in Blender: stuff.py asks clothes.py for the cloth materials, scene.py puts the people into the square
+src/people/stuff.py
+src/people/scene.py

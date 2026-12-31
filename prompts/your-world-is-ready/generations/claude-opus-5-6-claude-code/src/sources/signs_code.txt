@@ -1,0 +1,94 @@
+# Lines with # are remarks, every other line is one file, in the order in which one would run (or load) them. Commands stand in the remarks, from /root/worlds.
+# 0. what everything uses, and the typefaces (names and makers in signs.md)
+W
+src/common/W.py
+src/common/card.py
+src/common/film.py
+src/common/look.py
+src/common/move.py
+src/common/post.py
+src/common/fonts/Anton-Regular.ttf
+src/common/fonts/BarlowCondensed-SemiBold.ttf
+src/common/fonts/BebasNeue-Regular.ttf
+src/common/fonts/PlayfairDisplay.ttf
+src/common/fonts/PlayfairDisplay-Italic.ttf
+src/common/fonts/Limelight-Regular.ttf
+src/common/fonts/Pacifico-Regular.ttf
+src/common/fonts/Jost.ttf
+src/common/fonts/AbrilFatface-Regular.ttf
+src/common/fonts/ArchivoBlack-Regular.ttf
+src/common/fonts/Inter.ttf
+src/common/fonts/CormorantGaramond.ttf
+src/common/fonts/LibreBaskerville.ttf
+src/common/fonts/YesevaOne-Regular.ttf
+# 1. the wings of the moth for the sign FLAME, from the part moth: ./W -p -m 6 -t 4 src/moth/wingtex.py  -> cache/moth/wing_*.png, wear_*.png
+src/moth/wingdef.py
+src/moth/wingtex.py
+# 2. all pictures of the signs: bash src/signs/all.sh  runs steps 2 to 6 in this order (its last line, sheetpy.py, only checks)
+src/signs/all.sh
+src/signs/__init__.py
+src/signs/spec.py
+src/signs/fx.py
+src/signs/kit.py
+src/signs/nodes.py
+src/signs/bl.py
+src/signs/many.py
+# colour table  -> cache/signs/lut.npz
+src/signs/lut.py
+# 3. labels and things, drawn in Blender  -> cache/signs/label_*.png, cache/signs/parts/*.npy. art_small.py also holds the list of typefaces.
+#    label_screen.png is kept data: labels.py screen needs a picture of the square in out/city, and would replace it by a similar one
+cache/signs/label_screen.png
+src/signs/art_small.py
+src/signs/labels.py
+src/signs/p_chip.py
+src/signs/p_bag.py
+src/signs/p_top.py
+src/signs/p_soda.py
+src/signs/p_shoe.py
+src/signs/p_phone.py
+src/signs/p_watch.py
+src/signs/moth_kit.py
+src/signs/moth_wingdef.py
+src/signs/moth_animal.py
+src/signs/p_flame.py
+src/signs/p_coat.py
+src/signs/p_travel.py
+src/signs/p_airline.py
+src/signs/p_ink.py
+# 4. pictures with type  -> cache/signs/*.png, means.json, texts.json (art_small.py of step 3 runs here too; the painted wall hangs nowhere in the film, but all.sh makes it)
+src/signs/art_big.py
+src/signs/art_ink.py
+src/signs/art_painted.py
+# 5. second round of advertisements
+src/signs/labels_ads.py
+src/signs/ads.py
+src/signs/p_loop.py
+src/signs/p_smallworld.py
+src/signs/p_goldfish.py
+src/signs/p_snail.py
+src/signs/p_unravel.py
+src/signs/p_dusk.py
+src/signs/p_odd.py
+src/signs/p_sequel.py
+src/signs/art_ads.py
+src/signs/art_more.py
+# 6. running ribbons  -> cache/signs/strip_*.png, ribbons.json
+src/signs/ribbons.py
+# 7. the sentence under the big sign: ./W -m 1 -t 1 -p src/city/strip.py  -> cache/city/strip_news.png, strip_news.json
+src/city/strip.py
+# 8. in Blender, loaded with the square: lamps, glow and movement of the signs
+src/signs/surface.py
+src/signs/moves.py
+src/signs/lib.py
+# 9. where they hang. These files belong to the city; the rest of the square belongs to the parts city and people. The Earth on the big screen comes from the part pixel (cache/pixel)
+src/city/layout.py
+src/city/plan_changed.py
+src/city/base.py
+src/city/geo.py
+src/city/nodes.py
+src/city/mats.py
+src/city/hang.py
+src/city/tower.py
+src/city/town.py
+src/city/props.py
+src/city/rooms.py

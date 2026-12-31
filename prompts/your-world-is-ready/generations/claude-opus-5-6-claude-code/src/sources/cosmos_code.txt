@@ -1,0 +1,49 @@
+# Lines with # are remarks, every other line is one file, in the order in which one would run (or load) them. Commands stand in the remarks, from /root/worlds.
+# 0. what everything uses
+W
+src/common/W.py
+src/common/card.py
+src/common/film.py
+src/common/look.py
+src/common/move.py
+# 1. all data of this part at once, about 3 minutes, processor only: bash src/cosmos/all.sh data  -> cache/cosmos (it needs step 4 first). Steps 2, 3 and 5 are its lines
+src/cosmos/all.sh
+# 2. the universe: ./W -m 2 -t 3 src/cosmos/universe.py sim pull=.25 field=.03  -> grown.npy, universe.npz, dust.npz, web_density.npy ; then its soft light: ./W -m 1 -t 2 src/cosmos/vdb.py  -> web.vdb
+#    These words and the seeds in the file belong to the film: cast.py knows some wafers by their number and stops if it is another universe
+src/cosmos/exr.py
+src/cosmos/universe.py
+src/cosmos/vdb.py
+# 3. 16 galaxies and 4 chips from above: ./W -p -m 1 -t 2 src/cosmos/tex.py arms ; ./W -p -m 1 -t 1 src/cosmos/tex.py die  -> arms.exr, die_a.exr, die_b.exr
+src/cosmos/tex.py
+# 4. the big chip of `silicon` from above, for our own wafer: ./W -m 3 -t 2 -p src/silicon/diemap.py ; ./W -m 1 -t 1 -p src/silicon/tile.py ; ./W -m 3 -t 2 src/silicon/top.py (at the card)  -> cache/silicon/big_top_color.exr, big_top_mr.exr, big_top_height.exr
+src/silicon/pads.py
+src/silicon/diemap.py
+src/silicon/tile.py
+src/silicon/kit.py
+src/silicon/land.py
+src/silicon/big.py
+src/silicon/top.py
+# 5. made small enough for us: ./W -m 1 -t 2 src/cosmos/top.py  -> top_c.exr, top_m.exr
+#    The film's two files are of 29 December, 21:08. `silicon` changed its scripts after that, so a new run may give a slightly different chip
+src/cosmos/top.py
+# 6. the crystal stands in things of `pixel`: cup, plates, glue, and the light of the square (cache/pixel/around2.exr, which scene.py of `pixel` writes by itself at its first start).
+#    So start `pixel` once before the crystal is drawn (its own data: see the list of that part). Without that file the crystal is drawn without this light, without that code also without the cup
+src/pixel/nodes.py
+src/pixel/led.py
+src/pixel/scene.py
+# 7. the two places, in Blender: nodes.py tools, cast.py the universe as arrays and the wafers placed by hand, wafer.py and wires.py what one sees, field.py between the galaxies, block.py the crystal. The ways of the main wires are worked out at the first start (cache/cosmos/lines_*.npy)
+src/cosmos/nodes.py
+src/cosmos/cast.py
+src/cosmos/wafer.py
+src/cosmos/wires.py
+src/cosmos/field.py
+src/cosmos/block.py
+src/cosmos/scene.py
+# 8. the film. Two places, so two sets; they change at 32.1 s. run.py draws at most 110 pictures a start: start it again until all are there
+# ./W -m 4 -t 4 src/film/run.py cosmos 28.6667 32.0833 2560x1440 128 fps=60 q=move thr=.01 from=<set>
+# ./W -m 5 -t 4 src/film/run.py cosmos 32.1 33.3 2560x1440 128 fps=60 q=move thr=.01 from=<set>
+src/film/run.py
+# join.py lays our wafer round the chip of `silicon` from 28.70 s on, is all ours from 29.7 s, and goes over to `pixel` at 33.2 s (it needs post.py and the pictures of both)
+src/common/post.py
+src/film/join.py
+src/film/finish.py

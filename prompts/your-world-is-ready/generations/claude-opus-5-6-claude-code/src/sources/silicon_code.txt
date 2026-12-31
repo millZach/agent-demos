@@ -1,0 +1,41 @@
+# Lines with # are remarks, every other line is one file, in the order in which one would run (or load) them. Commands stand in the remarks, from /root/worlds.
+# 0. what everything uses (rooms.py: which of the millions of rooms is lit, shared with the wall)
+W
+src/common/W.py
+src/common/card.py
+src/common/film.py
+src/common/look.py
+src/common/move.py
+src/common/rooms.py
+# not ours, but needed: src/common/fonts/BarlowCondensed-Medium.ttf (see silicon.md)
+# 1. all data at once, some minutes: bash src/silicon/all.sh  -> cache/silicon. Steps 2 to 7 are its lines
+src/silicon/all.sh
+# 2. plan of the bare silicon: ./W -m 3 -t 2 -p src/silicon/diemap.py  -> die_a.png, die_b.png, lut.npy (pads.py: where pads and gold wires are)
+src/silicon/pads.py
+src/silicon/diemap.py
+# 3. tracks of the circuit board: ./W -m 1 -t 1 -p src/silicon/tile.py  -> board.png
+src/silicon/tile.py
+# 4. clouds, for k = far and mid: ./W -m 3 -t 1 -p src/silicon/clouds.py field $k (at the card), then ./W -m 2 -t 1 src/silicon/clouds.py vdb $k  -> cloud_far.vdb, cloud_mid.vdb
+src/silicon/weather.py
+src/silicon/clouds.py
+# the two places, in Blender. Steps 5 to 7 load them too: kit.py tools, land.py the ground in three sizes, board.py board and small print, die.py the first chip, big.py the chip city
+src/silicon/kit.py
+src/silicon/land.py
+src/silicon/board.py
+src/silicon/die.py
+src/silicon/big.py
+# 5. shreds instead of round clouds close under the camera: ./W -m 3 -t 2 src/silicon/tear.py  -> cloud_far_torn.vdb, cloud_mid_torn.vdb (the film reads these two); the small ones near the middle: ./W -m 3 -t 2 src/silicon/low.py  -> cloud_low.vdb
+src/silicon/tear.py
+src/silicon/low.py
+# 6. the lights of all rooms: ./W -m 4 -t 2 src/silicon/die.py  -> rooms_all.npz
+# 7. the whole chip from above: ./W -m 3 -t 2 src/silicon/top.py  -> big_top_color.exr, big_top_mr.exr, big_top_height.exr. Only cosmos reads them, for the same chip on its wafer
+src/silicon/top.py
+# 8. the film: scene.py takes die.py or big.py, whichever the first picture of a start belongs to (they change at 26.45 s), so no start may go from one over into the other
+src/silicon/scene.py
+# ./W -m 7 -t 4 src/film/run.py silicon 23.15 26.45 2560x1440 128 fps=60 q=move thr=0.015 mix from=<set>
+# ./W -m 7 -t 4 src/film/run.py silicon 26.4667 29.75 2560x1440 96 fps=60 q=move thr=0.015 mix from=<set>   (with the word main as well from 27.9667 to 29.0 s; run.py draws at most 110 pictures a start: start it again until all are there)
+src/film/run.py
+# join.py lays the wall before it and cosmos after it over these pictures (it needs post.py)
+src/common/post.py
+src/film/join.py
+src/film/finish.py

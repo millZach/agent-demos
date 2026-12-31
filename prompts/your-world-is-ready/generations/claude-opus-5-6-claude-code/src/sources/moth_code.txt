@@ -1,0 +1,33 @@
+# Lines with # are remarks, every other line is one file, in the order in which one would run (or load) them. Commands stand in the remarks, from /root/worlds.
+# 0. what everything uses
+W
+src/common/W.py
+src/common/card.py
+src/common/film.py
+src/common/look.py
+src/common/move.py
+src/common/post.py
+# 1. the wings, painted once: ./W -p -m 6 -t 4 src/moth/wingtex.py  -> cache/moth/wing_*.png and wear_*.png
+src/moth/wingdef.py
+src/moth/wingtex.py
+# 2. body, movement, room (skin.py compiles its small C kernel into cache/moth by itself)
+src/moth/kit.py
+src/moth/skin.py
+src/moth/motion.py
+src/moth/animal.py
+src/moth/room.py
+# 3. where the knees point, without Blender: python3 src/moth/dry/knees.py  -> src/moth/knees.npz (25 s, needs scipy). The file of the film is a full run and later short stretches of single legs on top of it (KNEE_PART), so it is kept as data
+src/moth/dry/stage.py
+src/moth/dry/ras.c
+src/moth/dry/check.py
+src/moth/dry/palp.py
+src/moth/dry/knees.py
+src/moth/knees.npz
+# 4. the place for the film. Her screen shows the wide pictures of the kitchen: draw those first, then tools/clips.sh <set> kitchen puts them where room.py reads them (WORLDS_CLIPS)
+tools/clips.sh
+src/moth/scene.py
+# MOTH_HAIR=show MOTH_ROOM=real WORLDS_CLIPS=/root/worlds/raw/<set>/clips ./W -m 8 -t 4 src/film/run.py moth 9.75 14.25 2560x1440 128 fps=60 q=move thr=.01 blur=.74
+# and once more with the words wide shrink from 13.75 to 17.25 s: they are the screen of the reef's laptop
+src/film/run.py
+src/film/join.py
+src/film/finish.py

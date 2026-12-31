@@ -1,0 +1,20 @@
+# Lines with # are remarks, every other line is one file, in the order in which one would run (or load) them. Commands stand in the remarks, from /root/worlds.
+# 0. what everything uses (post.py is the app on the screen)
+W
+src/common/W.py
+src/common/card.py
+src/common/film.py
+src/common/look.py
+src/common/move.py
+src/common/post.py
+src/kitchen/kit.py
+# 1. print on the box, stickers, grease, dust: ./W -p -m 4 src/kitchen/tex.py  -> cache/kitchen/tex (needs typefaces, see kitchen.md)
+src/kitchen/tex.py
+# 2. laptop and box. table.py takes glass and wood from room.py. How far the lid is shut comes from the woman's fingers (woman/touch.py); without her laptop.py has a line of its own
+src/kitchen/room.py
+src/kitchen/laptop.py
+src/kitchen/table.py
+# 3. the file of the model: ./W -m 4 -t 4 publish/sources/kitchen/model_laptop.py 5.0  -> publish/models/laptop.blend ; then look_model.py for its picture, paths.py looks for forgotten paths
+publish/sources/kitchen/model_laptop.py
+publish/sources/kitchen/look_model.py
+publish/sources/kitchen/paths.py

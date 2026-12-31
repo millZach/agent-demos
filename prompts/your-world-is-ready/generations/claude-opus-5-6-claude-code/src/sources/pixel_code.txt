@@ -1,0 +1,49 @@
+# Lines with # are remarks, every other line is one file, in the order in which one would run (or load) them. Commands stand in the remarks, from the folder of the project.
+# 0. what everything uses
+W
+src/common/W.py
+src/common/card.py
+src/common/film.py
+src/common/look.py
+src/common/move.py
+src/pixel/__init__.py
+# 1. the film's colours as a table, so that plain Python shows the right ones: ./W -m 2 -t 2 src/pixel/lut.py  -> cache/pixel/agx.npy
+src/pixel/lut.py
+# 2. typed coasts, lakes, rivers, towns -> maps: ./W -p -m 4 -t 4 src/pixel/maps.py  -> cache/pixel/world.npz, near.npz
+src/pixel/geo.py
+src/pixel/maps.py
+# 3. mountains cut by water: ./W -p -m 3 -t 4 src/pixel/relief.py  -> relief_north.npz, relief_south.npz, relief_africa.npz. Only step 5 needs them for the film, but earth.py stops without them as long as NEW = True
+src/pixel/noise.py
+src/pixel/relief.py
+# 4. the Earth, 400 points per meter of the sign, and the piece round our lamp, 2400 points per meter (at the card).
+#    The globe in the film was made on 29 December and wears the land of that day (`ground_second`). Today's file draws a later land unless its line NEW = True says NEW = False. For the globe of the film: NEW = False, then
+#    PIXEL_COAST=0 ./W -p -m 3 -t 2 src/pixel/earth.py globe 400 name=globe_keep  -> globe_keep.npy ;  ./W -p -m 3 -t 2 src/pixel/earth.py near 2400  -> near.exr, near_box.npy, near_led.npz
+#    then NEW = True again. We have not run this step again as a whole since then: a new run may differ a little
+src/cosmos/exr.py
+src/pixel/earth.py
+# 5. the low cloud off Peru and Chile, laid into the globe: ./W -p -m 3 -t 4 src/pixel/coast.py make  -> globe_coast.npy ; give it the name globe_keep.npy
+src/pixel/coast.py
+# 6. everything the sign shows: ./W -p -m 2 -t 1 src/pixel/sign.py  -> earth_7200x4050.exr, earth_1800x1012.exr (the big sign of the square reads them too), led.npy (one colour per lamp), dots.exr, globe.exr
+src/pixel/sign.py
+#    all.sh is the short way of 29 December (steps 1, 2, 4, 6): it knows neither step 3 nor step 5
+src/pixel/all.sh
+# 7. the place in Blender: nodes.py tools, led.py one lamp, scene.py everything from the crystal to the whole sign. It writes cache/pixel/around2.exr (what the lamp mirrors) at its first start.
+#    The three crystals come from `cosmos`: it needs that part's code and data (see cosmos_code.txt)
+src/pixel/nodes.py
+src/pixel/led.py
+src/cosmos/nodes.py
+src/cosmos/cast.py
+src/cosmos/wafer.py
+src/cosmos/wires.py
+src/cosmos/field.py
+src/cosmos/block.py
+src/pixel/scene.py
+# 8. the film, three sets (run.py draws at most 110 pictures a start: start it again until all are there)
+# ./W -m 3 -t 4 src/film/run.py pixel 33.1 35.2833 2560x1440 64 fps=60 q=move thr=0.03 mix from=<set>
+# ./W -m 3 -t 4 src/film/run.py pixel 35.3 35.9 2560x1440 128 fps=60 q=move thr=0.03 mix from=<set>
+# ./W -m 3 -t 4 src/film/run.py pixel 35.9167 37.4 2560x1440 64 fps=60 q=move thr=0.03 mix from=<set>
+src/film/run.py
+# join.py goes over from `cosmos` at 33.2 s and to the square at 37.27 s (it needs post.py)
+src/common/post.py
+src/film/join.py
+src/film/finish.py

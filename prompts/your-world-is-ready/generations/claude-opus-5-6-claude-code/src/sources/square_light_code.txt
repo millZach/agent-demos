@@ -1,0 +1,43 @@
+# Lines with # are remarks, every other line is one file, in the order in which one would run (or load) them. Commands stand in the remarks, from /root/worlds.
+# ATTENTION: most files of this part lie in cache/wallc/light, not in src. The paths /root/worlds/src and /root/worlds/cache/wallc/light are written into them.
+# 0. what everything uses
+W
+src/common/W.py
+src/common/card.py
+src/common/film.py
+src/common/look.py
+src/common/move.py
+src/film/run.py
+# 1. the square itself has to be there first: everything in signs_code.txt, clothes_code.txt and city_code.txt (steps 0 to 8). In those lists, but made by the same helper as the light:
+#    jackets.py: the jackets, called by clothes.py (./W -p -m 2 -t 6 src/crowd2/clothes.py all)  -> cache/crowd2/clothes
+#    special.py: ./W -p -m 3 -t 6 src/crowd2/special.py finish x01 (then x02, x03): child on the shoulders, wheelchair, stroller  -> cache/crowd2/A/x01.npz, x02.npz, x03.npz
+#    cabman.py: ./W -p -m 2 -t 8 src/crowd2/cabman.py finish: driver of the front cab  -> cache/crowd2/A/x04.npz
+src/crowd2/jackets.py
+src/crowd2/special.py
+src/crowd2/cabman.py
+# 2. people as fine as the picture can show, and many of them in one net. Loaded by src/people/moving.py and src/city/rooms.py, nothing to run.
+#    finer.py keeps what it has picked in cache/people/light, by itself, the first time the square is built (some minutes)
+src/people/finer.py
+src/people/joined.py
+# 3. a copy of the square's code with the changes for speed: ./W -p -m 1 -t 2 cache/wallc/light/quicktree.py  -> cache/wallc/light/quick
+#    patches.py holds the changes (those that are in src already are found and left alone), mirror.py copies and puts them in. finer.py and joined.py here are the same as in step 2
+cache/wallc/light/finer.py
+cache/wallc/light/joined.py
+cache/wallc/light/patches.py
+cache/wallc/light/mirror.py
+cache/wallc/light/quicktree.py
+# 4. the numbers of the moving signs for every picture  -> cache/wallc/light/signs/<state>/*.pkl. Only quicker: without them, or when a file in src/signs has changed, they are worked out while drawing
+#    ./W -m 3 -t 2 cache/wallc/light/signtable.py 0 110   (then 111 225, 226 315, 316 405, 406 496, 2230 2330, 2331 2432; with the word check behind it, it compares)
+#    signall.py does the same for several ranges in one go: signall.py 0-110 111-225 check 0-110 111-225. The tables of the film were made partly by the one, partly by the other
+cache/wallc/light/signtable.py
+cache/wallc/light/signall.py
+# 5. draws the square from the copy, same words as src/film/run.py; light tree off; stops when a file of the live folder slips in. freeze.py takes it into its list, so it stands before it
+cache/wallc/light/quick.py
+# 6. frozen: python3 cache/wallc/light/freeze.py make  -> cache/wallc/light/quick_final and quick_final.md5 ; python3 cache/wallc/light/freeze.py check  says whether anything has changed since
+cache/wallc/light/freeze.py
+# 7. the pictures of the film, <set> is the name of the round (final). In front of each: STRICT=1 QTREE=quick_final ./W -m 19 -t 6 cache/wallc/light/quick.py
+#    city 0 3.75 2560x1440 160 fps=60 q=move keep thr=.01 from=<set>                          -> raw/<set>/city/f00000.exr to f00225.exr
+#    city 37.2333 40.4833 2560x1440 160 fps=60 q=move keep thr=.01 from=<set>                 -> f02234.exr to f02429.exr
+#    city 3.25 6.9833 2560x1440 160 fps=60 q=move wide keep thr=.01 shrink mix from=<set>     -> w00195.exr to w00419.exr, for the woman's laptop
+#    city 7 8.25 2560x1440 512 fps=60 q=move wide keep thr=.01 shrink mix from=<set>          -> w00420.exr to w00495.exr
+#    A long run ends by itself with the word MORE: start it again, what is there already is skipped. What happens to the pictures after that: city_code.txt, last lines

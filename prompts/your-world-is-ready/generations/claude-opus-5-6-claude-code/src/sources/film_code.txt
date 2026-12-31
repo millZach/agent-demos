@@ -1,0 +1,50 @@
+# Lines with # are remarks, every other line is one file, in the order in which one would run (or load) them. Commands stand in the remarks, from the folder of the project.
+# 1. the gate. Every job starts through it: ./W -m <GB of memory> -t <threads> script.py ...  (-p = plain Python instead of Blender). It lets a job in when there is room and stops it when it takes more than it asked for. W is a copy of W.py
+W
+src/common/W.py
+# 2. the queue at the graphics card: taken only while pictures are computed, with small places beside the main one
+src/common/card.py
+# 3. the film's clock, its one zoom, camera, clips and hand-overs. No other file knows a time of the camera. WALL_HOLD=1 is the form that is in the film: the zoom slows down at the wall
+src/common/film.py
+# 4. the look (Cycles, colours, noise remover), how a place moves, the post on every laptop, which rooms are lit, one box of the wall
+src/common/look.py
+src/common/move.py
+src/common/post.py
+src/common/rooms.py
+src/common/box.py
+# not ours, but needed: src/common/fonts/Inter-Regular.ttf, Inter-Medium.ttf, Inter-SemiBold.ttf (see film.md)
+# 5. gray pictures for a screen whose inner world is not drawn yet: ./W -m 2 src/common/standin.py  ; one single picture of any place: ./W -m 6 -t 4 src/common/shot.py <place> <second>
+src/common/standin.py
+src/common/shot.py
+# 6. many pictures of one place in a row: ./W -m <GB> -t 4 src/film/run.py <place> <from second> <to second> 2560x1440 <samples> fps=60 q=move from=<set>. The square has its own copy of it (see city_code.txt)
+src/film/run.py
+# 7. clips inside clips: the wide pictures of a world (word wide) become the screen of the next one. Order: city, kitchen, moth, reef. post.py reads them from the folder in WORLDS_CLIPS
+#    by hand: tools/clips.sh <set> <place>. In the whole round final_here.py links them by itself, and no picture is drawn before its inner screen is there
+tools/clips.sh
+# 8. the whole film as one list of work: 24 sets, 3,411 pictures (more than the film's 2,430, because the inner worlds, the hand-overs and some layers come on top). claims.py: every picture has one owner, so two machines never draw the same one
+g4/list/final.json
+g4/claims.py
+#    changes to the list: the wall's stretches for the chosen form (hold), a set cut in two
+g4/wall_sets.py
+g4/split.py
+# 9. the whole round without anybody: g4/final_here.sh final places=3 gb=36. Draws all sets in a fitting order, goes on after a stop, looks at the pictures of every finished set, then has the last pictures of the wall made (see wall_code.txt), joins and checks
+g4/final_here.sh
+g4/final_here.py
+#    a second machine may help and vanish at any time: g4/start.sh there. stage.py packs what it needs, card_free.py is its card.py, compare.py proves that it draws the same pictures as the first one.
+#    stage.py reads a list of words that must not leave the machine from a file that is not published: write your own
+g4/start.sh
+g4/farm.py
+g4/stage.py
+g4/card_free.py
+g4/compare.py
+# 10. a rehearsal of the same list, every second picture, small: python3 g4/dress.py ; python3 g4/wall_sets.py hold list=dress ; g4/final_here.sh dress size=1280x720 fps=30 copy=960x540 places=3 gb=36
+g4/dress.py
+# 11. drawn pictures -> film. finish.py makes single finished pictures, join.py the film. final_here.py starts it by itself:
+#     ./W -m 6 -t 10 src/film/join.py film 0 40.5 size=2560x1440 fps=60 from=final sound=<mix> out=<film.mp4>
+src/film/finish.py
+src/film/join.py
+# 12. checks, started by final_here.py: broken or black pictures; steps and flicker of the light; sheets of all hand-overs; does every sound sit on its picture
+tools/bad.py
+tools/light_check.py
+tools/rough_checks.py
+tools/cue_sheet.py

@@ -1,0 +1,58 @@
+# Lines with # are remarks, every other line is one file, in the order in which one would run (or load) them. Commands stand in the remarks, from /root/worlds.
+# 0. what everything uses
+W
+src/common/W.py
+src/common/card.py
+src/common/film.py
+src/common/look.py
+src/common/move.py
+src/woman/env.py
+# 1. skeleton, hands, poses: ./W -p -m 2 -t 3 src/woman/handkit/sculpt.py WR --h .5 (then WL) ; ./W -p src/woman/solve.py type (click, push, up, follow) ; ./W -p src/woman/clasp.py
+src/woman/handkit/skel.py
+src/woman/handkit/sculpt.py
+src/woman/pose.py
+src/woman/touch.py
+src/woman/solve.py
+src/woman/solved.json
+src/woman/track.json
+src/woman/clasp.py
+src/woman/clasp.json
+# 2. head, body, hair, knit: ./W -p -m 1 -t 3 src/woman/job.py tile head:up body:up hair:up head:click body:click hair:click ; then ear.py, loose.py
+src/woman/nets.py
+src/woman/jaw.py
+src/woman/head.py
+src/woman/body.py
+src/woman/hair.py
+src/woman/tile.py
+src/woman/pattern.py
+src/woman/cloth.py
+src/woman/finish.py
+src/woman/job.py
+src/woman/ear.py
+src/woman/loose.py
+# 3. how she moves, and the soft wrist: ./W -p -m 2 -t 1 src/woman/smoothw.py
+src/woman/take.py
+src/woman/wrist.py
+src/woman/smoothw.py
+# 4. the hoodie over the whole movement: ./W -p -m 4 -t 8 src/woman/clothtake.py .0055 5.6 12.2 take ; takefinish.py take ; sleeve.py 200 ; shoulder.py ; flat.py ; cuffs.py
+src/woman/clothtake.py
+src/woman/takefinish.py
+src/woman/sleeve.py
+src/woman/shoulder.py
+src/woman/flat.py
+src/woman/cuffs.py
+# 5. in Blender (scene.add builds her, moving.py for the film). Build her once here, it makes the coarser nets that step 6 needs, then once more after step 6
+src/woman/handkit/kitmats.py
+src/woman/mats.py
+src/woman/gear.py
+src/woman/down.py
+src/woman/scene_key.py
+src/woman/neck2.py
+src/woman/moving.py
+src/woman/scene.py
+# 6. neck and shirt under the cloth: taketuck.py take 0/3 (1/3, 2/3), taketuck.py join 3 ; skins.py ; collar_all.py (runs collar.py and neck2.py)
+src/woman/taketuck.py
+src/woman/skins.py
+src/woman/takemask.py
+src/woman/collar.py
+src/woman/collar_all.py

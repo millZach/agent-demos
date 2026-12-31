@@ -1,0 +1,41 @@
+# Lines with # are remarks, every other line is one file, in the order in which one would run (or load) them. Commands stand in the remarks, from /root/worlds.
+# 0. what everything uses
+W
+src/common/W.py
+src/common/card.py
+src/common/film.py
+src/common/look.py
+src/common/move.py
+src/common/post.py
+src/kitchen/kit.py
+src/kitchen/motion.py
+# 1. labels, wood, grease, post, stickers: ./W -p -m 4 src/kitchen/tex.py  -> cache/kitchen/tex (needs these typefaces in src/common/fonts, not ours, see kitchen.md:
+#    Inter-Regular, Inter-Medium, BarlowCondensed-SemiBold, Jost, ArchivoBlack-Regular, BebasNeue-Regular, Pacifico-Regular, AbrilFatface-Regular, IBMPlexMono-Medium)
+src/kitchen/tex.py
+# 2. the room
+src/kitchen/room.py
+src/kitchen/window.py
+src/kitchen/laptop.py
+src/kitchen/table.py
+src/kitchen/plant.py
+# 3. the washing on the chair: ./W -m 3 -t 4 src/kitchen/laundry_sim.py  -> cache/kitchen/laundry.npz (one minute)
+src/kitchen/laundry.py
+src/kitchen/laundry_sim.py
+# 4. the cat: see cat_code.txt. The coat: ./W -m 5 -t 4 src/kitchen/track.py make draft 1/4 5.8 11 (then 2/4, 3/4, 4/4)
+src/kitchen/cat.py
+src/kitchen/track.py
+# 5. the moth's point of light. sparkfit.py measures how near it may come, lampfit.py makes the smooth way out of it (plain python3 with scipy, the command stands in it).
+#    spark_way.npy is the file of the film; lampfit.py gives exactly this file from spark_limits.txt
+src/kitchen/spark.py
+src/kitchen/sparkfit.py
+publish/sources/kitchen/spark_limits.txt
+publish/sources/kitchen/lampfit.py
+src/kitchen/spark_way.npy
+# 6. the place for the film. The woman comes from woman_code.txt. The laptop shows the wide pictures of the square: draw those first, then tools/clips.sh <set> city puts them where laptop.py reads them (WORLDS_CLIPS)
+tools/clips.sh
+src/kitchen/scene.py
+# WORLDS_CLIPS=/root/worlds/raw/<set>/clips ./W -m 20 -t 5 src/film/run.py kitchen 3.75 9.75 2560x1440 128 fps=60 q=move thr=.015
+# and once more with the word wide from 9.25 to 12.75 s: they are the screen in the moth's room
+src/film/run.py
+src/film/join.py
+src/film/finish.py

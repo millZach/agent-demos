@@ -1,0 +1,74 @@
+# Order: all sounds and the music for the 40.5 second film "Your World Is Ready"
+
+You are GPT-6.3 Astra in Codex. Use the **Sound plugin** (skill `audiogen:generate-audio`), with the normal sign-in. No other sound service, no synthesis by code, no downloads. No helpers of your own. Listen to every result yourself, redo the weak ones once, and tell me honestly what still sounds fake.
+
+**The film:** one camera move backwards. A crowded Times Square after rain turns out to be a clip on a woman's laptop; she clicks Post and shuts the lid. Her kitchen is a clip on the laptop of a giant moth in a paper chamber, whose room is a clip on the shell laptop of a cuttlefish in a reef. The reef is one of millions of tiny rooms on a chip, that chip is part of a bigger one with weather, those chips are galaxies, the galaxies fill one small blue crystal, and the crystal is one pixel of a billboard in Times Square. Played straight, dry humour, photoreal. It must sound **recorded**, like a documentary: real materials, real rooms. No beeps, no science-fiction sounds, no risers, no booms.
+
+Save everything as 48 kHz stereo WAV under the exact names below. One event per file. No music in the effects, no understandable words anywhere. Leave .1 s of quiet before the event. If a second take is really better or different, save it as `name_b.wav`. When all is done, write `LIST.md`: per file length, peak, what it sounds like, weak points.
+
+## 1. Music first: `music_a.wav` to `music_d.wav`, 48 s each
+
+A **slow waltz at exactly 80 beats a minute**, three beats to a bar (a bar lasts 2.25 s), steady tempo from the first note, starting directly with a downbeat, no intro noise, no voices, no synthesizer, no drums. Acoustic chamber music, played by people in a dry, warm room, close microphones, a melody one can hum: a little melancholy, a little amused, like a tired person who is still in love with the world. It nests: every few bars one more instrument joins and none leaves.
+
+- 0 to 9 s: only plucked strings (a small music-box-like tune, for example mandolin or pizzicato violin and cello)
+- from 9 s: a clarinet or a soft bowed cello joins
+- from 13.5 s: a celesta or a glass-like instrument and second voice join
+- from 18 s: a whole small string group, more movement
+- from 22.5 s: harp and double bass, wide
+- 29 to 33 s: the fullest and most beautiful moment, warm, not loud and not bombastic
+- at 33.75 s everything stops except the plucked strings with the small tune from the beginning
+- to 40.5 s: the tune leads back to its own first bar, so that it can be played in a circle; after that simply play on
+
+Four really different versions: a) plucked strings and clarinet, Viennese and simple; b) guitar and cello, warmer, more Latin; c) toy piano-like celesta and strings, more mysterious; d) your own best idea within these rules.
+
+## 2. Effects
+
+City (after rain, blue hour, heard from 4 m above the crowd)
+- `city_wide` 16 s: wide stereo. Hundreds of steps and voices without words, tyres on wet asphalt, some horns at different distances, a bus brake, a far siren for a moment, steam. Lively, no gaps, nothing sticks out too much.
+- `cab_by` 3 s: a cab accelerates past from left to right through a shallow puddle, 8 m away.
+- `pigeons_up` 2.5 s: fifteen pigeons go up close to the microphone.
+- `bike` 2 s: electric delivery bike on wet asphalt with one short bell ring.
+- `cart` 4 s: hot pretzel cart, steam, a metal lid, tongs.
+
+The woman's kitchen (small, night)
+- `kitchen_room` 12 s: rain on the window and on an iron fire escape, an old fridge, the city far below through the glass.
+- `keys_human` 4 s: quick quiet typing on a laptop keyboard, close.
+- `click_human` 1 s: one click of a laptop touchpad, very close, dry.
+- `lid_human` 1.5 s: an aluminium laptop is pushed shut: soft clap with rubber lips, a tiny click.
+- `stretch_human` 3 s: a tired woman stretches on a wooden chair: cloth, the chair creaks, a long yawn with voice but without words.
+- `mug` 1.5 s: a mug is lifted from a wooden table.
+- `cat_jump` 1.5 s: a cat pushes off from a wooden windowsill, leaves rustle.
+- `pot_breaks` 2.5 s: a clay pot with a plant falls one meter onto a kitchen floor and breaks, earth spills.
+
+The moth's room (large chamber of chewed paper: dry, soft, dead sound)
+- `moth_room` 12 s: night forest through a round door, very soft wing flutter of many large moths far off, a silk lamp swings a little, almost no reverb.
+- `keys_moth` 4 s: light claws type on small lacquered wooden keys, sometimes two at once.
+- `click_moth` 1 s: one claw presses a paper-and-silk button on wood: a dull small tock.
+- `lid_moth` 2 s: a lacquered wooden frame with silk is shut on wood: a soft "fump" with a breath of air.
+- `wings_open` 3 s: four huge velvet wings unfold, each as long as a person: a deep soft unfolding like a heavy sail without wind, dry rustle of scales, air is pushed away. Majestic, quiet.
+- `caterpillar` 3 s: a fat caterpillar chews a leaf, crisp and close, stops after 2 s.
+
+The reef (everything heard under water, with an underwater microphone, slightly muffled)
+- `reef_room` 12 s: shallow reef: fine crackle of snapping shrimps, soft swell, now and then small bubbles.
+- `keys_reef` 4 s: eight soft arms type on a shell: small suckers pop and tap, irregular.
+- `click_reef` 1.2 s: a tentacle shoots out and smacks a shell button: short swish, wet slap.
+- `lid_reef` 2 s: a big scallop shell claps shut, sand puffs, some bubbles.
+- `stretch_reef` 3 s: a large soft animal stretches in water, silky ripple of a long fin, at the end a muffled small puff.
+- `fish` 2.5 s: a school of 150 small fish shoots past and turns all at once: many tiny rushes, muffled.
+
+The wall of rooms and the chip
+- `wall` 8 s: a gigantic apartment house at night heard through a thousand open fronts: murmuring, water, wings, typing, animals, very many small lives, none stands out.
+- `clicks_twelve` 1.2 s: twelve very different small buttons (wood, shell, stone, metal, paper, bone) are pressed at exactly the same moment.
+- `lids_hail` 5 s: hundreds, then thousands of lids of different materials clap shut, first single claps close by, then denser, like hail that becomes rain.
+- `lids_rain` 8 s: so many tiny lids that they sound like steady rain on a tin roof far below, very even, slowly turning into a deep soft hum.
+- `chip_hum` 8 s: a deep, soft, even hum like a large hall with transformers and fans behind a wall. No tone that sticks out.
+- `wind_high` 6 s: thin cold wind very high above a wide land at sunrise, clouds pass.
+
+Galaxies and pixel
+- `tick` .8 s: one soft tick of an old pocket watch in an endless empty space, with a very long quiet tail.
+- `space` 8 s: almost nothing: the sound of a large, silent, cold hall, a breath of low air.
+- `crystal` 3 s: a small piece of crystal under slight tension, very quiet fine cracking and one glassy "tink", close.
+- `pixel_hum` 6 s: the power supply and the lamps of an outdoor LED screen from 2 cm: electric buzz at 120 Hz with fine crackle of rain drops drying on it.
+- `sign_far` 6 s: the same screen from 5 m up in the air: light buzz, wind, pigeons on steel, the noise of a big wet square far below.
+
+Order of work: music a to d first, then the effects from the top to the bottom.

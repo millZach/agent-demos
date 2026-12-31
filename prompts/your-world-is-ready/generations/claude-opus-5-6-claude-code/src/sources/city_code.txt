@@ -1,0 +1,144 @@
+# Lines with # are remarks, every other line is one file, in the order in which one would run (or load) them. Commands stand in the remarks, from the folder of the film.
+# The Earth on the big sign and the people with their clothes stand here too, because the square does not build without them. The advertising has its own list, signs_code.txt, the clothes are told more fully in clothes_code.txt.
+# Typefaces (src/common/fonts) are not ours, see city.md.
+# 0. what everything uses
+W
+src/common/W.py
+src/common/card.py
+src/common/film.py
+src/common/look.py
+src/common/move.py
+src/common/plan.py
+# 1. the Earth on the big sign: lut.py (in Blender), maps.py, relief.py, earth.py globe 400 (then cache/pixel/globe_400.npy is copied to globe_keep.npy), earth.py near 2400, coast.py make (globe_coast.npy becomes globe_keep.npy), sign.py
+#    all.sh data does the same without relief.py and coast.py  -> cache/pixel/earth_7200x4050.exr
+src/cosmos/exr.py
+src/pixel/__init__.py
+src/pixel/geo.py
+src/pixel/noise.py
+src/pixel/lut.py
+src/pixel/maps.py
+src/pixel/relief.py
+src/pixel/earth.py
+src/pixel/coast.py
+src/pixel/sign.py
+src/pixel/all.sh
+# 2. the advertising: first everything in signs_code.txt  -> cache/signs
+# 3. how people move: the recordings of city.md as BVH files into dl/people/bvh (not ours, they are not in the archive), then ./W -p -m 3 -t 2 src/people/mocap.py  -> cache/people/clips
+src/people/__init__.py
+src/people/clips.txt
+src/people/mocap.py
+src/people/body.py
+src/people/anim.py
+src/people/wear.py
+src/people/props.py
+src/people/cast.py
+src/people/hair.py
+src/people/stuff.py
+src/people/person.py
+# 4. the cars: ./W -p -m 3 -t 2 src/people/carform.py  -> cache/people/cars ; ./W -p -m 2 -t 2 src/city/cabform.py  -> cache/city/cars ; ./W -p -m 3 -t 3 src/city/suvform.py  -> cache/city/cars2, the folder the film reads
+src/people/carform.py
+src/city/cabform.py
+src/city/suvform.py
+# 5. heads, hands, hair and clothes, once: hands.py build ; headform.py cast ; stances.py ; hands.py grips ; clothes.py n01 n02, clothes.py all ; hair2.py cast  (each with ./W -p -m 2 -t 6)  -> cache/crowd2
+#    head and hands grow out of those of the woman (src/woman)
+src/woman/env.py
+src/woman/nets.py
+src/woman/pose.py
+src/woman/touch.py
+src/woman/jaw.py
+src/woman/head.py
+src/woman/handkit/skel.py
+src/woman/handkit/sculpt.py
+src/woman/handkit/kitmats.py
+src/crowd2/__init__.py
+src/crowd2/cast2.py
+src/crowd2/form.py
+src/crowd2/heads.py
+src/crowd2/hands.py
+src/crowd2/headform.py
+src/crowd2/stances.py
+src/crowd2/peek.py
+src/crowd2/sew.py
+src/crowd2/coat.py
+src/crowd2/legs.py
+src/crowd2/knit.py
+src/crowd2/shoes.py
+src/crowd2/hats.py
+src/crowd2/jackets.py
+src/crowd2/gait.py
+src/crowd2/clothes.py
+src/crowd2/hair2.py
+src/crowd2/bags.py
+src/crowd2/join.py
+#    everybody whole: bash src/people/all_people.sh (body and things, cloth on the card, finished pictures of the movement)  -> cache/people/A
+src/people/drape.py
+src/people/all_people.sh
+#    child on the shoulders, wheelchair, stroller: ./W -p -m 3 -t 6 src/crowd2/special.py finish x01 (x02, x03) ; the drivers: ./W -p -m 2 -t 8 src/crowd2/cabman.py finish (front cab) and ./W -p -m 3 -t 3 src/city/cabdriver.py (the other cabs)
+src/crowd2/special.py
+src/crowd2/cabman.py
+src/city/cabdriver.py
+#    all.sh = steps 3 to 5 of people in one go, without the steps of crowd2 above
+src/people/all.sh
+# 6. who stands and walks where. The film reads places.json, farset.json and settled.json. They were thrown by dice, mended by programs and in single places by hand, so they are kept as data
+src/people/crowd.py
+src/people/places.json
+#    birds.npy = ways of the pigeons: python3 src/people/birdplan.py
+src/people/nearest.py
+src/people/birdplan.py
+src/people/birds.npy
+src/people/birds.py
+src/people/cars.py
+src/people/things.py
+src/people/finer.py
+src/people/joined.py
+src/people/moving.py
+src/people/scene.py
+# 7. the square itself, in Blender. Once before: ./W -p -m 1 -t 1 src/city/strip.py  -> cache/city/strip_news.png and .json, the text of the ribbon under the big sign
+#    standin.py: gray signs for the first drafts, hang.py still reads its table of sizes. plan_changed.py is the plan, src/common/plan.py the same for the people
+src/city/strip.py
+src/city/standin.py
+src/city/plan_changed.py
+src/city/geo.py
+src/city/base.py
+src/city/layout.py
+src/city/nodes.py
+src/city/mats.py
+src/city/sky.py
+src/city/street.py
+src/city/rooms.py
+src/city/houses.py
+src/city/hang.py
+src/city/town.py
+src/city/tower.py
+src/city/props.py
+src/city/traffic.py
+src/city/drive.py
+src/city/cab.py
+src/crowd2/cabput.py
+src/city/scene.py
+# 8. only when something on the square moves to another place, so that nobody walks through it (needs 7): ./W -m 5 -t 4 src/people/obstacles.py, CROWD_MEND=0 ./W -p -m 1 -t 2 src/people/mend.py, python3 src/people/crowd.py settle
+#    for the people far away ./W -m 3 -t 3 src/city/roadstand.py, then python3 src/people/look/far.py write and far2.py write
+src/people/obstacles.py
+src/people/mend.py
+src/people/mend.json
+src/people/settled.json
+src/city/roadstand.py
+src/people/look/far.py
+src/people/look/far2.py
+src/people/farset.json
+# 9. the film draws a copy of all this with a few changes for speed (patches.py): ./W -p -m 1 -t 2 cache/wallc/light/quicktree.py, then python3 cache/wallc/light/freeze.py make  -> cache/wallc/light/quick_final
+#    signtable.py <first picture> <last> with ./W works out the numbers of the moving signs before (only quicker, without it quick.py does it itself)
+cache/wallc/light/finer.py
+cache/wallc/light/joined.py
+cache/wallc/light/patches.py
+cache/wallc/light/mirror.py
+cache/wallc/light/quicktree.py
+cache/wallc/light/freeze.py
+cache/wallc/light/signtable.py
+src/film/run.py
+cache/wallc/light/quick.py
+# STRICT=1 QTREE=quick_final ./W -m 19 -t 6 cache/wallc/light/quick.py city 0 3.75 2560x1440 160 fps=60 q=move keep thr=.01 from=<set>, then 37.2333 40.4833 for the end of the film
+# and once more with the words wide shrink mix from 3.25 to 6.9833 s, and from 7 to 8.25 s with 512 instead of 160: they are the screen of the woman's laptop, tools/clips.sh <set> city puts them there
+tools/clips.sh
+src/film/join.py
+src/film/finish.py

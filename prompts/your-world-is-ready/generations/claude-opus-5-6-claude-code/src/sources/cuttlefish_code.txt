@@ -1,0 +1,52 @@
+# Lines with # are remarks, every other line is one file, in the order in which one would run (or load) them. Commands stand in the remarks, from /root/worlds.
+# 0. what everything uses
+W
+src/common/W.py
+src/common/card.py
+src/common/film.py
+src/common/look.py
+src/common/move.py
+src/common/post.py
+# 1. animal, eye, shell, dolls, fish, once: ./W -m 4 -t 4 -p src/reef/builds.py "animal_build head suckers mantle far" eye_build shell_build doll_build fish_build  -> cache/reef/*.npz, eye_*.png, doll_*.png
+#    numba for plain Python and for Blender's own Python: the first lines of src/reef/all.sh
+src/reef/all.sh
+src/reef/builds.py
+src/reef/lib.py
+src/reef/anatomy.py
+src/reef/setting.py
+src/reef/animal_build.py
+src/reef/eye_build.py
+src/reef/shell_build.py
+src/reef/doll_build.py
+src/reef/fish_build.py
+# 2. rocks and sand: ./W -m 3 -t 4 -p src/reef/builds.py "ground_build desk left right back sand"
+src/reef/ground_build.py
+# 3. waves and the net of light: water_build.py holds the waves (alone it draws single seconds for stills), the film has a net for every picture: ./W -m 3 -t 4 -p src/reef/net_film.py 14.2 21.8  -> cache/reef/film/net_*.png, shaft_*.png
+src/reef/water_build.py
+src/reef/net_film.py
+# 4. the sand that the lid blows out: ./W -m 3 -t 4 -p src/reef/puff_film.py and then ./W -m 3 -t 4 src/reef/puff_film.py  -> cache/reef/film/puff_*.vdb (ink_build.py only for its swirl)
+src/reef/ink_build.py
+src/reef/puff_film.py
+# 5. the place, in Blender. The ways of arms and fish are worked out at the first start and kept in cache/reef/track_*.npz and school_*.npz
+src/reef/place.py
+src/reef/bl.py
+src/reef/fast.py
+src/reef/water.py
+src/reef/skin.py
+src/reef/animal.py
+src/reef/shell.py
+src/reef/ground.py
+src/reef/things.py
+src/reef/fish.py
+src/reef/far.py
+src/reef/bits.py
+src/reef/shrimp.py
+src/reef/scene.py
+# 6. the film. The screen shows the wide pictures of the moth: draw those first, then tools/clips.sh <set> moth
+tools/clips.sh
+# WORLDS_CLIPS=/root/worlds/raw/<set>/clips ./W -m 9 -t 4 src/film/run.py reef 14.25 18.75 2560x1440 128 fps=60 q=move thr=.015 from=<set>, then 18.7667 21.7667 for the opening in the wall (WALL_HOLD=1 in front of all of it if the wall is drawn with it)
+src/film/run.py
+# 7. the shrimp over the moth's pictures: WALL_HOLE=1 ./W -m 6 -t 4 src/reef/layer.py shrimp 13.6 14.75 2560x1440 128 wide fps=60 q=move thr=.01 from=<set>
+src/reef/layer.py
+src/film/join.py
+src/film/finish.py

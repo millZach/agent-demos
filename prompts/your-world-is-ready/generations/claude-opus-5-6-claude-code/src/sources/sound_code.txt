@@ -1,0 +1,25 @@
+# Read paths from the project root. This is a text archive. The source recordings are separate inputs.
+# 1. Instructions given to GPT-6.3 Astra, with private paths and a personal name removed.
+publish/sources/sound/briefs.txt
+publish/sources/sound/film.txt
+publish/sources/sound/order.txt
+# 2. Collect the Sound WAVs in .originals under sound, sound/round2 and sound/round3.
+# Keep second takes under the original cue name with _b appended. Generation is not deterministic.
+# In a fresh sound directory run python3 ../publish/sources/sound/prepare.py.
+# This consolidates the original individual FFmpeg and Python edits. It calls the following helpers.
+publish/sources/sound/prepare.py
+publish/sources/sound/notes.json
+publish/sources/sound/early_export.py
+publish/sources/sound/export.py
+publish/sources/sound/check.py
+# 3. Vehicle timing reference from the camera and traffic paths. Values are already in the mixer.
+tools/cues_city.py
+# 4. From the project root, put a copy of the archived mix_v6.py beside measure.py in src/sound.
+# Run python3 src/sound/mix_v6.py preview.wav. The older mix.py is superseded.
+src/sound/measure.py
+publish/sources/sound/mix_v6.py
+# 5. Lossless delivery example, writing a fresh file only.
+# ffmpeg -n -i preview.wav -c:a flac preview.flac
+# The archived mixer restores the final two level changes to v5. Its output matched the approved
+# master sample for sample. SHA-256 of decoded interleaved signed 16-bit little-endian stereo PCM
+# ec6b382832ca9392963e713525f572dd0116814c02be57c88e796ce3036cb99c

@@ -1,0 +1,18 @@
+# Lines with # are remarks, every other line is one file, in the order in which one would run (or load) them. Commands stand in the remarks, from /root/worlds.
+# 0. what everything uses
+W
+src/common/W.py
+src/common/card.py
+src/common/film.py
+src/common/look.py
+src/common/move.py
+# 1. the cat: cat.py is the body (muscles as numbers, skin, hair, ears, eyes, colours, the poses of the leap), motion.py the curves over time, track.py the skin and the coat over time
+src/kitchen/kit.py
+src/kitchen/motion.py
+src/kitchen/cat.py
+src/kitchen/track.py
+# 2. the coat at fixed seconds (cache/kitchen/track_*, rest_*): ./W -m 5 -t 4 src/kitchen/track.py make draft 1/4 5.8 11 (then 2/4, 3/4, 4/4). What is missing is worked out when it is needed
+# 3. the file of the model: ./W -m 6 -t 4 publish/sources/kitchen/model_cat.py 8.3 draft  -> publish/models/cat.blend ; then look_model.py (the words stand in it)
+publish/sources/kitchen/model_cat.py
+publish/sources/kitchen/look_model.py
+publish/sources/kitchen/paths.py

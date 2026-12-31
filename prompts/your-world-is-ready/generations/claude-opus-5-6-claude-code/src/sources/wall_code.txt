@@ -1,0 +1,108 @@
+# Lines with # are remarks, every other line is one file, in the order in which one would run (or load) them. Commands stand in the remarks, from /root/worlds.
+# <set> is the name of the round (final). The film has the slower camera: WALL_HOLD=1 in front of everything from step 7 on.
+# 0. what everything uses. Libraries for the builders (numba, scipy, scikit-image) go into cache/reef/pylib: first lines of src/reef/all.sh
+W
+src/common/W.py
+src/common/card.py
+src/common/film.py
+src/common/look.py
+src/common/move.py
+src/common/box.py
+src/common/rooms.py
+src/reef/all.sh
+# 1. bodies of heron, beetles, angler, hare: ./W -m 3 -t 6 -p src/wall/heron_build.py (then beetles_build.py, angler_build.py, hare_build.py)  -> cache/wall/heron.npz, beetles.npz, beetles_core.npz, angler.npz, hare.npz
+src/wall/__init__.py
+src/wall/sdf.py
+src/wall/prims.py
+src/wall/plume.py
+src/wall/bl.py
+src/wall/heron_build.py
+src/wall/beetles_build.py
+src/wall/angler_build.py
+src/wall/hare_build.py
+# 2. forms of giant, sloth, tortoise, walrus, pangolin and the desert: bash src/wallb/all.sh  -> cache/wallb/*.npz, dunes.exr (the plant needs none)
+src/wallb/__init__.py
+src/wallb/all.sh
+src/wallb/sd.py
+src/wallb/rocks.py
+src/wallb/peek.py
+src/wallb/build_giant.py
+src/wallb/build_tortoise.py
+src/wallb/build_walrus.py
+src/wallb/build_dunes.py
+src/wallb/build_sloth.py
+src/wallb/build_pangolin_lines.py
+src/wallb/build_pangolin.py
+# 3. forms of mole, snail, mushrooms, hermit, stick: ./W -p -m 1 -t 4 src/wallc/mole_build.py (then snail_, mushrooms_, hermit_, stick_build.py; the first loop of all.sh)  -> cache/wallc/*.npz
+src/wallc/__init__.py
+src/wallc/all.sh
+src/wallc/sdf.py
+src/wallc/prims.py
+src/wallc/masonry.py
+src/wallc/mole_build.py
+src/wallc/snail_build.py
+src/wallc/mushrooms_build.py
+src/wallc/hermit_build.py
+src/wallc/stick_build.py
+# 4. the fifteen rooms in Blender: build(t, q, seed). screen.py is the app on every laptop
+src/wall/screen.py
+src/wall/mats.py
+src/wall/parts.py
+src/wall/beetle.py
+src/wall/room_heron.py
+src/wall/room_beetles.py
+src/wall/room_angler.py
+src/wall/room_hare.py
+src/wallb/move.py
+src/wallb/kit.py
+src/wallb/room_giant.py
+src/wallb/room_sloth.py
+src/wallb/room_plant.py
+src/wallb/room_tortoise.py
+src/wallb/room_walrus.py
+src/wallb/room_pangolin.py
+src/wallc/bl.py
+src/wallc/mats.py
+src/wallc/owner.py
+src/wallc/parts.py
+src/wallc/kit.py
+src/wallc/snail_block.py
+src/wallc/room_mole.py
+src/wallc/room_mushrooms.py
+src/wallc/room_snail.py
+src/wallc/room_hermit.py
+src/wallc/room_stick.py
+# 5. copper, movement, the whole wall. scene.py works out who sits where (cache/wall/plan_far.npz) at the first start. light.py is loaded by scene.py but switched off in the film
+src/wall/frame.py
+src/wall/bodies.py
+src/wall/life.py
+src/wall/light.py
+src/wall/scene.py
+# the still of the reef that lights the copper round its opening: ./W -m 6 -t 4 src/wall/reef_look.py  -> cache/wall/reef_1875.exr and .npy (needs the reef, see cuttlefish_code.txt)
+src/wall/reef_look.py
+# 6. small pictures of every room with depth. First the brightness: src/wall/bake.sh HH:MM a views=1  -> cache/wall/means.json ; then src/wall/bake.sh HH:MM film  -> cache/wall/cards/*.npz (HH:MM = the time now: everything older is drawn again)
+src/wall/bake.py
+src/wall/bake.sh
+# 7. the real rooms, 18.75 to 21.7 s, in four stretches (film.sh holds the table of stretches and memory):
+#    WALL_UNTIL=19.6667 ./W -m 5 -t 4 src/film/run.py wall 18.75 19.6667 2560x1440 128 fps=60 q=move thr=.015 mix from=<set>_real
+#    then 19.6834 to 20.6833 (-m 9), 20.7 to 21.3667 (-m 16) and 21.3834 to 21.7 s (-m 18, 256 instead of 128 samples), WALL_UNTIL = the end of the stretch
+src/film/run.py
+src/wall/film.sh
+# 8. the living reef for the opening, 18.7667 to 21.7667 s, into raw/<set>/reef: see cuttlefish_code.txt, step 6
+# 9. cards and mix, all in one: WALL_HOLD=1 bash cache/joins/even/final.sh <set> GO  (draws what is missing of step 7 too). ATTENTION: this file lies in cache/, not in src/, and wants the mark cache/lead/BLUR_LIVE (any file of that name). By hand it is:
+#    ./W -m 2 -t 1 src/wall/reef_cards.py <set>
+#    ./W -m 3 -t 4 -p src/wall/far.py film=21.5:21.7:60:2560x1440:48x1:<set>:plain
+#    ./W -m 2 -t 2 src/wall/even.py <set>                                                (light of cards and real rooms made equal)
+#    ./W -m 3 -t 4 -p src/wall/far.py film=21.5:23.45:60:2560x1440:48x1:<set>
+#    ./W -m 2 -t 2 src/wall/mix.py <set> 18.75 23.45 60                                  -> raw/<set>/wall/f#####.exr
+cache/joins/even/final.sh
+src/wall/exr.py
+src/wall/rooms_city.py
+src/wall/tint.py
+src/wall/reef_cards.py
+src/wall/far.py
+src/wall/even.py
+src/wall/mix.py
+# 10. the film: join.py puts the living reef behind the opening, goes over to the chip (silicon, from 23.3 s on) and gives the look (post.py loads src/reef/shrimp.py only for the reef's own screen)
+src/common/post.py
+src/film/join.py

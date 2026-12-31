@@ -1,0 +1,90 @@
+# Lines with # are remarks, every other line is one file, in the order in which one would run (or load) them. Commands stand in the remarks, from /root/worlds.
+# 0. what everything uses
+W
+src/common/W.py
+src/common/card.py
+src/common/film.py
+src/common/look.py
+src/common/move.py
+src/common/plan.py
+src/woman/env.py
+# 1. movement: put the recordings named in clips.txt into dl/people/bvh (from where: walkers.md), then ./W -p -m 2 -t 3 src/people/mocap.py
+src/people/clips.txt
+src/people/mocap.py
+# 2. who they are: first crowd (cast.py) and the new people (cast2.py), bodies, how a recording becomes the movement of one person
+src/people/body.py
+src/people/anim.py
+src/people/props.py
+src/people/wear.py
+src/people/cast.py
+src/crowd2/cast2.py
+src/crowd2/form.py
+# 3. heads, hands, hair, hats: ./W -p -m 2 -t 3 src/crowd2/headform.py m01 w01 ... calm,smile,word,up mid,down,high ; hands, hair and hats are made when they are first asked for
+src/woman/nets.py
+src/woman/jaw.py
+src/woman/pose.py
+src/woman/touch.py
+src/woman/hair.py
+src/woman/head.py
+src/crowd2/heads.py
+src/crowd2/headform.py
+src/woman/handkit/skel.py
+src/woman/handkit/sculpt.py
+src/crowd2/hands.py
+src/crowd2/hair2.py
+src/crowd2/hats.py
+# 4. the pose every garment is settled in: ./W -p -m 1 -t 2 src/crowd2/stances.py
+src/crowd2/stances.py
+# 5. clothes: ./W -p -m 2 -t 6 src/crowd2/clothes.py n01 n02 ... (sews and settles; asks jackets.py for down jackets, parkas, leather, denim, raincoats)
+src/crowd2/sew.py
+src/crowd2/peek.py
+src/crowd2/coat.py
+src/crowd2/knit.py
+src/crowd2/shoes.py
+src/crowd2/legs.py
+src/crowd2/jackets.py
+src/crowd2/gait.py
+src/crowd2/clothes.py
+src/crowd2/bags.py
+# 6. finished people, all pictures: bash src/people/all_people.sh (person.py plain -> drape.py, the cloth run on the card -> person.py)
+src/crowd2/join.py
+src/people/person.py
+src/people/drape.py
+src/people/all_people.sh
+src/people/all.sh
+# 7. special people: ./W -p -m 3 -t 6 src/crowd2/special.py finish x01 (x02, x03) ; ./W -p -m 2 -t 8 src/crowd2/cabman.py finish
+src/crowd2/special.py
+src/crowd2/cabman.py
+src/crowd2/cabput.py
+# 8. who stands and walks where: obstacles.py (Blender, reads the square of city), then mend.py, look/far.py write, look/far2.py write, crowd.py settle. The json files are their results and what the film reads
+src/people/obstacles.py
+src/people/crowd.py
+src/people/mend.py
+src/people/look/far.py
+src/people/look/far2.py
+src/people/places.json
+src/people/mend.json
+src/people/settled.json
+src/people/farset.json
+# 9. carts, bicycle, dog, pigeons, drivers and traffic: ./W -p -m 2 -t 3 src/people/carform.py ; ./W -p -m 1 -t 2 src/people/birdplan.py
+src/people/carform.py
+src/people/cars.py
+src/people/things.py
+src/people/nearest.py
+src/people/birdplan.py
+src/people/birds.npy
+src/people/birds.py
+# 10. in Blender: scene.add(sc, t, q) puts everybody into the square, moving.py does it for the film
+src/people/street.py
+src/people/stuff.py
+src/people/hair.py
+src/people/finer.py
+src/people/joined.py
+src/people/moving.py
+src/people/scene.py
+# 11. good checks for any crowd (they only read): who walks through whom, and whose arms, bags or coats cut each other: ./W -m 3 -t 3 cache/people/pair.py all 0 3.74 .0333
+src/people/check.py
+src/people/check_poles.py
+cache/people/pair.py
+# 12. this model file: ./W -m 3 -t 4 cache/people/model.py save publish/models/walkers.blend
+cache/people/model.py

@@ -1,0 +1,84 @@
+Instructions given to GPT-6.3 Astra in order. Only private locations and a personal name have been replaced in brackets. The first brief refers to the film and sound orders reproduced separately.
+
+Act as the implementation sub-agent for this task.
+
+You make all sounds and the music for a 40.5 second photoreal film called "Your World Is Ready".
+
+Your complete order is this file on this computer (home server); read it first, completely:
+[project]/orders/sound.md
+The film itself is described in [project]/prompt.md (read it once, so that you know what each sound belongs to). Both files are read-only copies: change nothing in [copies].
+
+Use the Sound plugin that is installed for Codex on this computer (skill `audiogen:generate-audio`) with the normal sign-in. No other sound service, no downloads, no sounds made by code. If the plugin does not work, stop and say exactly what it answered.
+
+Save everything in the folder [sound] (create it) under the exact names from the order, as 48 kHz stereo WAV, plus LIST.md at the end. Save each file as soon as it is ready, in the order given there: music a to d first, then the effects from top to bottom, so that others can begin with the first ones while you go on.
+
+Do the whole order yourself, without helpers and without other threads. Do not render pictures and do not start Blender. When you are done, answer with a short report: what is finished, which files have a second take, and which sounds still sound fake to you.
+
+-----
+
+Thank you, that is a good first round, and the honest list helps a lot. Music A goes into the first mix. Please make a second round with the same rules (Sound plugin, 48 kHz stereo WAV, .1 s of quiet before an event, one event per file, no words, recorded and not synthetic), into the new folder [sound]/round2, again with LIST.md. This time make single plain layers that I put together myself; that usually sounds more real than one file with everything. At a healthy level (peaks around -12 dBFS for events, beds around -30 dBFS RMS), so that I do not have to raise noise.
+
+1. `yawn` 3 s: a young woman yawns, long, tired, with a little voice, close microphone in a small kitchen, no words.
+2. `chair` 1.5 s: an old wooden chair creaks once under someone who leans back.
+3. `sleeves` 2 s: heavy cotton hoodie, both arms go up, cloth only.
+4. `wing_unfold` 3 s: a very large, heavy velvet curtain is slowly opened once in a small dead room, one continuous movement, no flapping, no knocks.
+5. `wing_dry` 2 s: a large bird of prey spreads its wings once and holds them, dry feathers, close.
+6. `fish_rush` 2 s: one fast swish of water passes the underwater microphone from the back to the front and turns away to the left.
+7. `fish_flurry` 2 s: many small fish dart away at once, heard under water, like a short muffled hail of tiny tail beats.
+8. Twelve single dry clicks, each its own file of .6 s, close: `tock_wood`, `tock_slate`, `tock_shell`, `tock_brass`, `tock_bone`, `tock_clay`, `tock_ice`, `tock_leather`, `tock_paper`, `tock_glass`, `tock_iron`, `tock_leaf` (a thick leaf snaps down).
+9. Eight single lids, each .9 s: two halves of an object the size of a book clap shut: `lid_slate`, `lid_wood`, `lid_clay`, `lid_ice`, `lid_tin`, `lid_leather`, `lid_bone`, `lid_glass`.
+10. `crowd_close` 16 s: one stands in a dense crowd at a crossing after rain, steps on wet stone and many voices at 1 to 5 m, no understandable word, no horn, no music. `tires_wet` 16 s: slow city traffic on wet asphalt at 10 to 40 m, no horns. `horn_1`, `horn_2`, `horn_3` 2 s each: a single cab horn, short, at 15 m, 60 m and 150 m between tall houses.
+11. `rain_window` 12 s: light rain on an old window pane and an iron fire escape, from inside. `fridge` 12 s: an old refrigerator hums in a small kitchen.
+12. `shrimps` 12 s: the fine crackle of a healthy reef from a hydrophone at 5 m depth, nothing else.
+13. `keys_word` 2.5 s: nine quick quiet key strokes on a laptop, close, then nothing.
+14. `wind_wide` 8 s: steady cold wind on a high bare mountain, wide, no whistling.
+15. `cat_leaves` 1.5 s: a cat lands in a potted plant, leaves and stems, no pot.
+
+If something fails twice, take the better one and say so. Same kind of report at the end.
+
+-----
+
+Round 3: listen to the whole. Your sounds are now mixed to the full 40.5 s, and the grey path film is finished. In `[sound]/mix/`: `mix_v2.wav` (the mix, a circle: its end runs into its start), `pace_small.mp4` (grey test film with this mix; only path and pace, the real pictures look very different), `mix.py` (every sound with its second, level and filter; it loads `sound/` and `sound/round2/`, here that is `[sound]` and its round 2 folder).
+
+What happens: 0 Times Square, cab cuts across, pigeons start | 3.75 the picture gets edges and turns out to be a clip on a laptop, from here its sound comes out of a small speaker | 3.9 to 4.9 last word typed | 6.75 click on Post, exactly on the first beat of a bar | 8.25 lid shut, exactly on the beat, the city's sound is cut off | 8.7 stretch and yawn | 9.7 cat jumps, pot falls 10.35 | 9.75 the kitchen is a clip on the moth's laptop, her typing, 11.25 click, 12.75 lid (soft book), 13.1 wings open | 14.25 the moth's room is a clip on the cuttlefish's shell laptop, 15.75 click, 17.25 shell shut, 18.2 fish rush | 18.75 the wall of rooms, 20.25 twelve different clicks at once, 21.75 all lids, first single ones, then like hail, then like rain | 23.0 to 28.6 the chip, clouds | 29.2 galaxies, one tick per beat | 32.3 blue crystal | 33.75 the music breaks off and starts again small, the pixel | 35.4 the sign, 37 the square comes back, 40.5 = 0.
+
+Please listen to it as a whole (all of it if you can hear audio; otherwise measure it: spectra, levels per section, masking of the events by the music, clicks at cuts) and say honestly which of the two you did. Then write `[sound]/mix/REPORT.md`, at most 40 lines, a table: second | what is wrong | how to repair it, with numbers for `mix.py` (level, lead, filter) or a request for a new sound. Look especially at: do the clicks and lids sit clearly in front of the music; does the change into the laptop speaker sound natural at 3.75, 9.75, 14.25; is the yawn believable; does the underwater part sound under water; is the hail of lids clear and not a noise carpet; is there anything after 30 s that feels empty; does the end run into the start without a jump.
+
+If you find a sound of your own that is weak, make a better one (same rules as before, free generators of yours only, no voices of real people) and put it into `[sound]/round3/` with a line in `LIST.md`. At most 12 new files.
+
+-----
+
+From the lead, 13:20. Your corrections are in. The new mix is `[sound]/mix/mix_v3.flac` (40.5 s, the end runs into the beginning).
+
+Please listen to it once from start to end, and to the join (last 4 s followed by the first 4 s), with your table in REPORT.md next to you. This is the version [viewer] will hear together with a rough picture.
+
+Write `[sound]/mix/REPORT_v3.md`, at most 15 lines:
+1. For each row of your table: fixed, or still wrong.
+2. Only for what is still wrong or new: the second, what you hear, and the exact number to change in mix.py.
+3. One sentence: would you let somebody who has never heard it listen to this version, yes or no.
+
+Listen only. No new sounds, no change to files, no re-mix of your own. Say plainly if there is something you could not hear or judge.
+
+-----
+
+From the lead, 20:25. Your four corrections from REPORT_v3.md went into v4. Since then I have moved several sounds onto the real pictures, and there is one new way of making a passing car. The new mix is `[sound]/mix/mix_v5.flac` (40.5 s, the end runs into the beginning), the script that made it is `mix_v5.py` beside it.
+
+What is new against v3/v4:
+| second | sound | what changed |
+|---|---|---|
+| 39.54 (= 0.96 before the end) | cab passes, nearest 14 m, 8.5 m/s, left to right | new `drive()`: loudness, place and pitch follow the distance; the file's own swelling is taken out |
+| 0.58 | dark car behind it, 21 m away, softer | same |
+| 2.0 | bicycle | moves from left to right |
+| 9.62 | cat leaves the window sill | .27 s earlier |
+| 10.35 | flower pot breaks | unchanged, must follow the cat clearly |
+| 13.24 | moth's wings fold, 13.25 to 14.0, most at 13.4 to 13.7 | .35 s later and faster |
+| 11.25, 14.65, 22.95 on, 29.25 to 33 | your four targets from REPORT_v3 | set as you wrote |
+
+Please listen once from start to end, and to the join (last 4 s followed by the first 4 s). Write `[sound]/mix/REPORT_v5.md`, at most 15 lines:
+1. The passing cab and the dark car: does it sound like real cars going by on a wet street, or like a filter being swept? Any pumping, warble, or a sudden start or end?
+2. Cat, then pot: do you hear cause and effect?
+3. Your four targets: fixed, or still wrong.
+4. Only for what is still wrong or new: the second, what you hear, and the exact number to change in mix_v5.py.
+5. One sentence: would you play this version to somebody who has never heard it, yes or no.
+
+Listen only. No new sounds, no change to files, no re-mix of your own. Say plainly what you could not hear or judge.

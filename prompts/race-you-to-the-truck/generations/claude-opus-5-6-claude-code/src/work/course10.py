@@ -1,6 +1,6 @@
 """The race as numbers: trail, clock, dog, riders and camera for all 1080 pictures (45 s at 24 fps).
 Units are metres and seconds. Heading 0 is +Y, left turns are positive, lateral l > 0 is to the right.
-Used by scene.py (Blender) and can be checked without Blender:  python3 course.py"""
+Used by layout.py (Blender) and can be checked without Blender:  python3 course.py"""
 import numpy as np, os
 FPS = int(os.environ.get("FPS", 24)); N = 45 * FPS; QF = FPS / 24          # QF = pictures per film picture
 G = 9.81
@@ -80,8 +80,8 @@ def bank(s, l):
 # ---------------------------------------------------------------- who is where (in world time)
 TA = world(27.44); TP = world(34.05); TJ = world(39.0); T_LAND = T_LIP + 0.872
 L_AIR = 7.65
-s_dog = pchip([0, 1.2, 3, 9, 13, T_LIP, T_LAND, TA, TP, TJ, TJ + 0.36, TJ + 0.9, 60],
-              [S_START, 19.0, 33, 85.5, 121, S_LIP, S_LIP + L_AIR, S_A, S_P, S_TAIL - 2.0, S_TAIL + 0.20, S_TAIL + 0.55, S_TAIL + 0.56])
+s_dog = pchip([0, 1.2, 3, 9, 13, T_LIP, T_LAND, TA, TP, TJ, TJ + 0.36, TJ + 0.9, TJ + 1.55, 60],
+              [S_START, 19.0, 33, 85.5, 121, S_LIP, S_LIP + L_AIR, S_A, S_P, S_TAIL - 2.0, S_TAIL + 0.20, S_TAIL + 0.95, S_TAIL + 1.52, S_TAIL + 1.53])
 _d = lambda q: float(s_dog(q))
 T37, T_ST = world(37.4), world(40.7)
 s_r1 = pchip([0, 3, 5.6, 8.3, 10, 13, 15.85, T_LIP, T_LAND, TA, TP, T37, TJ, T_ST, 60],
@@ -133,6 +133,13 @@ def rider_state(sf, lf, vz):
     pitch = np.where(fly, 0.55 * pitch, pitch)
     return dict(s=s, p=p, h=head(s), v=v, lean=lean, pitch=pitch, fly=fly)
 R1, R2 = rider_state(s_r1, l_r1, 0.33), rider_state(s_r2, l_r2, 0.33)
+# the end: he was faster.  From K_E on (nobody sees them then) both follow a way of their own: still far down the road when he turns round in the truck, and they come up to him until the film is over
+T_E = 38.5; K_E = int(round(T_E * FPS)); _w0, _w1 = float(world(40.3)), float(world(45.0))
+def end_way(d0, v0, v1, l0, f):
+    """d0: metres from the tailgate at 40.3 s, v0 and v1: speed then and at 45 s, l0: place across the road"""
+    sf = lambda q: S_TAIL - d0 + v0 * (q - _w0) + .5 * (v1 - v0) / (_w1 - _w0) * (q - _w0) ** 2; lf = lambda q: l0 + .07 * np.sin(1.15 * q + f) + .03 * np.sin(2.6 * q + 2 * f); r = rider_state(sf, lf, 0.33); dl = (lf(tau + .05) - lf(tau - .05)) / .1; r["h"] = r["h"] - np.arctan(dl / np.maximum(r["v"], 1.0)); r["lean"] = r["lean"] + np.arctan((lf(tau + .05) - 2 * lf(tau) + lf(tau - .05)) / .0025 / G) * -1.0; return r
+for _R, _E in ((R1, end_way(25.5, 4.1, 2.9, -.78, .4)), (R2, end_way(28.2, 4.2, 3.0, .62, 2.1))):
+    for _nm in _R: _R[_nm][K_E:] = _E[_nm][K_E:]
 
 # ---------------------------------------------------------------- the real gallop (recorded dog, see gait.py)
 GA = np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), "gait.npz")); JN = [str(x) for x in GA["J"]]; JI = {n: i for i, n in enumerate(JN)}; CYC, LEAP = GA["gal"], GA["leap"]; KC = len(CYC)
@@ -232,7 +239,7 @@ def slerp(a, b, u):
     if d > .9995: return a + (b - a) * u
     o = np.arccos(d); return (np.sin((1 - u) * o) * a + np.sin(u * o) * b) / np.sin(o)
 RAD, O0, O1 = 2.25, 17.75, 24.15
-LENS0 = 13.0 + 4.5 * smooth((t - 39.5) / 1.0)
+LENS0 = 13.0 + 7.0 * smooth((t - 39.5) / 1.6)
 lens = LENS0 + 10.5 * smoother((t - 17.5) / 1.5) * (1 - smoother((t - 23.1) / 1.5))      # closer look while outside
 OUT0, OUT1, BACK0, BACK1 = 17.12, 18.7, 23.25, 24.72
 for i in np.where((t > OUT0) & (t < BACK1))[0]:

@@ -1,4 +1,4 @@
-"""the friend's border collie as a furry 3D body on the recorded skeleton.   PYTHONPATH=../dl/py python mkdog4.py -> dog4.npz (skin, fur, bandana, weights, colours, bone movement of the leap and of the gallop)
+"""the friend's border collie as a furry 3D body on the recorded skeleton.   PYTHONPATH=../dl/py python mkdog.py -> dog3.npz (skin, fur, bandana, weights, colours, bone movement of the leap and of the gallop)
 modelled in the standing pose D1_001_KAN01_001 picture 915; x right, y forward, z up, metres"""
 import numpy as np, torch, bvh, sys
 from skimage.measure import marching_cubes

@@ -1,6 +1,6 @@
 """The race as numbers: trail, clock, dog, riders and camera for all 1080 pictures (45 s at 24 fps).
 Units are metres and seconds. Heading 0 is +Y, left turns are positive, lateral l > 0 is to the right.
-Used by scene.py (Blender) and can be checked without Blender:  python3 course.py"""
+Used by layout.py (Blender) and can be checked without Blender:  python3 course.py"""
 import numpy as np
 FPS, N = 24, 1080
 G = 9.81

@@ -48,6 +48,30 @@ About version 4, with the truck repaired:
 
 > this is ready for final render
 
+About the finished film, whose pictures a video model had redrawn:
+
+> the lighting is not good still. I thought it was a quality issue but its def the lighting. It does not look natural and everything has a slight wavy haze on it. We definitly need to fix that
+
+> Hell no nothing should be from a video model everything should be made in blender by you. Never do that. Video model is strictly reference only
+
+So every picture was built again in Blender. About the first pictures of that film:
+
+> The tounge is rough right now. Does not look natural on the dog
+
+> The human faces are really bad. Those need a ton of work
+
+> The arms in this position dont look natural
+
+> Maybe dont show the peoples faces at the end. Just show him jumping into the bed of the truck and looking back at his owners coming up. The closeups are rough and I dont think its worth time to fix them. Lighting still seems a little fake honestly
+
+About six new pictures, A with sun after the rain and B with an overcast sky:
+
+> A looks best
+
+About 20 seconds of the new film, moving and with sound:
+
+> Okay that is really good. Yes draw it like that
+
 ## The prompt Claude wrote
 
 What the film does differently: the riders are a blonde woman in a rainbow jacket and a brown-haired man in a yellow one, with open bike helmets and without goggles. The dog has a black face with a thin white stripe and wears an orange bandana instead of a collar with a tag. The jump is a wooden ramp.

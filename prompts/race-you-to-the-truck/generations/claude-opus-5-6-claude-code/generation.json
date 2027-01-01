@@ -3,10 +3,10 @@
   "model": "claude-opus-5-6",
   "harness": "claude-code",
   "reasoning_effort": "max",
-  "date": "2026-12-31",
+  "date": "2027-01-01",
   "category": "video-blender",
-  "build_time_minutes": 1515,
-  "hardware": "Rented Linux machine with one NVIDIA GeForce RTX 5090, shared with another film. Blender 5.2.6 Cycles with OptiX, LTX-2.5, RIFE 4.26 and SeedVR2 in ComfyUI 0.50",
+  "build_time_minutes": 3084,
+  "hardware": "Two rented Linux machines with one NVIDIA GeForce RTX 5090 each, shared with other films, and for the last drawing a Google Colab machine with an NVIDIA RTX PRO 6000. Blender 5.2.6 Cycles with OptiX",
   "entry_html": "",
   "thumbnail": "thumbnail.jpg",
   "stills": [],
@@ -16,17 +16,17 @@
       "path": "models/dog.blend"
     },
     {
-      "label": "Blender file of the red pickup with its tailgate down",
-      "path": "models/truck.blend"
+      "label": "Blender file of the two riders at the finish",
+      "path": "models/riders.blend"
     },
     {
-      "label": "Blender file of the two simple riders that guided the video model",
-      "path": "models/riders.blend"
+      "label": "Blender file of the red pickup with its tailgate down",
+      "path": "models/truck.blend"
     }
   ],
   "source_links": [
     {
-      "label": "Race, dog, forest, splash, texts for the video model, layers, sound and drawing code",
+      "label": "Race, dog, riders, forest, water, light, sound and drawing code",
       "url": "https://github.com/millZach/agent-demos/tree/main/prompts/race-you-to-the-truck/generations/claude-opus-5-6-claude-code/src"
     },
     {
@@ -34,5 +34,5 @@
       "url": "src/SOURCES.md"
     }
   ],
-  "notes": "45 seconds without a cut, seen through the eyes of a border collie who chases two mountain bikers through a wet forest: bends, a puddle, a leap with a slow circle around him, a shortcut through ferns, and he is first at the pickup. Blender decides every movement, the open video model LTX-2.5 makes it look real, and 3D goes back on top wherever the model was wrong: plants, trail, single hairs, pickup, his own muzzle and paws. Every water drop is simulated. All sounds and voices by Astra 6.3."
+  "notes": "45 seconds without a cut, seen through the eyes of a border collie who chases two mountain bikers through a wet forest: bends, a puddle, a leap with a slow circle around him, a shortcut through ferns, and he is first at the pickup. Every picture is built and drawn in Blender, with no video or image model: scanned plants, simulated jackets, calculated water, hundreds of thousands of single hairs, and the low sun right after the rain. The first version, redrawn by a video model, was thrown away. All sounds and voices by Astra 6.3."
 }

@@ -1,7 +1,7 @@
-"""the sound of the film from the recorded pieces (Astra): mix6.py OUT.wav      times in film seconds; distances of the riders come from course10.py"""
+"""the sound of the film from the recorded pieces (Astra): mix.py OUT.wav      times in film seconds; distances of the riders come from course.py"""
 import numpy as np, wave, sys, subprocess, re
 from scipy.signal import butter, sosfilt, sosfiltfilt
-sys.path.insert(0, "/root/collie/work"); import os; os.environ["FPS"] = "48"; import course10 as C, feet
+sys.path.insert(0, "/root/collie/work"); import os; os.environ["FPS"] = "48"; import course9 as C, feet
 SR = 48000; DUR = 45.0; N = int(DUR * SR); S = "/root/collie/sound/"; t = np.arange(N) / SR; OUT = sys.argv[1]
 def rd(n):
     w = wave.open(S + n + ".wav"); return np.frombuffer(w.readframes(w.getnframes()), np.int16).reshape(-1, 2).astype(np.float64) / 32768

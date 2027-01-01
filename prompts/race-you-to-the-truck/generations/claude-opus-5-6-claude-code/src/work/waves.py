@@ -1,5 +1,5 @@
 """waves.py: waves in the big puddle from the four wheels, his paws and the drops that fall back; deep-water waves with surface tension, exact in time, damped at the shore. Out: ../cache/pud_waves.npz (heights in metres, 48 pictures a second)"""
-import numpy as np, scipy.fft as sf, course10 as C, sys, time
+import numpy as np, scipy.fft as sf, course9 as C, sys, time
 from PIL import Image
 G = np.load("../cache/pud_ground.npy"); dx = .025; NX, NY = 1024, 256; s0 = 107.2 - 8.0; l0 = -3.2; s = s0 + dx * np.arange(NX); l = l0 + dx * np.arange(NY); i0, j0 = 320, 78
 g = np.full((NX, NY), .05); g[i0:i0 + 385, j0:j0 + 101] = G; k_ = np.clip(-g / .012, 0, 1); mask = (1 - (1 - k_) * .30).astype(np.float32)          # on land waves die within a few steps

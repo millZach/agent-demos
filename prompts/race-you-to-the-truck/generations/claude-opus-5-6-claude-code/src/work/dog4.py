@@ -1,4 +1,4 @@
-"""Blender side of the furry dog (dog4.npz from mkdog4.py)"""
+"""Blender side of the furry dog (dog3.npz from mkdog.py)"""
 import bpy, os, math, numpy as np
 from mathutils import Matrix, Vector
 Z = np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), "dog4.npz")); BN = [str(b) for b in Z["bones"]]; BI = {b: i for i, b in enumerate(BN)}; REST = Z["rest"].astype(float); HX, H0 = Z["HX"], Z["H"]; LQ, LM = Z["LQ"].astype(float), Z["LM"].astype(float); GQ, GM = Z["GQ"].astype(float), Z["GM"].astype(float); LEAP0 = 976

@@ -1,0 +1,14 @@
+"""rd30_vis.py who [step] : which covered points of the body can the camera of the film really see?  (from rd30_all.py) the whole film once: does body show through the clothes, do clothes go through the bike, how near is the other rider"""
+import sys, time; sys.path.insert(0, "/root/collie/work"); import os; os.environ.get("KIN") and sys.path.insert(0, os.environ["KIN"]); import numpy as np, warp as wp, ride, rd30_kin as K; from scipy.spatial import cKDTree; wp.config.quiet = True; wp.init(); wp.set_device("cpu")
+who = sys.argv[1]; step = int(sys.argv[2]) if len(sys.argv) > 2 else 20; import os; L, D = os.environ.get("RD30_NEW", "/root/collie/lib/"), "/root/collie/cache/rd30/"
+class R:
+    def __init__(s, w):
+        s.w = w; s.B = K.Body(w); z = np.load(L + "rd30_%s.npz" % w); nm = [str(q).split("_", 2)[2] for q in z["names"]]; s.p = {n: slice(z["start"][i], z["start"][i + 1]) for i, n in enumerate(nm)}; s.v, s.wi, s.ww = z["v"].astype(float), z["wi"], z["ww"].astype(float); s.cl = {g: np.load(L + "rd30_cloth_%s_%s.npy" % (w, g), mmap_mode="r") for g in ("jacket", "shorts")}; s.cl["fine"] = np.load(L + "rd30_fine_%s.npy" % w, mmap_mode="r"); s.J = {q: z[q] for q in ("jk_v", "jk_wi", "jk_ww", "jk_idx", "jk_wt", "jk_f4", "jk_sg")}; s.kn = z["kn_dv"] if "kn_dv" in z.files else None; s.li = z["leg_in"] if "leg_in" in z.files else None
+    def cloth(s, g, tau): c = s.cl[g]; f = tau * 30; i = int(np.floor(f)); u = f - i; q = [c[min(max(i + d, 0), len(c) - 1)].astype(float) for d in (-1, 0, 1, 2)]; return (q[1] + .5 * u * (q[2] - q[0] + u * (2 * q[0] - 5 * q[1] + 4 * q[2] - q[3] + u * (3 * (q[1] - q[2]) + q[3] - q[0])))) / (10000 if g == "fine" else 200000)
+    def at(s, k):
+        a = ride.args(s.w, k); P = s.B.solve(a); o = P["p"] - np.einsum("bij,bj->bi", P["R"], s.B.h); X = {}
+        for n in ("legs", "shirt", "gloveR", "gloveL", "jacket", "shorts"):
+            if n == "jacket":
+                J = s.J; A = np.einsum("nk,nkij->nij", J["jk_ww"], P["R"][J["jk_wi"]]); y = np.einsum("nij,nj->ni", A, J["jk_v"] + s.cloth(n, a["tau"])) + np.einsum("nk,nkj->nj", J["jk_ww"], o[J["jk_wi"]]); o_ = sum(J["jk_wt"][:, c:c + 1] * y[J["jk_idx"][:, c]] for c in range(J["jk_idx"].shape[1])); f = J["jk_f4"]; c = np.cross(o_[f[:, 2]] - o_[f[:, 0]], o_[f[:, 3]] - o_[f[:, 1]]); nn = np.stack([np.bincount(f.T.ravel(), np.tile(c[:, i], 4), len(o_)) for i in range(3)], 1); nn *= float(J["jk_sg"]) / (np.linalg.norm(nn, axis=1)[:, None] + 1e-12); X[n] = o_ + nn * s.cloth("fine", a["tau"])[:, None]; continue
+            q = s.p[n]; A = np.einsum("nk,nkij->nij", s.ww[q], P["R"][s.wi[q]]); v = s.v[q] + (s.cloth(n, a["tau"]) if n in s.cl else 0) + (s.li * P["g"].get("N_", 0) if n == "legs" and s.li is not None else 0); X[n] = np.einsum("nij,nj->ni", A, v) + np.einsum("nk,nkj->nj", s.ww[q], o[s.wi[q]])
+        return a, X
